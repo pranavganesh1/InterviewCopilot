@@ -1,7 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -69,10 +68,15 @@ async def _probe_nats(app: FastAPI) -> str:
 
 
 async def _probe_litellm(litellm_url: str) -> str:
+    from app.gateway.llm import get_http_client
+
     try:
         async with asyncio.timeout(_READYZ_TIMEOUT_S):
-            async with httpx.AsyncClient(timeout=_READYZ_TIMEOUT_S) as client:
-                resp = await client.get(f"{litellm_url.rstrip('/')}/health/liveliness")
+            client = await get_http_client()
+            resp = await client.get(
+                f"{litellm_url.rstrip('/')}/health/liveliness",
+                timeout=_READYZ_TIMEOUT_S,
+            )
         if resp.status_code < 500:
             return "ok"
         return f"http_{resp.status_code}"
