@@ -27,10 +27,10 @@ function StatusShell({
 }) {
   const toneClass =
     tone === "danger"
-      ? "border-rose-200 from-rose-50 to-white"
+      ? "border-rose-200 bg-rose-50/60"
       : tone === "progress"
         ? "border-line bg-surface"
-        : "border-stone-200 from-stone-50 to-white";
+        : "border-stone-200 bg-surface";
 
   return (
     <div
