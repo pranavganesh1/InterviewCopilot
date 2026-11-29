@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.question_quality import subject_problem
@@ -85,7 +85,6 @@ async def create_track_with_brief(
     subject: str,
     company: str | None = None,
     jd_text: str | None = None,
-    request_id: str | None = None,
 ) -> dict:
     # Async authoring: the track saves instantly with brief_status "authoring";
     # the worker fills the brief via NATS (no browser timeouts, and free-tier
@@ -195,11 +194,22 @@ async def list_tracks(
     if not include_archived:
         stmt = stmt.where(Track.archived_at.is_(None))
     result = await db.execute(stmt.order_by(Track.created_at.desc()))
+    track_rows = result.scalars().all()
+    if not track_rows:
+        return []
+
+    track_ids = [t.id for t in track_rows]
+    version_rows = await db.execute(
+        select(InterviewBrief.track_id, func.max(InterviewBrief.version))
+        .where(InterviewBrief.track_id.in_(track_ids))
+        .group_by(InterviewBrief.track_id)
+    )
+    latest_versions = dict(version_rows.all())
+
     tracks = []
-    for t in result.scalars().all():
-        latest = await _latest_brief(db, t.id)
+    for t in track_rows:
         d = _track_dict(t)
-        d["brief_version"] = latest.version if latest else 0
+        d["brief_version"] = int(latest_versions.get(t.id) or 0)
         tracks.append(d)
     return tracks
 
