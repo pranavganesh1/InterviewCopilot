@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
@@ -129,6 +129,15 @@ export default function DashboardPage() {
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: string; subject: string } | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
+  const deleteTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current !== null) {
+        window.clearTimeout(deleteTimerRef.current);
+      }
+    };
+  }, []);
   const [form, setForm] = useState({
     track_type: "topic",
     subject: "",
@@ -527,7 +536,11 @@ export default function DashboardPage() {
     setPendingDelete(null);
     setLeavingId(track.id);
     const wait = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160;
-    window.setTimeout(() => {
+    if (deleteTimerRef.current !== null) {
+      window.clearTimeout(deleteTimerRef.current);
+    }
+    deleteTimerRef.current = window.setTimeout(() => {
+      deleteTimerRef.current = null;
       setLeavingId(null);
       qc.setQueryData<Track[]>(["tracks", showDeleted], (current) =>
         (current ?? []).filter((item) => item.id !== track.id),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -27,7 +27,16 @@ const STATUS_CLASS: Record<ReadinessClaim["status"], string> = {
 function ClaimRow({ claim }: { claim: ReadinessClaim }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const expandable = claim.status !== "clear";
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   async function copyPhrasing() {
     if (!claim.stronger_phrasing) return;
@@ -37,7 +46,13 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
       /* Clipboard may be unavailable in some browsers; still acknowledge the action. */
     }
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopied(false);
+    }, 1500);
   }
 
   return (
