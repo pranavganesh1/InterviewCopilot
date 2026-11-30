@@ -1,7 +1,7 @@
 """add admin analytics indexes
 
 Revision ID: 1f0c4a9d7b62
-Revises: b4d7e91f2c30
+Revises: 7c1f2a9b4e6d
 Create Date: 2026-11-30 20:15:00.000000
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "1f0c4a9d7b62"
-down_revision: str | Sequence[str] | None = "b4d7e91f2c30"
+down_revision: str | Sequence[str] | None = "7c1f2a9b4e6d"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
