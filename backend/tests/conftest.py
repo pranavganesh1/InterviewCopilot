@@ -1,4 +1,6 @@
 import os
+import socket
+from collections.abc import Sequence
 
 # Tests run against a dedicated database so fixture cleanup never touches
 # real data. Must be set before any app module imports config (lru_cache).
@@ -24,6 +26,49 @@ from app.db.sqlalchemy import SessionFactory  # noqa: E402
 
 # Settings may have been imported elsewhere; re-read forced test env vars.
 get_settings.cache_clear()
+
+# Preflight: a clean checkout must never hang on a closed database port.
+PREFLIGHT_TIMEOUT_SECONDS = 3.0
+_INFRA_ENDPOINTS = (
+    ("Postgres (:5433)", "127.0.0.1", 5433),
+    ("Mongo (:27018)", "127.0.0.1", 27018),
+)
+
+
+def tcp_reachable(host: str, port: int, *, timeout: float = PREFLIGHT_TIMEOUT_SECONDS) -> bool:
+    """One bounded TCP probe. Numeric host avoids DNS; the socket cannot hang."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def infra_preflight_message(unreachable: Sequence[str]) -> str:
+    """Single actionable line: name the exact command that fixes the setup."""
+    return (
+        f"required test infrastructure unreachable: {', '.join(unreachable)}; "
+        "run `make test` from the repository root to start only the required "
+        "services (postgres, mongo, nats) and execute the backend suite "
+        "(or `make dev-up` for the full stack)"
+    )
+
+
+def run_preflight() -> None:
+    """Pure probe: exit once, immediately, on unreachable Postgres or Mongo."""
+    unreachable = [
+        label
+        for label, host, port in _INFRA_ENDPOINTS
+        if not tcp_reachable(host, port, timeout=PREFLIGHT_TIMEOUT_SECONDS)
+    ]
+    if unreachable:
+        pytest.exit(infra_preflight_message(unreachable), returncode=2)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def infra_preflight() -> None:
+    """Run the preflight once for the whole session."""
+    run_preflight()
 
 
 @pytest.fixture(autouse=True)

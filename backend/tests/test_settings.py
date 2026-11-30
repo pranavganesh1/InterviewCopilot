@@ -113,7 +113,8 @@ def test_local_defaults_still_work():
 def test_repo_root_resolution():
     assert callable(repo_root)
     assert repo_root() == PROJECT_ROOT
-    assert repo_root().name == "InterviewCopilot"
+    # Worktrees/copies can have any directory name; the resolver must find the
+    # checkout that owns the source, not depend on a particular folder name.
     assert (repo_root() / ".git").exists()
 
 

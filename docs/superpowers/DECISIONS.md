@@ -7,3 +7,5 @@ One line per decision. Format: `- [task/context] decision — reason`.
 - [task 1] Prod validation now requires six core keys plus OAuth credentials; `test_prod_accepts_strong_secrets` setup supplies them — the spec explicitly tightened validation, its assertion is unchanged.
 - [task 1] Removed the unsupported `request_id` kwarg from the `create_track_with_brief` call — pre-existing TypeError broke the suite; correlation IDs land properly in Task 3.
 - [task 1] Healthz tests now patch the shared gateway HTTP client instead of `app.main.httpx` — pre-existing drift after the shared-client performance change.
+- [task 2] `test_repo_root_resolution` no longer asserts the checkout folder name — worktrees/copies have arbitrary names; `.git` presence still proves correct resolution.
+- [task 2] `make counts` is an inline definition count for now — Task 12 replaces it with `backend/scripts/count_tests.py`.
