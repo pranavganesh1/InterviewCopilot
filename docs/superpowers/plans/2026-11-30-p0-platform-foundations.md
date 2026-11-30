@@ -70,12 +70,12 @@
 **Interfaces:**
 - Produces constants in the test: `PURE_MODULES = ["app/interview/confidence", "app/interview/hire_signal", "app/interview/concept_graph/core", "app/interview/answer_patterns/detectors", "app/interview/revision/scheduler"]`, `FORBIDDEN_IN_PURE = ("sqlalchemy", "motor", "httpx", "app.gateway", "app.db")`, `NEW_MODULES = ["app/flags","app/cache","app/retrieval","app/analytics","app/notifications"]` (later plans append to this list).
 
-- [ ] **Step 1: Write tests** using `ast` over files on disk:
+- [x] **Step 1: Write tests** using `ast` over files on disk:
   - `test_pure_modules_have_no_io_imports`: for each existing path in `PURE_MODULES` (skip missing paths so it passes before they exist), no `import`/`from` of any `FORBIDDEN_IN_PURE` prefix.
   - `test_new_modules_have_readme_and_public_api`: each existing path in `NEW_MODULES` has `README.md` and `__init__.py` with an `__all__`.
   - `test_no_private_cross_module_imports`: no file outside package `X` imports `app.X._anything` (private module), for every package in `NEW_MODULES` + `PURE_MODULES` roots.
-- [ ] **Step 2:** Run → PASS trivially (modules don't exist yet). This is intended; the test becomes binding as modules land.
-- [ ] **Step 3:** Commit `test(platform): enforce module boundaries`.
+- [x] **Step 2:** Run → PASS trivially (modules don't exist yet). This is intended; the test becomes binding as modules land.
+- [x] **Step 3:** Commit `test(platform): enforce module boundaries`.
 
 ### Task 3: Feature flags module `app/flags`
 
