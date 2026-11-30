@@ -217,8 +217,8 @@
 - `token_service`: `async def issue_pair(db, user_id) -> TokenPair`, `async def rotate(db, refresh_token: str) -> TokenPair`, `async def revoke_family(db, family_id) -> None`. Refresh JWT carries `jti` and `fam` claims (extend `core/security.create_refresh_token` with optional `jti`, `family_id` kwargs; existing cookie flow unchanged).
 - Precedence: if a Bearer header is present it is used (cookie ignored).
 
-- [ ] **Step 1: Failing tests:** `test_bearer_access_token_authenticates`, `test_bearer_wins_over_cookie_for_different_user`, `test_bearer_ignored_when_flag_off`, `test_google_token_exchange_issues_pair` (monkeypatch the verifier), `test_refresh_rotation_returns_new_pair`, `test_refresh_reuse_revokes_family` (use old token twice → second 401; then the newest token also 401), `test_cookie_flow_unchanged` (existing `tests/test_auth_flow.py` stays green).
-- [ ] **Step 2:** FAIL → implement → migrate → PASS. Commit `feat(auth): bearer tokens and refresh rotation for mobile clients`.
+- [x] **Step 1: Failing tests:** `test_bearer_access_token_authenticates`, `test_bearer_wins_over_cookie_for_different_user`, `test_bearer_ignored_when_flag_off`, `test_google_token_exchange_issues_pair` (monkeypatch the verifier), `test_refresh_rotation_returns_new_pair`, `test_refresh_reuse_revokes_family` (use old token twice → second 401; then the newest token also 401), `test_cookie_flow_unchanged` (existing `tests/test_auth_flow.py` stays green).
+- [x] **Step 2:** FAIL → implement → migrate → PASS. Commit `feat(auth): bearer tokens and refresh rotation for mobile clients`.
 
 ### Task 11: Idempotency keys, resumable session state, pagination, client version, notifications stub
 
