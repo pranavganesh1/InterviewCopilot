@@ -1,6 +1,7 @@
 import copy
 import json
 import re
+from uuid import UUID
 
 import httpx
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -89,6 +90,7 @@ async def structured_completion(
     max_tokens: int | None = None,
     timeout_s: float | None = None,
     repair_attempts: int = 2,
+    user_id: UUID | None = None,
 ) -> BaseModel:
     """Ask for JSON, validate against schema, repair once, then give up.
 
@@ -135,6 +137,7 @@ async def structured_completion(
                 max_attempts=attempt_budget,
                 max_tokens=max_tokens,
                 timeout_s=timeout_s,
+                user_id=user_id,
             )
         except LLMGatewayError as exc:
             if exc.cause == LLMCause.schema_rejected and not used_plain_json:

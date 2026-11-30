@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     litellm_url: str = "http://localhost:4000"
     litellm_master_key: str = "sk-local-master"
     llm_client_timeout: int = 90
+    # Optional opt-in provider. Empty env key means OpenRouter deployments are
+    # configured but never used by existing default traffic.
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # Gates the provider/BYOK routes and gateway resolution (spec §10).
+    provider_credentials_enabled: bool = True
     # Soft per-user cap for onboarding chat turns (rolling window).
     onboarding_chat_rpm: int = 20
     onboarding_chat_rpm_window_seconds: int = 60
