@@ -99,6 +99,11 @@ class Settings(BaseSettings):
     s3_access_key: str = "local"
     s3_secret_key: str = "local"
 
+    # Provider credentials (BYOK). In local, an empty key derives a dev key
+    # from SESSION_SECRET via HKDF; staging/prod must supply a real key.
+    credential_encryption_key: str = ""
+    provider_credentials_enabled: bool = True
+
     @property
     def admin_email_set(self) -> frozenset[str]:
         """Parsed, normalised set of admin emails from the ADMIN_EMAILS env var."""
@@ -114,6 +119,8 @@ class Settings(BaseSettings):
         if self.oauth_enabled:
             required["google_client_id"] = self.google_client_id
             required["google_client_secret"] = self.google_client_secret
+        if self.provider_credentials_enabled:
+            required["credential_encryption_key"] = self.credential_encryption_key
 
         invalid = {
             name.upper()

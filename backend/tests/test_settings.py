@@ -25,6 +25,8 @@ def _prod_kwargs(**overrides):
         "s3_secret_key": "x" * 48,
         "google_client_id": "client-" + "c" * 40,
         "google_client_secret": "g" * 48,
+        # New provider-credential requirement (flag defaults to on in prod).
+        "credential_encryption_key": "c" * 48,
     }
     values.update(overrides)
     return values
@@ -39,7 +41,9 @@ def test_settings_load_from_root_env():
     assert settings.mongo_db.endswith("_test")
     assert settings.database_url.rstrip("/").endswith(settings.mongo_db)
     assert settings.litellm_url == "http://localhost:4000"
-    assert PROJECT_ROOT.name == "InterviewCopilot"
+    # Worktrees/copies can have any directory name; the resolver must point at
+    # the checkout root that owns these sources.
+    assert PROJECT_ROOT == _REPO_ROOT
 
 
 def test_env_example_has_no_duplicate_keys():
