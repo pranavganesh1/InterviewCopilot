@@ -50,6 +50,16 @@ Never print values of: `JWT_SECRET`, `SESSION_SECRET`, `LITELLM_MASTER_KEY`, `S3
 `GOOGLE_CLIENT_SECRET`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `MONGO_URL`, any `*_KEY`/`*_TOKEN`.
 Report presence/absence, key names, versions and booleans only.
 
+### Provider/BYOK API contract (P2 → P4 UI)
+All paths under `/api/v1`. Feature flag off → 404 on all. Provider ids: `groq|gemini|openrouter|nvidia`;
+key prefixes: `gsk_|AIza|sk-or-|nvapi-`.
+- Every PUT and `POST .../test` body: `{api_key: string (required, catalog prefix), model_alias?: string|null, enabled?: bool=true}`.
+- Masked credential object (no plaintext ever): `{provider, key_hint (last 4 only), model_alias, enabled, created_at, updated_at}`.
+- GET lists: `{credentials: [credential, ...]}`. PUT returns the credential object (200). DELETE returns `{status:"deleted"}` (200) or 404.
+- POST test: `{provider, ok: bool, error_label: string|null}` — error_label is class-name-only or generic `ConnectionError`, never provider text.
+- Error envelope: `{detail, code, correlation_id}`; codes: `unauthorized`, `forbidden`, `not_found`, `user_not_found`, `provider_not_found`, `credential_not_found`, `invalid_key_prefix` (422), `validation_error` (422).
+- Admin per-user paths take a UUID `user_id`. Full endpoint list is in spec §6.
+
 ### Test DB
 `conftest.py` forces `DATABASE_URL=.../interviewcopilot_test` and `MONGO_DB=interviewcopilot_test`.
 Backend full suite is currently 500 passed / 1 skipped. Other backend teammates may run it
