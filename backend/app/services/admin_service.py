@@ -87,14 +87,22 @@ async def _rollup_page(
                     ],
                 }
             },
-            {"$limit": min(_MAX_LOG_SCAN, len(ids))},
+            {"$sort": {"created_at": 1}},
             {
                 "$group": {
                     "_id": {"$ifNull": ["$user_id", "$meta.user_id"]},
-                    "tokens": {"$sum": {"$add": ["$prompt_tokens", "$completion_tokens"]}},
-                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                    "tokens": {
+                        "$sum": {
+                            "$add": [
+                                {"$ifNull": ["$prompt_tokens", 0]},
+                                {"$ifNull": ["$completion_tokens", 0]},
+                            ]
+                        }
+                    },
+                    "estimated_cost_usd": {"$sum": {"$ifNull": ["$estimated_cost_usd", 0]}},
                 }
             },
+            {"$limit": len(ids)},
         ]
     ).to_list(len(ids))
     cost_by_user = {r["_id"]: r for r in cost_rows if r.get("_id")}
@@ -192,16 +200,16 @@ async def _compute_overview(
     totals_rows = await mongo_db.llm_call_logs.aggregate(
         [
             {"$match": match_all},
-            {"$limit": _MAX_LOG_SCAN},
             {
                 "$group": {
                     "_id": None,
                     "calls": {"$sum": 1},
-                    "tokens_in": {"$sum": "$prompt_tokens"},
-                    "tokens_out": {"$sum": "$completion_tokens"},
-                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                    "tokens_in": {"$sum": {"$ifNull": ["$prompt_tokens", 0]}},
+                    "tokens_out": {"$sum": {"$ifNull": ["$completion_tokens", 0]}},
+                    "estimated_cost_usd": {"$sum": {"$ifNull": ["$estimated_cost_usd", 0]}},
                 }
             },
+            {"$limit": 1},
         ]
     ).to_list(1)
     totals = totals_rows[0] if totals_rows else {"calls": 0, "tokens_in": 0, "tokens_out": 0}
@@ -216,13 +224,19 @@ async def _compute_overview(
     day_rows = await mongo_db.llm_call_logs.aggregate(
         [
             {"$match": {"created_at": day_filter}},
-            {"$limit": _MAX_LOG_SCAN},
             {
                 "$group": {
                     "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
                     "calls": {"$sum": 1},
-                    "tokens": {"$sum": {"$add": ["$prompt_tokens", "$completion_tokens"]}},
-                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                    "tokens": {
+                        "$sum": {
+                            "$add": [
+                                {"$ifNull": ["$prompt_tokens", 0]},
+                                {"$ifNull": ["$completion_tokens", 0]},
+                            ]
+                        }
+                    },
+                    "estimated_cost_usd": {"$sum": {"$ifNull": ["$estimated_cost_usd", 0]}},
                 }
             },
             {"$sort": {"_id": 1}},
@@ -232,13 +246,19 @@ async def _compute_overview(
     model_rows = await mongo_db.llm_call_logs.aggregate(
         [
             {"$match": {"created_at": {"$gte": since}}},
-            {"$limit": _MAX_LOG_SCAN},
             {
                 "$group": {
                     "_id": "$model",
                     "calls": {"$sum": 1},
-                    "tokens": {"$sum": {"$add": ["$prompt_tokens", "$completion_tokens"]}},
-                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                    "tokens": {
+                        "$sum": {
+                            "$add": [
+                                {"$ifNull": ["$prompt_tokens", 0]},
+                                {"$ifNull": ["$completion_tokens", 0]},
+                            ]
+                        }
+                    },
+                    "estimated_cost_usd": {"$sum": {"$ifNull": ["$estimated_cost_usd", 0]}},
                 }
             },
             {"$sort": {"estimated_cost_usd": -1}},

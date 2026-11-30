@@ -147,20 +147,6 @@ export default function DashboardSidebar() {
           Interview History
         </NavLink>
         <NavLink
-          to="/profile#api-keys"
-          className={linkClass({
-            isActive: location.pathname === "/profile" && location.hash === "#api-keys",
-          })}
-          onClick={() => setMobileOpen(false)}
-        >
-          <NavIcon active={location.pathname === "/profile" && location.hash === "#api-keys"}>
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-              <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 1 1 6 0v3H9V7Z" />
-            </svg>
-          </NavIcon>
-          API Keys (BYOK)
-        </NavLink>
-        <NavLink
           to="/readiness"
           className={linkClass}
           onClick={(event) => {
@@ -203,25 +189,7 @@ export default function DashboardSidebar() {
           </NavIcon>
           Settings
         </NavLink>
-        {user.is_admin && (
-          <NavLink
-            to="/admin/providers"
-            className={linkClass}
-            onClick={() => setMobileOpen(false)}
-          >
-            {({ isActive }) => (
-              <>
-                <NavIcon active={isActive}>
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                    <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Zm0 4.2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 8c2.2 0 4.2 1 5.5 2.6A9.6 9.6 0 0 1 12 20.8a9.6 9.6 0 0 1-5.5-4A7 7 0 0 1 12 14.2Z" />
-                  </svg>
-                </NavIcon>
-                Model Providers
-              </>
-            )}
-          </NavLink>
-        )}
-        <a
+                <a
           href="mailto:support@interviewcopilot.local"
           className={linkClass({ isActive: false })}
           onClick={() => setMobileOpen(false)}
