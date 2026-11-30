@@ -59,13 +59,13 @@ Rules:
 
 class Competency(BaseModel):
     name: str
-    description: str
+    description: str = ""
     importance: Literal["core", "important", "nice_to_have"]
 
 
 class QuestionArea(BaseModel):
     topic: str
-    guidance: str
+    guidance: str = ""
 
 
 _QuestionType = Literal[
