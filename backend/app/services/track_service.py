@@ -42,6 +42,7 @@ async def build_track_creator_brief(
     vault_summary: list[dict],
     meta: dict | None = None,
     candidate_intelligence: dict | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> dict:
     """Author the brief + validated question bank (no DB). Testable in isolation.
 
@@ -72,6 +73,7 @@ async def build_track_creator_brief(
             "vault_summary": vault_summary,
             "meta": meta or {},
             "candidate_intelligence": candidate_intelligence,
+            "user_id": user_id,
         }
     )
     return result["brief"]
@@ -154,6 +156,7 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
             vault_summary=await vault_summary(db, track.user_id),
             meta={"user_id": str(track.user_id), "track_id": str(track.id)},
             candidate_intelligence=prep_context,
+            user_id=track.user_id,
         )
     except Exception:
         track.brief_status = "failed"

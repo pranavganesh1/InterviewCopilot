@@ -511,6 +511,7 @@ async def chat(
                         "already_finished": already_finished,
                         "phase": phase,
                         "meta": {"user_id": uid, "request_id": request_id},
+                        "user_id": user.id,
                     }
                 )
                 turn = result["turn"]

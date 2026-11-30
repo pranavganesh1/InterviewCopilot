@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.agents.question_quality import prepare_served_question, question_focus_violation
+from app.agents.user_identity import coerce_user_id
 from app.core.logging import get_logger
 from app.gateway.llm import LLMGatewayError
 from app.gateway.structured import structured_completion
@@ -638,6 +639,7 @@ async def _llm_enrich(
             mongo_db=mongo_db,  # type: ignore[arg-type]
             meta={"user_id": user_id, "feature": "resume_readiness"},
             max_attempts=2,
+            user_id=coerce_user_id(user_id),
         )
     except (LLMGatewayError, Exception) as exc:
         log.warning(

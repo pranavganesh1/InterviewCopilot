@@ -1,10 +1,12 @@
 import re
 import time
 from typing import Literal, TypedDict
+from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from app.agents.user_identity import coerce_user_id
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
 from app.services.preparation_goals import (
@@ -215,6 +217,7 @@ class OnboardingState(TypedDict, total=False):
     already_finished: bool
     phase: str
     meta: dict
+    user_id: UUID | None
     turn: dict
 
 
@@ -1789,8 +1792,10 @@ async def run_onboarding_turn(
     conversation_mode: str | None = None,
     phase: str | None = None,
     meta: dict | None = None,
+    user_id: UUID | None = None,
 ) -> OnboardingTurn:
     """One LLM decision for onboarding (profile intake or goal discovery)."""
+    caller_user_id = user_id or coerce_user_id((meta or {}).get("user_id"))
     prior = list(history or [])
     if prior and prior[-1].get("role") == "user" and prior[-1].get("content") == message:
         prior = prior[:-1]
@@ -1888,6 +1893,7 @@ async def run_onboarding_turn(
         max_tokens=550,
         timeout_s=18.0,
         repair_attempts=1,
+        user_id=caller_user_id,
     )
     log.info(
         "onboarding_llm_timing",
@@ -1951,6 +1957,7 @@ def build_onboarding_graph(turn_runner=run_onboarding_turn):
             conversation_mode=state.get("conversation_mode"),
             phase=state.get("phase"),
             meta=state.get("meta"),
+            user_id=state.get("user_id"),
         )
         payload = turn.model_dump()
         payload["_question_fingerprint"] = _question_fingerprint(turn.reply)
