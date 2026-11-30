@@ -90,9 +90,9 @@
 - Produces: `def is_enabled(flag: Flag) -> bool`, `def all_flags() -> dict[str, bool]`, `def override_for_tests(**values: bool) -> contextlib.AbstractContextManager`.
 - Defaults: every flag `True` when `app_env == "local"`, otherwise `False`, except `ANALYTICS` and `BEARER_AUTH` default `True` everywhere. Env override `FLAG_<NAME>=true|false` (case-insensitive; `1/0/yes/no` accepted).
 
-- [ ] **Step 1: Failing tests:** `test_local_defaults_all_on`, `test_prod_defaults_off_except_analytics_and_bearer`, `test_env_override_false`, `test_invalid_env_value_falls_back_to_default_and_warns` (use `caplog`/structlog capture; value `"ture"`), `test_override_for_tests_restores`, `test_admin_flags_route_requires_admin` (non-admin 403) and `test_admin_flags_route_lists_all` (admin → dict containing all 8 keys).
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement (read env at call time, not import time, so tests can monkeypatch). **Step 4:** Run → PASS; full suite green.
-- [ ] **Step 5:** Append `"app/flags"` already in `NEW_MODULES`; write README. Commit `feat(flags): add feature flag module and admin read endpoint`.
+- [x] **Step 1: Failing tests:** `test_local_defaults_all_on`, `test_prod_defaults_off_except_analytics_and_bearer`, `test_env_override_false`, `test_invalid_env_value_falls_back_to_default_and_warns` (use `caplog`/structlog capture; value `"ture"`), `test_override_for_tests_restores`, `test_admin_flags_route_requires_admin` (non-admin 403) and `test_admin_flags_route_lists_all` (admin → dict containing all 8 keys).
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement (read env at call time, not import time, so tests can monkeypatch). **Step 4:** Run → PASS; full suite green.
+- [x] **Step 5:** Append `"app/flags"` already in `NEW_MODULES`; write README. Commit `feat(flags): add feature flag module and admin read endpoint`.
 
 ### Task 4: Deterministic mock LLM provider
 
