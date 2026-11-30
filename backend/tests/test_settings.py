@@ -33,11 +33,11 @@ def _prod_kwargs(**overrides):
 def test_settings_load_from_root_env():
     settings = get_settings()
     assert settings.database_url.startswith("postgresql+asyncpg://")
-    # Under pytest, conftest forces MONGO_DB=interviewcopilot_test; the
-    # application default remains the shared DB name on Settings.
+    # Under pytest, conftest forces a dedicated *_test DB (the default is
+    # interviewcopilot_test; agents may set IC_TEST_DB for isolation).
     assert Settings.model_fields["mongo_db"].default == "interviewcopilot"
-    assert settings.mongo_db == "interviewcopilot_test"
-    assert settings.database_url.rstrip("/").endswith("interviewcopilot_test")
+    assert settings.mongo_db.endswith("_test")
+    assert settings.database_url.rstrip("/").endswith(settings.mongo_db)
     assert settings.litellm_url == "http://localhost:4000"
     assert PROJECT_ROOT.name == "InterviewCopilot"
 
