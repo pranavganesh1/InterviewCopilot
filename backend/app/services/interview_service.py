@@ -45,6 +45,19 @@ from app.services.vault_service import list_items
 log = get_logger(__name__)
 
 
+def _emit_session(name: str, session: InterviewSession, **props) -> None:
+    """Product event. Never fails the interview path."""
+    from app.analytics import emit
+
+    emit(
+        name,
+        user_id=str(session.user_id),
+        session_id=str(session.id),
+        track_id=str(session.track_id),
+        **props,
+    )
+
+
 def _unseen_bank_count(bank: list, history: list[str]) -> int:
     count = 0
     for entry in bank:
@@ -775,6 +788,7 @@ async def start_session(
         elapsed_ms=int((time.monotonic() - started) * 1000),
         session_id=str(session.id),
     )
+    _emit_session("session_started", session)
 
     # M11 fix: if the first question fails, don't leave a stuck orphan
     # session (in_progress with zero turns). Mark aborted, then re-raise —
@@ -806,6 +820,7 @@ async def start_session(
     except Exception as exc:
         session.status = "aborted"
         await db.commit()
+        _emit_session("session_aborted", session)
         log.warning(
             "interview_start_failed",
             request_id=rid,
@@ -836,6 +851,7 @@ async def start_session(
 async def submit_answer(
     db: AsyncSession, user: User, session_id, answer: str, nc=None, mongo_db: object = None
 ) -> dict:
+    turn_started = time.monotonic()
     session = await _owned_session(db, user, session_id)
     if session.status != "in_progress":
         raise LookupError("session_not_active")
@@ -978,6 +994,13 @@ async def submit_answer(
         flag_modified(session, "question_plan")
 
     await db.commit()
+    _emit_session(
+        "turn_answered",
+        session,
+        latency_ms=int((time.monotonic() - turn_started) * 1000),
+        model=used_model or "",
+        turn_index=last_turn.turn_index,
+    )
 
     turns_so_far = await _count_turns(db, session.id)
     if (
@@ -1110,6 +1133,7 @@ async def abort_session(db: AsyncSession, user: User, session_id) -> dict | None
     session.completed_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(session)
+    _emit_session("session_aborted", session)
     return {"session": _session_dict(session)}
 
 
@@ -1631,6 +1655,7 @@ async def _finish(db: AsyncSession, session: InterviewSession, nc=None) -> bool:
     already completed and does not publish again.
     """
     if await _complete_if_needed(db, session):
+        _emit_session("session_completed", session)
         await _dispatch_feedback(session, nc=nc)
         return True
     return False

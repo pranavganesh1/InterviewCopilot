@@ -50,7 +50,9 @@ async def get_store() -> QdrantStore | NullStore:
     if not await _reachable(settings.qdrant_url):
         return NullStore()
     key = settings.qdrant_api_key or None
-    client = AsyncQdrantClient(url=settings.qdrant_url, api_key=key, timeout=5, check_compatibility=False)
+    client = AsyncQdrantClient(
+        url=settings.qdrant_url, api_key=key, timeout=5, check_compatibility=False
+    )
     return QdrantStore(client)
 
 

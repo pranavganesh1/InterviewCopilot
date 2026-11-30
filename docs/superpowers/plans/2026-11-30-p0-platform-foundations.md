@@ -166,10 +166,10 @@
 - `async def rollup_day(day: date, mongo_db, db) -> int` — aggregates events of `day` into `analytics_daily` rows, idempotent upsert. Metrics to implement now (later plans add more): `sessions_started`, `sessions_completed`, `sessions_aborted`, `turns_answered`, `turn_latency_p50_ms` and `turn_latency_p95_ms` (dimension = model alias), `question_source_count` (dimension = source), `incidents_opened`.
 - Event names catalogue lives in `contracts.py` as `EventName(StrEnum)`: `session_started, session_completed, session_aborted, turn_answered, question_served, concept_drift, assistance_used, onboarding_deep_dive_item, report_generated, incident_opened, incident_resolved, prompt_profile_used, integrity_signal`.
 
-- [ ] **Step 1: Failing tests:** `test_emit_never_raises_when_nats_down`, `test_emit_rejects_pii_keys` (in test env raises `ValueError`), `test_consume_batch_inserts`, `test_rollup_idempotent` (run twice → same row count and values), `test_rollup_latency_percentiles` (10 events latencies 100..1000 → p50 550±50, p95 ≥ 900).
-- [ ] **Step 2:** FAIL → implement → migration → PASS.
-- [ ] **Step 3:** Wire first emitters: `session_started` in `interview_service.start_session`, `session_completed/aborted` in `_finish`/abort path, `turn_answered` (props: `latency_ms`, `model`, `turn_index`) in `submit_answer`. Add test asserting emit called once per path (monkeypatch `analytics.emit`).
-- [ ] **Step 4:** Commit `feat(analytics): event emitter, mongo time-series consumer, daily rollup`.
+- [x] **Step 1: Failing tests:** `test_emit_never_raises_when_nats_down`, `test_emit_rejects_pii_keys` (in test env raises `ValueError`), `test_consume_batch_inserts`, `test_rollup_idempotent` (run twice → same row count and values), `test_rollup_latency_percentiles` (10 events latencies 100..1000 → p50 550±50, p95 ≥ 900).
+- [x] **Step 2:** FAIL → implement → migration → PASS.
+- [x] **Step 3:** Wire first emitters: `session_started` in `interview_service.start_session`, `session_completed/aborted` in `_finish`/abort path, `turn_answered` (props: `latency_ms`, `model`, `turn_index`) in `submit_answer`. Add test asserting emit called once per path (monkeypatch `analytics.emit`).
+- [x] **Step 4:** Commit `feat(analytics): event emitter, mongo time-series consumer, daily rollup`.
 
 ### Task 8: Worker roles, graceful shutdown, migrate service, Prometheus metrics
 
