@@ -51,8 +51,9 @@ async def _resolve_token(token: str, db: AsyncSession) -> _Resolved | None:
     return _Resolved(user, claims is not None)
 
 
-async def _resolve_request(request: Request, db: AsyncSession) -> _Resolved | None:
-    bearer = _bearer_token(request)
+async def _resolve_request(
+    request: Request, db: AsyncSession, bearer: str | None
+) -> _Resolved | None:
     if bearer is not None:
         return await _resolve_token(bearer, db)
     cookie = request.cookies.get(IC_ACCESS_COOKIE)
@@ -66,25 +67,21 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
 
     Cookie-authenticated mutations must echo the readable CSRF cookie. Bearer
     clients are exempt: the browser never sends an Authorization header
-    cross-site, so there is no ambient credential to forge. Legacy
-    (unversioned) cookies predate the token lifecycle and remain compatible
-    with non-browser integrations; all tokens minted by the lifecycle carry
-    ``ver`` and are protected.
+    cross-site, so there is no ambient credential to forge. CSRF is required
+    for EVERY cookie-authenticated mutation regardless of token version —
+    legacy (unversioned) tokens are not exempt. Only a non-empty bearer token
+    (``bearer`` resolves to a real credential) skips the check.
     """
-    resolved = await _resolve_request(request, db)
+    bearer = _bearer_token(request)
+    resolved = await _resolve_request(request, db, bearer)
     if resolved is None:
         detail = (
             "Invalid or expired token"
-            if _bearer_token(request) or request.cookies.get(IC_ACCESS_COOKIE)
+            if bearer or request.cookies.get(IC_ACCESS_COOKIE)
             else "Not authenticated"
         )
         raise HTTPException(status_code=401, detail=detail)
-    if (
-        _bearer_token(request) is None
-        and resolved.versioned
-        and requires_csrf(request)
-        and not verified_csrf(request)
-    ):
+    if bearer is None and requires_csrf(request) and not verified_csrf(request):
         raise AppError(
             code=CSRF_ERROR_CODE,
             message="CSRF token missing or invalid",
@@ -100,7 +97,7 @@ async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)
     request cannot escalate privileges; it is deliberately outside the CSRF
     gate. Every other authenticated endpoint goes through ``get_current_user``.
     """
-    resolved = await _resolve_request(request, db)
+    resolved = await _resolve_request(request, db, _bearer_token(request))
     return resolved.user if resolved is not None else None
 
 
