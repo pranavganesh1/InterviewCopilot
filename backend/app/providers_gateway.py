@@ -284,6 +284,26 @@ async def apply_credential(
         log.warning("store_lookup_failed", module=MODULE, error_class=type(exc).__name__)
         return _env_resolution(model, chain, provider)
 
+    # BYOK convenience: if the call's own provider has no stored credential but
+    # an OpenRouter credential is saved (global or user), use it. This is what
+    # makes a saved OpenRouter key actually serve traffic instead of sitting
+    # unused, while still requiring an explicit stored credential.
+    if user_cred is None and global_cred is None:
+        try:
+            user_cred, global_cred = await _lookup_store("openrouter", user_id)
+        except Exception as exc:  # noqa: BLE001 - degrade to env, log class name only
+            log.warning("store_lookup_failed", module=MODULE, error_class=type(exc).__name__)
+        else:
+            if user_cred is not None or global_cred is not None:
+                provider = "openrouter"
+                log.info(
+                    "provider_switched",
+                    module=MODULE,
+                    reason="openrouter_credential_available",
+                    provider=provider,
+                    credential_source=("user" if user_cred is not None else "global"),
+                )
+
     chosen: CredentialOverride | None = None
     source: Literal["user", "global"] = "global"
     if user_cred is not None:
@@ -318,6 +338,14 @@ async def apply_credential(
         alias_provider = provider_for_model(alias) if alias else None
         # model_alias must be provider-scoped to the same provider; an
         # un-scoped or cross-provider alias must not receive the injected key.
+        # Exception: OpenRouter credentials may specify a raw OpenRouter model
+        # id (e.g. "nvidia/nemotron-...:free") which our token heuristic may
+        # misclassify; accept vendor/model ids for the openrouter provider and
+        # normalize to the openrouter/ prefix LiteLLM expects.
+        if alias and provider == "openrouter" and alias_provider != "openrouter":
+            if "/" in alias and not alias.startswith(("groq/", "gemini/", "nim/")):
+                alias = alias if alias.startswith("openrouter/") else f"openrouter/{alias}"
+                alias_provider = "openrouter"
         if not alias or alias_provider != provider:
             log.warning(
                 "credential_alias_provider_mismatch",
