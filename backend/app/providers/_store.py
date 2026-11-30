@@ -195,3 +195,87 @@ async def get_effective_credential(
         return await _lookup(db)
     async with SessionFactory() as session:
         return await _lookup(session)
+
+
+# --- Thin adapters for the API routes ---------------------------------------
+# Same storage semantics, but accept string provider/user ids and a raw api_key
+# so callers do not have to construct Pydantic objects themselves.
+
+
+def _as_user_id(user_id: uuid.UUID | str) -> uuid.UUID:
+    return user_id if isinstance(user_id, uuid.UUID) else uuid.UUID(str(user_id))
+
+
+def _as_provider(provider: ProviderId | str) -> ProviderId:
+    return ProviderId(provider)
+
+
+async def list_global(db: AsyncSession) -> list[MaskedCredential]:
+    return await list_credentials(db, user_id=None)
+
+
+async def get_global(db: AsyncSession, provider: ProviderId | str) -> MaskedCredential | None:
+    return await get_credential(db, user_id=None, provider=_as_provider(provider))
+
+
+async def upsert_global(
+    db: AsyncSession,
+    *,
+    provider: ProviderId | str,
+    api_key: str,
+    model_alias: str | None = None,
+    enabled: bool = True,
+) -> MaskedCredential:
+    return await upsert_credential(
+        db,
+        user_id=None,
+        credential=ProviderCredential(
+            provider=_as_provider(provider),
+            api_key=api_key,
+            model_alias=model_alias,
+            enabled=enabled,
+        ),
+    )
+
+
+async def delete_global(db: AsyncSession, provider: ProviderId | str) -> bool:
+    return await delete_credential(db, user_id=None, provider=_as_provider(provider))
+
+
+async def list_for_user(db: AsyncSession, user_id: uuid.UUID | str) -> list[MaskedCredential]:
+    return await list_credentials(db, user_id=_as_user_id(user_id))
+
+
+async def get_for_user(
+    db: AsyncSession, user_id: uuid.UUID | str, provider: ProviderId | str
+) -> MaskedCredential | None:
+    return await get_credential(db, user_id=_as_user_id(user_id), provider=_as_provider(provider))
+
+
+async def upsert_for_user(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID | str,
+    provider: ProviderId | str,
+    api_key: str,
+    model_alias: str | None = None,
+    enabled: bool = True,
+) -> MaskedCredential:
+    return await upsert_credential(
+        db,
+        user_id=_as_user_id(user_id),
+        credential=ProviderCredential(
+            provider=_as_provider(provider),
+            api_key=api_key,
+            model_alias=model_alias,
+            enabled=enabled,
+        ),
+    )
+
+
+async def delete_for_user(
+    db: AsyncSession, user_id: uuid.UUID | str, provider: ProviderId | str
+) -> bool:
+    return await delete_credential(
+        db, user_id=_as_user_id(user_id), provider=_as_provider(provider)
+    )

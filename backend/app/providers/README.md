@@ -32,6 +32,16 @@ Import from `app.providers` only:
   (DB-only precedence: enabled user row → enabled global row → `None`; env fallback
   is the caller's job; `db` optional so a two-argument call opens its own session).
 
+API-route adapters (same storage semantics; accept string provider/user ids and
+raw api keys): `list_global(db)`, `get_global(db, provider)`,
+`upsert_global(db, *, provider, api_key, model_alias=None, enabled=True)`,
+`delete_global(db, provider)`, and `list_for_user(db, user_id)`,
+`get_for_user(db, user_id, provider)`,
+`upsert_for_user(db, *, user_id, provider, api_key, model_alias=None, enabled=True)`,
+`delete_for_user(db, user_id, provider)`. Invalid provider strings raise `ValueError`.
+Flat constants: `PROVIDER_IDS` (frozenset of strings) and `KEY_PREFIXES`
+(dict of first expected prefix per provider).
+
 `user_id=None` always denotes the global row. No private cross-module imports.
 
 ## Inputs

@@ -46,6 +46,11 @@ _CATALOG: dict[ProviderId, ProviderMeta] = {
 }
 
 
+# Flat constants for callers (e.g. API route validation) that do not need metadata.
+PROVIDER_IDS: frozenset[str] = frozenset(pid.value for pid in ProviderId)
+KEY_PREFIXES: dict[str, str] = {meta.id.value: meta.key_prefixes[0] for meta in _CATALOG.values()}
+
+
 def all_providers() -> tuple[ProviderMeta, ...]:
     """Return every supported provider in declaration order."""
     return tuple(_CATALOG.values())
