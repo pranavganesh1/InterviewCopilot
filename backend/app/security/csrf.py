@@ -58,8 +58,16 @@ def tokens_match(cookie: str | None, header: str | None) -> bool:
 
 
 def is_bearer_request(request: Request) -> bool:
-    """True when the caller explicitly authenticates with a bearer token."""
-    return request.headers.get("authorization", "").lower().startswith("bearer ")
+    """True when the caller explicitly authenticates with a non-empty bearer token.
+
+    A bare ``Bearer `` scheme with no token is NOT bearer auth: the caller then
+    falls back to ambient cookie credentials, so CSRF protection must not be
+    skipped for it.
+    """
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return False
+    return bool(header[7:].strip())
 
 
 def requires_csrf(request: Request) -> bool:
