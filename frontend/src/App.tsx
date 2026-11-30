@@ -18,6 +18,9 @@ const ReadinessPage = lazy(() => import("./pages/ReadinessPage"));
 const AdminOverviewPage = lazy(() => import("./pages/AdminOverviewPage"));
 const AdminUsersPage = lazy(() => import("./pages/AdminUsersPage"));
 const AdminUserDetailPage = lazy(() => import("./pages/AdminUserDetailPage"));
+const AdminProvidersPage = lazy(
+  () => import("./features/admin-providers/AdminProvidersPage"),
+);
 
 function AdminOnly({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -99,6 +102,16 @@ export default function App() {
                   guarded(
                     <AdminOnly>
                       <AdminOverviewPage />
+                    </AdminOnly>,
+                  )
+                }
+              />
+              <Route
+                path="/admin/providers"
+                element={
+                  guarded(
+                    <AdminOnly>
+                      <AdminProvidersPage />
                     </AdminOnly>,
                   )
                 }
