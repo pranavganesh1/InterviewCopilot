@@ -10,11 +10,13 @@ from app.db.sqlalchemy import SessionFactory
 from app.models.provider_credential import ProviderCredentialRow
 from app.models.user import User
 from app.providers import (
+    CredentialSource,
     MaskedCredential,
     ProviderCredential,
     ProviderId,
     delete_credential,
     get_credential,
+    get_effective_credential,
     list_credentials,
     load_secret,
     upsert_credential,
@@ -230,3 +232,54 @@ def test_masked_contract_has_no_secret_fields():
         "created_at",
         "updated_at",
     }
+
+
+async def test_effective_credential_prefers_user_then_global():
+    user_id = await _make_user("effective@example.com")
+    async with SessionFactory() as db:
+        await upsert_credential(db, credential=_credential("groq", "gsk_global1234"))
+        await upsert_credential(
+            db,
+            user_id=user_id,
+            credential=_credential("groq", "gsk_user5678wxyz", model_alias="groq/own"),
+        )
+
+    resolved = await get_effective_credential("groq", user_id)
+    assert resolved is not None
+    assert resolved.provider == ProviderId.GROQ
+    assert resolved.api_key == "gsk_user5678wxyz"
+    assert resolved.model_alias == "groq/own"
+    assert resolved.source == CredentialSource.USER
+    assert resolved.source == "user"  # StrEnum remains string-comparable
+    assert resolved.enabled is True
+
+    global_only = await get_effective_credential(ProviderId.GROQ, None)
+    assert global_only is not None
+    assert global_only.api_key == "gsk_global1234"
+    assert global_only.source == CredentialSource.GLOBAL
+
+
+async def test_effective_credential_skips_disabled_user_row():
+    user_id = await _make_user("disabled@example.com")
+    async with SessionFactory() as db:
+        await upsert_credential(db, credential=_credential("nim", "nvapi_global1234"))
+        await upsert_credential(
+            db, user_id=user_id, credential=_credential("nim", "nvapi_disabled5678", enabled=False)
+        )
+
+    resolved = await get_effective_credential("nim", user_id)
+    assert resolved is not None
+    assert resolved.api_key == "nvapi_global1234"
+    assert resolved.source == CredentialSource.GLOBAL
+
+
+async def test_effective_credential_returns_none_when_absent_or_all_disabled():
+    user_id = await _make_user("none@example.com")
+    assert await get_effective_credential("openrouter", user_id) is None
+    assert await get_effective_credential("openrouter", None) is None
+
+    async with SessionFactory() as db:
+        await upsert_credential(
+            db, credential=_credential("openrouter", "sk-or-v1-disabledabcd", enabled=False)
+        )
+    assert await get_effective_credential("openrouter", None) is None

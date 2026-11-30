@@ -76,9 +76,11 @@ class ResolvedCredential(BaseModel):
     api_key: str
     model_alias: str | None = None
     source: CredentialSource
+    enabled: bool = True
 
     def __repr__(self) -> str:
         return (
             f"ResolvedCredential(provider={self.provider.value!r}, api_key='***', "
-            f"model_alias={self.model_alias!r}, source={self.source.value!r})"
+            f"model_alias={self.model_alias!r}, source={self.source.value!r}, "
+            f"enabled={self.enabled!r})"
         )

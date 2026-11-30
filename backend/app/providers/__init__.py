@@ -16,6 +16,7 @@ from ._crypto import (
 from ._store import (
     delete_credential,
     get_credential,
+    get_effective_credential,
     list_credentials,
     load_secret,
     upsert_credential,
@@ -44,6 +45,7 @@ __all__ = [
     "delete_credential",
     "derive_dev_key",
     "encrypt_credential",
+    "get_effective_credential",
     "get_credential",
     "get_provider",
     "key_hint",

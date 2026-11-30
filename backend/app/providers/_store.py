@@ -6,10 +6,17 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.sqlalchemy import SessionFactory
 from app.models.provider_credential import ProviderCredentialRow
 
 from ._crypto import decrypt_credential, encrypt_credential, key_hint
-from .contracts import MaskedCredential, ProviderCredential, ProviderId
+from .contracts import (
+    CredentialSource,
+    MaskedCredential,
+    ProviderCredential,
+    ProviderId,
+    ResolvedCredential,
+)
 
 log = structlog.get_logger(module="providers")
 
@@ -141,3 +148,50 @@ async def load_secret(
     if row is None:
         return None
     return decrypt_credential(row.encrypted_key)
+
+
+async def get_effective_credential(
+    provider: ProviderId | str,
+    user_id: uuid.UUID | None,
+    db: AsyncSession | None = None,
+) -> ResolvedCredential | None:
+    """DB-only precedence: enabled user row, else enabled global row, else None.
+
+    Environment fallback belongs to the caller (gateway). Pass ``db`` to reuse an
+    existing session; when omitted, a short-lived session is opened here.
+    """
+    pid = ProviderId(provider)
+    scopes = (
+        ((user_id, CredentialSource.USER), (None, CredentialSource.GLOBAL))
+        if user_id is not None
+        else ((None, CredentialSource.GLOBAL),)
+    )
+
+    async def _lookup(session: AsyncSession) -> ResolvedCredential | None:
+        for scope_id, source in scopes:
+            masked = await get_credential(session, user_id=scope_id, provider=pid)
+            if masked is None or not masked.enabled:
+                continue
+            api_key = await load_secret(session, user_id=scope_id, provider=pid)
+            if api_key is None:
+                continue
+            log.info(
+                "credential_resolved",
+                provider=pid.value,
+                scope=source.value,
+                outcome="ok",
+            )
+            return ResolvedCredential(
+                provider=pid,
+                api_key=api_key,
+                model_alias=masked.model_alias,
+                source=source,
+                enabled=masked.enabled,
+            )
+        log.info("credential_resolved", provider=pid.value, outcome="not_found")
+        return None
+
+    if db is not None:
+        return await _lookup(db)
+    async with SessionFactory() as session:
+        return await _lookup(session)

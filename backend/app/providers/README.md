@@ -17,7 +17,7 @@ Import from `app.providers` only:
   `model_alias`, `enabled`), `MaskedCredential` (read: `provider`, `key_hint`,
   `model_alias`, `enabled`, `created_at`, `updated_at`), `ProviderStatus`
   (`provider`, `ok`, `error`, `checked_at`), `ResolvedCredential` (`provider`,
-  `api_key`, `model_alias`, `source` — internal only).
+  `api_key`, `model_alias`, `source`, `enabled` — internal only).
 - Catalog: `ProviderMeta`, `all_providers()`, `get_provider(provider)`.
 - Crypto: `CIPHER_VERSION`, `encrypt_credential(plaintext, *, settings=None) -> bytes`,
   `decrypt_credential(ciphertext, *, settings=None) -> str`, `derive_dev_key(secret)`,
@@ -27,7 +27,10 @@ Import from `app.providers` only:
   `get_credential(db, *, user_id, provider) -> MaskedCredential | None`,
   `list_credentials(db, *, user_id) -> list[MaskedCredential]`,
   `delete_credential(db, *, user_id, provider) -> bool`,
-  `load_secret(db, *, user_id, provider) -> str | None` (internal resolution only).
+  `load_secret(db, *, user_id, provider) -> str | None` (internal resolution only),
+  `get_effective_credential(provider, user_id, db=None) -> ResolvedCredential | None`
+  (DB-only precedence: enabled user row → enabled global row → `None`; env fallback
+  is the caller's job; `db` optional so a two-argument call opens its own session).
 
 `user_id=None` always denotes the global row. No private cross-module imports.
 
