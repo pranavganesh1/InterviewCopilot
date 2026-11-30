@@ -20,7 +20,7 @@ You are the implementation agent for InterviewCopilot (FastAPI + React monorepo)
 - If a test fails 3 times with the same error: re-read the traceback and the code under test, write your hypothesis in DECISIONS.md, fix the root cause. Never delete, skip, or weaken existing tests to get green (only change an existing assertion if the spec explicitly changed that behaviour, and log it).
 - If you lose context or restart: read the INDEX, `docs/superpowers/PROGRESS.md`, `docs/superpowers/DECISIONS.md` and `git log --oneline -30`, find the first unticked checkbox in the current plan, and continue from there.
 - Keep files small (≈400 lines max). Respect module boundaries: other code imports only from a package's `__init__.py`; pure modules have no DB/LLM/HTTP imports (a test enforces this).
-- Don't break existing behaviour: the existing ~276 backend tests and ~94 Playwright specs must stay green throughout. New behaviour is behind feature flags.
+- Don't break existing behaviour: the existing backend and Playwright suites (see `make counts` for live totals) must stay green throughout. New behaviour is behind feature flags.
 
 ## Finish
 - At the end of each plan, do its close-out task, which includes appending "Plan N done" to `docs/superpowers/PROGRESS.md`.

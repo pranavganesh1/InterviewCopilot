@@ -248,8 +248,9 @@ The project is protected by comprehensive test suites ensuring zero regression a
 
 ### One-command local verification
 ```bash
-make doctor   # optional: check Docker, services, env keys, migration head, ports, disk
-make test     # starts postgres/mongo/nats if needed, migrates interviewcopilot_test, runs pytest
+make doctor      # optional: check Docker, services, env keys, migration head, ports, disk
+make docs-check  # optional: verify README paths, unique .env keys, no stale counts
+make test        # starts postgres/mongo/nats if needed, migrates interviewcopilot_test, runs pytest
 ```
 `make test` starts **only** the required compose services, waits for them with a timeout,
 creates and migrates the dedicated test database, then runs pytest. By default it stops only
@@ -269,7 +270,8 @@ to run. Run `make counts` for live test counts instead of a stale number in this
 | `make dev-up` / `make dev-down` | Start / stop the full compose stack |
 | `make migrate` | `alembic upgrade head` against `DATABASE_URL` |
 | `make doctor` | Local diagnostics with all secret values redacted |
-| `make counts` | Count backend and frontend test definitions |
+| `make counts` | Live backend test definitions/files and Playwright e2e specs/test blocks |
+| `make docs-check` | Verify README paths, unique `.env.example` keys and no stale test counts |
 | `make help` | List the targets |
 
 ### Run Backend Tests Directly

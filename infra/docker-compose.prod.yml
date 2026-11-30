@@ -77,6 +77,11 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       NVIDIA_NIM_API_KEY: ${NVIDIA_NIM_API_KEY:-}
+      # OpenRouter aliases in litellm/config.yaml read this key. Optional.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optional OpenRouter rank attribution (OR_SITE_URL / OR_APP_NAME).
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
     ports: !reset []
     restart: unless-stopped
     logging: *prod-logging
