@@ -263,9 +263,16 @@ async def apply_credential(
     """Resolve stored credentials for ``model`` and scope fallbacks safely.
 
     Precedence: enabled user key -> enabled global key -> env (no override).
-    A stored key routes to a provider-scoped BYOK alias; cross-provider
-    candidates are dropped so the per-request key is never sent to another
-    provider's deployment (including LiteLLM fallback deployments).
+    A *disabled* credential is never selected and its secret is never read;
+    a disabled user key does not shadow an enabled global key (it falls
+    through to it), and a disabled global key falls through to env. Fallback
+    suppression is scoped to the chosen provider in every case.
+    A stored key routes to a provider-scoped BYOK alias; a ``model_alias``
+    must itself be provider-scoped to the same provider or it is ignored;
+    ``model == chain[0]``, the chain is non-empty, and cross-provider
+    candidates are dropped so the per-request key is never sent to an
+    un-scoped alias or another provider's deployment (including LiteLLM
+    fallback deployments).
     """
     provider = provider_for_model(model)
     if provider is None or not _credentials_enabled():
@@ -307,8 +314,11 @@ async def apply_credential(
 
     primary = byok_alias_for(model, provider)
     if chosen.model_alias:
-        alias_provider = provider_for_model(chosen.model_alias)
-        if alias_provider and alias_provider != provider:
+        alias = chosen.model_alias.strip()
+        alias_provider = provider_for_model(alias) if alias else None
+        # model_alias must be provider-scoped to the same provider; an
+        # un-scoped or cross-provider alias must not receive the injected key.
+        if not alias or alias_provider != provider:
             log.warning(
                 "credential_alias_provider_mismatch",
                 module=MODULE,
@@ -316,7 +326,7 @@ async def apply_credential(
                 alias_provider=alias_provider,
             )
         else:
-            primary = chosen.model_alias
+            primary = alias
 
     # When we rewrite to a BYOK alias, the original primary (and its configured
     # cross-provider fallback) must not be retried with the injected key.
@@ -326,6 +336,10 @@ async def apply_credential(
             continue
         candidate_pool.append(candidate)
     kept, suppressed = scope_chain_to_provider(candidate_pool, provider)
+    # Invariant: chain[0] == primary, chain non-empty, every candidate scoped
+    # to `provider`. Scoping must never drop the injected-key target.
+    if kept[:1] != [primary]:
+        kept = [primary, *[k for k in kept if k != primary]]
     if suppressed:
         log.info(
             "provider_fallback_scoped",

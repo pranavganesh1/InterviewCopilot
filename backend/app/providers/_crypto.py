@@ -73,5 +73,11 @@ def decrypt_credential(ciphertext: bytes, *, settings: Settings | None = None) -
 
 
 def key_hint(plaintext: str) -> str:
-    """Only the last four characters of a key are ever shown or stored as a hint."""
+    """Only the last four characters of a key are ever shown or stored as a hint.
+
+    A key with four or fewer characters has no safe hint; return ``""`` rather
+    than echo the key back in full. A hint is never the full key.
+    """
+    if len(plaintext) <= 4:
+        return ""
     return plaintext[-4:]

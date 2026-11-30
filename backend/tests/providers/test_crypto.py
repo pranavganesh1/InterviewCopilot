@@ -60,7 +60,17 @@ def test_no_plaintext_in_ciphertext():
 
 def test_key_hint_is_last_four_chars_only():
     assert key_hint("gsk_1234567890wxyz") == "wxyz"
-    assert key_hint("abc") == "abc"
+    assert key_hint("abcde") == "bcde"
+
+
+def test_key_hint_never_returns_full_short_key():
+    """Keys shorter than four chars must never be echoed back in full."""
+    # Strictly: no hint for keys of length <= 4; never the whole key.
+    assert key_hint("") == ""
+    assert key_hint("a") == ""
+    assert key_hint("ab") == ""
+    assert key_hint("abc") == ""
+    assert key_hint("abcd") == ""
 
 
 def test_dev_key_is_deterministic_and_secret_bound():
