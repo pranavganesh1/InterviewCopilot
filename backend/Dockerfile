@@ -18,4 +18,6 @@ RUN if [ -f /app/entrypoint.sh ]; then sed -i 's/\r$//' /app/entrypoint.sh && ch
 
 EXPOSE 8000
 ENTRYPOINT ["/opt/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# No hot reload in the image default: production uses this CMD as-is, while the
+# development compose file explicitly opts into hot reload via its entrypoint.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
