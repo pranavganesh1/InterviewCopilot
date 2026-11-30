@@ -1,6 +1,7 @@
 """Guided progressive assistance (conceptual + coding tracks)."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -118,7 +119,7 @@ class AssistanceContent(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
 
 
-async def generate_assistance(*, payload: dict) -> AssistanceContent:
+async def generate_assistance(*, payload: dict, user_id: UUID | None = None) -> AssistanceContent:
     coding = bool(payload.get("coding"))
     system = CODING_PROMPT if coding else CONCEPTUAL_PROMPT
     level = int(payload.get("level") or 1)
@@ -131,4 +132,5 @@ async def generate_assistance(*, payload: dict) -> AssistanceContent:
         max_attempts=1,
         repair_attempts=1,
         timeout_s=20.0,
+        user_id=user_id,
     )

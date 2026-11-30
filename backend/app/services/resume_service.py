@@ -257,6 +257,7 @@ async def process_resume(
                     schema=ResumeExtraction,
                     request_id=request_id,
                     timeout_s=model_timeout,
+                    user_id=user.id,
                 )
         except LLMGatewayError:
             raise
@@ -372,6 +373,7 @@ async def reprocess_latest_resume(
                 schema=ResumeExtraction,
                 request_id=request_id,
                 timeout_s=model_timeout,
+                user_id=user.id,
             )
         stage = "persist"
         sync = await sync_resume_items(db, user.id, extraction.items)
