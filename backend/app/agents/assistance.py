@@ -119,17 +119,39 @@ class AssistanceContent(BaseModel):
 
 
 async def generate_assistance(*, payload: dict) -> AssistanceContent:
+    from app.resilience import Phase, run_phase
+    from app.resilience.fallbacks import assistance_fallback
+
     coding = bool(payload.get("coding"))
     system = CODING_PROMPT if coding else CONCEPTUAL_PROMPT
     level = int(payload.get("level") or 1)
     max_tokens = 350 if level <= 2 else 700 if level <= 4 else 1200
-    return await structured_completion(
-        system=system,
-        user_payload=payload,
-        schema=AssistanceContent,
-        meta={"agent": "assistance"},
-        max_tokens=max_tokens,
-        max_attempts=1,
-        repair_attempts=1,
-        timeout_s=20.0,
+    kind = "coding" if coding else "conceptual"
+
+    async def _attempt(ctx):
+        return await structured_completion(
+            system=system,
+            user_payload=payload,
+            schema=AssistanceContent,
+            meta={"agent": "assistance"},
+            max_tokens=max_tokens,
+            max_attempts=1,
+            repair_attempts=1,
+            timeout_s=20.0,
+            ctx=ctx,
+        )
+
+    async def _fallback():
+        return AssistanceContent(
+            level=max(1, min(level, 5)),
+            assistance_type="hint",
+            content=assistance_fallback(kind, level),
+        )
+
+    outcome = await run_phase(
+        Phase.ASSISTANCE,
+        _attempt,
+        fallback=_fallback,
+        entity={"module": "assistance"},
     )
+    return outcome.value

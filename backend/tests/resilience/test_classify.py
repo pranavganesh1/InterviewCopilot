@@ -39,6 +39,7 @@ def _http(status: int) -> httpx.HTTPStatusError:
         (_http(503), "upstream_5xx"),
         (_schema_error(), "schema"),
         (OperationalError("SELECT 1", {}, Exception("db down")), "connection"),
+        (OSError("socket down"), "connection"),
         (RuntimeError("nope"), "unknown"),
     ],
 )

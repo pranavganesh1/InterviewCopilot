@@ -491,51 +491,59 @@ async def chat(
             resume_options = build_resume_goal_options(summary)
             graph = build_onboarding_graph(turn_runner=run_onboarding_turn)
             t_llm = time.monotonic()
-            try:
-                result = await graph.ainvoke(
-                    {
-                        "message": message,
-                        "history": history,
-                        "vault_summary": summary,
-                        "possible_duplicates": duplicates,
-                        "profile_gaps": gaps,
-                        "preparation_preferences": prefs,
-                        "available_skills": resume_options.get("suggested_skills")
-                        or _skill_titles(summary),
-                        "available_projects": resume_options.get("suggested_projects")
-                        or _project_titles(summary),
-                        "resume_goal_options": resume_options,
-                        "candidate_background": bg,
-                        "coach_context": coach_ctx,
-                        "conversation_mode": mode,
-                        "already_finished": already_finished,
-                        "phase": phase,
-                        "meta": {"user_id": uid, "request_id": request_id},
-                    }
-                )
-                turn = result["turn"]
-            except LLMGatewayError as exc:
-                log.warning(
-                    "onboarding_chat_stage",
-                    stage="llm",
-                    cause=getattr(exc.cause, "value", "gateway_error"),
-                    status_code=exc.status_code,
-                    provider_code=exc.provider_code,
-                    retry_after_seconds=exc.retry_after_seconds,
-                    elapsed_ms=int((time.monotonic() - t_llm) * 1000),
-                )
-                raise
-            except Exception as exc:
-                log.warning(
-                    "onboarding_chat_stage",
-                    stage="llm_or_db",
-                    cause=type(exc).__name__,
-                    elapsed_ms=int((time.monotonic() - t_llm) * 1000),
-                )
-                raise
+            from app.resilience import Phase, run_phase
+            from app.resilience.fallbacks import onboarding_reply_fallback
+
+            graph_state = {
+                "message": message,
+                "history": history,
+                "vault_summary": summary,
+                "possible_duplicates": duplicates,
+                "profile_gaps": gaps,
+                "preparation_preferences": prefs,
+                "available_skills": resume_options.get("suggested_skills")
+                or _skill_titles(summary),
+                "available_projects": resume_options.get("suggested_projects")
+                or _project_titles(summary),
+                "resume_goal_options": resume_options,
+                "candidate_background": bg,
+                "coach_context": coach_ctx,
+                "conversation_mode": mode,
+                "already_finished": already_finished,
+                "phase": phase,
+                "meta": {"user_id": uid, "request_id": request_id},
+            }
+
+            async def _attempt(ctx):
+                return await graph.ainvoke(graph_state)
+
+            async def _fallback():
+                return {
+                    "turn": onboarding_reply_fallback(
+                        {
+                            "message": message,
+                            "coach_context": coach_ctx,
+                            "vault_summary": summary,
+                            "mode": mode,
+                            "phase": phase,
+                        }
+                    )
+                }
+
+            outcome = await run_phase(
+                Phase.ONBOARDING_TURN,
+                _attempt,
+                fallback=_fallback,
+                entity={"module": "onboarding"},
+            )
+            turn = outcome.value["turn"]
             log.info(
                 "onboarding_chat_timing",
-                stage="llm_total",
+                stage=(
+                    "rule_reply"
+                    if outcome.ladder_level == "deterministic_fallback"
+                    else "llm_total"
+                ),
                 elapsed_ms=int((time.monotonic() - t_llm) * 1000),
             )
 

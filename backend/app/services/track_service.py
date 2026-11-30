@@ -111,9 +111,8 @@ async def create_track_with_brief(
 async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict | None:
     """Worker path: author the brief for an existing track.
 
-    Marks brief_status ready/failed. Returns {"brief": ...} or None if the
-    track vanished. Raises LLMGatewayError when authoring failed — the worker
-    decides whether to retry.
+    Marks brief_status ready. A failure leaves it authoring and raises so the
+    healer can retry. Returns {"brief": ...} or None if the track vanished.
     """
     track = await db.get(Track, track_id)
     if track is None:
@@ -156,8 +155,7 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
             candidate_intelligence=prep_context,
         )
     except Exception:
-        track.brief_status = "failed"
-        await db.commit()
+        await db.rollback()
         raise
 
     brief = InterviewBrief(track_id=track.id, version=1, content=content)

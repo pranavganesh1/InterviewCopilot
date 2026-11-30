@@ -125,8 +125,8 @@
 - Feedback report: fallback = build report from saved per-turn evaluations (existing enrichment path in `feedback_report_builder.py`), mark `report.source="turn_evaluations_fallback"`.
 - Brief authoring: no deterministic fallback; exhausted → track stays `authoring`, incident `exhausted`; healer retries later (Task 6). Do **not** flip to `failed` unless heal attempts ≥ 5.
 
-- [ ] **Step 1: Failing tests** (parametrize over phases; inject a fake attempt function that fails N times): `test_interview_turn_fails_once_recovers`, `test_interview_turn_always_fails_gets_deterministic_question_and_incident` (API returns 200 with a next question; incident exists), `test_onboarding_llm_down_returns_rule_reply`, `test_assistance_llm_down_returns_static_hint`, `test_feedback_llm_down_builds_from_turn_evaluations`, `test_nats_publish_retries_then_incident`, `test_s3_upload_retries`.
-- [ ] **Step 2:** FAIL → implement → PASS → full suite → commit `feat(resilience): wrap fallible phases and add deterministic fallbacks`.
+- [x] **Step 1: Failing tests** (parametrize over phases; inject a fake attempt function that fails N times): `test_interview_turn_fails_once_recovers`, `test_interview_turn_always_fails_gets_deterministic_question_and_incident` (API returns 200 with a next question; incident exists), `test_onboarding_llm_down_returns_rule_reply`, `test_assistance_llm_down_returns_static_hint`, `test_feedback_llm_down_builds_from_turn_evaluations`, `test_nats_publish_retries_then_incident`, `test_s3_upload_retries`.
+- [x] **Step 2:** FAIL → implement → PASS → full suite → commit `feat(resilience): wrap fallible phases and add deterministic fallbacks`.
 
 ### Task 6: Healer worker role
 

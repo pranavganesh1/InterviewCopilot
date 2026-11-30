@@ -89,6 +89,7 @@ async def structured_completion(
     max_tokens: int | None = None,
     timeout_s: float | None = None,
     repair_attempts: int = 2,
+    ctx: object | None = None,
 ) -> BaseModel:
     """Ask for JSON, validate against schema, repair once, then give up.
 
@@ -97,6 +98,13 @@ async def structured_completion(
     so a formatting miss does not fan out across the full fallback chain twice.
     """
     http = client or await get_http_client()
+    if ctx is not None:
+        from app.gateway.chains import model_for
+
+        model = model_for(model, int(getattr(ctx, "model_index", 0) or 0))
+        if getattr(ctx, "repair_mode", False):
+            repair_attempts = max(int(repair_attempts), 2)
+            system = f"{system}\nRepair mode: return only schema-valid JSON. No markdown fences."
     raw_schema = schema.model_json_schema()
     safe_schema = gemini_safe_schema(raw_schema)
     # Compact schema JSON — indent=2 was wasting hundreds of prompt tokens/turn.

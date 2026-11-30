@@ -43,20 +43,14 @@ async def publish_track_authoring_job(track_id, user_id) -> None:
         "user_id": str(user_id),
         "occurred_at": datetime.now(UTC).isoformat(),
     }
-    nc = None
-    try:
-        nc = await _open_nats()
-        js = nc.jetstream()
-        with suppress(Exception):
-            await js.add_stream(StreamConfig(name=AUTHORING_STREAM, subjects=[AUTHORING_SUBJECT]))
-        await js.publish(AUTHORING_SUBJECT, json.dumps(event).encode())
-        log.info("track_authoring_published", track_id=event["track_id"])
-    except Exception as exc:
-        log.error("track_authoring_publish_failed", track_id=event["track_id"], error=str(exc))
-    finally:
-        if nc is not None:
-            with suppress(Exception):
-                await nc.drain()
+    await _publish_job(
+        subject=AUTHORING_SUBJECT,
+        stream=AUTHORING_STREAM,
+        body=json.dumps(event).encode(),
+        log_event="track_authoring_published",
+        fail_event="track_authoring_publish_failed",
+        fields={"track_id": event["track_id"]},
+    )
 
 
 async def connect_nats(*, required: bool = False):
@@ -107,30 +101,78 @@ async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> None:
         )
         return
 
-    owned = nc is None
-    try:
-        if nc is None:
-            nc = await _open_nats()
+    if nc is not None:
+        try:
+            js = nc.jetstream()
+            with suppress(Exception):
+                await js.add_stream(StreamConfig(name=FEEDBACK_STREAM, subjects=[FEEDBACK_SUBJECT]))
+            await js.publish(FEEDBACK_SUBJECT, json.dumps(event).encode())
+            log.info(
+                "feedback_job_published",
+                session_id=event["session_id"],
+                job_id=event["job_id"],
+                track_id=event["track_id"],
+                user_id=event["user_id"],
+                database=event["database"],
+            )
+        except Exception as exc:
+            log.error(
+                "feedback_job_publish_failed",
+                session_id=event["session_id"],
+                job_id=event["job_id"],
+                error=str(exc),
+            )
+        return
+
+    await _publish_job(
+        subject=FEEDBACK_SUBJECT,
+        stream=FEEDBACK_STREAM,
+        body=json.dumps(event).encode(),
+        log_event="feedback_job_published",
+        fail_event="feedback_job_publish_failed",
+        fields={
+            "session_id": event["session_id"],
+            "job_id": event["job_id"],
+            "track_id": event["track_id"],
+            "user_id": event["user_id"],
+            "database": event["database"],
+        },
+    )
+
+
+async def _publish_job(
+    *,
+    subject: str,
+    stream: str,
+    body: bytes,
+    log_event: str,
+    fail_event: str,
+    fields: dict,
+) -> None:
+    """Retry a JetStream publish. A final failure is logged and recorded, not raised."""
+    from app.resilience import Phase, run_phase
+
+    held: dict = {"nc": None}
+
+    async def _attempt(ctx):
+        previous = held["nc"]
+        if previous is not None:
+            with suppress(Exception):
+                await previous.drain()
+        nc = await _open_nats()
+        held["nc"] = nc
         js = nc.jetstream()
         with suppress(Exception):
-            await js.add_stream(StreamConfig(name=FEEDBACK_STREAM, subjects=[FEEDBACK_SUBJECT]))
-        await js.publish(FEEDBACK_SUBJECT, json.dumps(event).encode())
-        log.info(
-            "feedback_job_published",
-            session_id=event["session_id"],
-            job_id=event["job_id"],
-            track_id=event["track_id"],
-            user_id=event["user_id"],
-            database=event["database"],
-        )
+            await js.add_stream(StreamConfig(name=stream, subjects=[subject]))
+        await js.publish(subject, body)
+        log.info(log_event, **fields)
+
+    try:
+        await run_phase(Phase.NATS_PUBLISH, _attempt, entity={"module": "events"})
     except Exception as exc:
-        log.error(
-            "feedback_job_publish_failed",
-            session_id=event["session_id"],
-            job_id=event["job_id"],
-            error=str(exc),
-        )
+        log.error(fail_event, error=str(exc), **fields)
     finally:
-        if owned and nc is not None:
+        nc = held["nc"]
+        if nc is not None:
             with suppress(Exception):
                 await nc.drain()

@@ -130,7 +130,11 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
         ],
     }
 
-    try:
+    from app.resilience import Phase, run_phase
+
+    saved = dict(content)
+
+    async def _attempt(ctx):
         graph = build_feedback_graph(turn_runner=run_feedback_agent)
         result = await graph.ainvoke(
             {
@@ -143,23 +147,27 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
             }
         )
         enriched = FeedbackReportContent.model_validate(result["report"]).model_dump()
-        # Keep question assessments from saved evaluations when the agent
-        # returns fewer (it must not invent unanswered questions).
-        if not enriched.get("question_assessments") and content.get("question_assessments"):
-            enriched["question_assessments"] = content["question_assessments"]
-        content = enriched
-        log.info(
-            "feedback_agent_enriched",
-            session_id=str(session.id),
-            answered=len(answered),
-        )
-    except Exception as exc:
-        # Transient LLM / infra failures: still persist the consolidated report.
+        if not enriched.get("question_assessments") and saved.get("question_assessments"):
+            enriched["question_assessments"] = saved["question_assessments"]
+        return enriched
+
+    async def _fallback():
+        report = dict(saved)
+        report["source"] = "turn_evaluations_fallback"
         log.warning(
             "feedback_agent_fallback_to_saved_evaluations",
             session_id=str(session.id),
-            error=str(exc)[:200],
         )
+        return report
+
+    content = (
+        await run_phase(
+            Phase.FEEDBACK_REPORT,
+            _attempt,
+            fallback=_fallback,
+            entity={"module": "feedback"},
+        )
+    ).value
 
     content = enrich_assessments_with_turns(content, answered)
     label = practice_label_for(brief_content if isinstance(brief_content, dict) else {})

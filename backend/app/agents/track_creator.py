@@ -207,16 +207,29 @@ async def run_track_creator_turn(
     payload: dict = {"candidate_vault": vault_summary, "track_objective": safe_objective}
     if isinstance(candidate_intelligence, dict) and candidate_intelligence:
         payload["candidate_intelligence"] = candidate_intelligence
-    content = await structured_completion(
-        system=SYSTEM_PROMPT,
-        user_payload=payload,
-        schema=InterviewBriefContent,
-        meta=meta,
-        max_tokens=1200,
-        timeout_s=35.0,
-        max_attempts=1,
-        repair_attempts=1,
-    )
+    from app.resilience import Phase, run_phase
+
+    async def _attempt(ctx):
+        return await structured_completion(
+            system=SYSTEM_PROMPT,
+            user_payload=payload,
+            schema=InterviewBriefContent,
+            meta=meta,
+            max_tokens=1200,
+            timeout_s=35.0,
+            max_attempts=1,
+            repair_attempts=1,
+            ctx=ctx,
+        )
+
+    # No deterministic brief. Exhaustion leaves the track in "authoring".
+    content = (
+        await run_phase(
+            Phase.BRIEF_AUTHORING,
+            _attempt,
+            entity={"module": "track_creator"},
+        )
+    ).value
     dumped = content.model_dump()
     raw_profile = dumped.get("domain_profile")
     if isinstance(raw_profile, dict):

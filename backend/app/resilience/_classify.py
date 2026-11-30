@@ -43,4 +43,6 @@ def classify(exc: BaseException) -> str:
         return "schema"
     if isinstance(exc, OperationalError):
         return "connection"
+    if isinstance(exc, OSError):
+        return "connection"
     return "unknown"

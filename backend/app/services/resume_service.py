@@ -205,22 +205,34 @@ def validate_resume_bytes(data: bytes, *, content_type: str | None) -> None:
 
 
 def store_resume_pdf(s3: BaseClient, *, user_id: str, filename: str, data: bytes) -> str:
-    """Upload the PDF after extraction. Raises ResumeUploadError on storage failure."""
+    """Upload the PDF. Connection errors propagate so the caller can retry."""
     from app.db.s3 import ensure_bucket
 
     key = f"{user_id}/{uuid.uuid4()}-{filename}"
+    ensure_bucket(s3, RESUME_BUCKET)
+    s3.put_object(Bucket=RESUME_BUCKET, Key=key, Body=data, ContentType="application/pdf")
+    return key
+
+
+async def upload_resume_pdf(s3: BaseClient, *, user_id: str, filename: str, data: bytes) -> str:
+    """Store the PDF, retrying connection failures, then map a final failure to 503."""
+    from app.resilience import Phase, run_phase
+
+    async def _attempt(ctx):
+        return await asyncio.to_thread(
+            store_resume_pdf, s3, user_id=user_id, filename=filename, data=data
+        )
+
     try:
-        ensure_bucket(s3, RESUME_BUCKET)
-        s3.put_object(Bucket=RESUME_BUCKET, Key=key, Body=data, ContentType="application/pdf")
+        return (await run_phase(Phase.S3_UPLOAD, _attempt, entity={"module": "resume"})).value
     except ResumeUploadError:
         raise
     except (EndpointConnectionError, BotoCoreError, ClientError, OSError) as exc:
         raise ResumeUploadError(
             status=503,
             code="storage_unavailable",
-            message=("File storage is temporarily unavailable. Please retry in a minute."),
+            message="File storage is temporarily unavailable. Please retry in a minute.",
         ) from exc
-    return key
 
 
 async def process_resume(
@@ -250,9 +262,7 @@ async def process_resume(
         text = text[:MAX_RESUME_CHARS]
 
         stage = "store"
-        key = await asyncio.to_thread(
-            store_resume_pdf, s3, user_id=user_id, filename=filename, data=data
-        )
+        key = await upload_resume_pdf(s3, user_id=user_id, filename=filename, data=data)
 
         stage = "model"
         try:

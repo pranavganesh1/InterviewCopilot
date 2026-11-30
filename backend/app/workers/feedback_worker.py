@@ -161,8 +161,6 @@ async def author_pending_tracks(db, limit: int = 50) -> int:
             await author_brief_for_track(db, t.id)
             done += 1
         except Exception as exc:
-            t.brief_status = "failed"
-            await db.commit()
             log.error("track_authoring_failed", track_id=str(t.id), error=str(exc)[:160])
     return done
 

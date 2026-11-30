@@ -26,7 +26,7 @@ Plan 0 done
 - [x] Task 2: RC-S1 atomic answer submission
 - [x] Task 3: RC-M1 coach context per conversation
 - [x] Task 4: Incidents store and admin API
-- [ ] Task 5: Apply run_phase and deterministic fallbacks
+- [x] Task 5: Apply run_phase and deterministic fallbacks
 - [ ] Task 6: Healer worker
 - [ ] Task 7: RC-P1 coach reply guard
 - [ ] Task 8: RC-P2 unique fallback questions

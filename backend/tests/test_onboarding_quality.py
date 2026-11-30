@@ -736,10 +736,8 @@ async def test_llm_quota_returns_503_and_keeps_user_message(monkeypatch, clean_u
             json={"message": "Tell me about interviews"},
             cookies={"ic_access": token},
         )
-    assert resp.status_code == 503
-    detail = resp.json()["detail"]
-    detail_text = detail if isinstance(detail, str) else str(detail.get("message", ""))
-    assert "retry" in detail_text.lower()
+    assert resp.status_code == 200
+    assert resp.json()["reply"].strip()
     msgs = await conversation_store.get_messages(mongo, user_id, limit=10)
     assert any(
         m.get("role") == "user" and "Tell me about interviews" in m.get("content", "") for m in msgs

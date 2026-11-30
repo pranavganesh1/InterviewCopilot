@@ -1548,18 +1548,41 @@ async def run_interviewer_turn(
         )
         return decision
 
-    decision = await structured_completion(
-        system=system,
-        user_payload=_prompt_payload(routed),
-        schema=TurnDecision,
-        meta=meta,
-        mongo_db=mongo_db,
-        max_tokens=800,
-        max_attempts=1,
-        repair_attempts=1,
-        timeout_s=22.0,
+    from app.resilience import Phase, run_phase
+    from app.resilience.fallbacks import interview_turn_fallback
+
+    async def _attempt(ctx):
+        return await structured_completion(
+            system=system,
+            user_payload=_prompt_payload(routed),
+            schema=TurnDecision,
+            meta=meta,
+            mongo_db=mongo_db,
+            max_tokens=800,
+            max_attempts=1,
+            repair_attempts=1,
+            timeout_s=22.0,
+            ctx=ctx,
+        )
+
+    async def _fallback():
+        return interview_turn_fallback(routed)
+
+    phase = Phase.INTERVIEW_OPENING if is_opening_turn else Phase.INTERVIEW_TURN
+    outcome = await run_phase(
+        phase,
+        _attempt,
+        fallback=_fallback,
+        entity={"module": "interview"},
     )
-    decision = _apply_eval_guards(decision)
+    if outcome.ladder_level == "deterministic_fallback":
+        log.info(
+            "interviewer_turn_timing",
+            stage="deterministic_fallback",
+            elapsed_ms=int((time.monotonic() - turn_started) * 1000),
+        )
+        return outcome.value
+    decision = _apply_eval_guards(outcome.value)
     decision = apply_local_policy(decision, routed)
     violation = decision_violation(decision, routed)
     if violation is None:
