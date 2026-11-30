@@ -88,6 +88,7 @@ class EvidenceState(TypedDict, total=False):
 
 async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> FeedbackReportContent:
     # Background worker — shared client; still two steps (evidence → assess).
+    meta = {**(meta or {}), "agent": "feedback"}
     evidence = await structured_completion(
         system=EVIDENCE_PROMPT,
         user_payload=payload,

@@ -127,6 +127,7 @@ async def generate_assistance(*, payload: dict) -> AssistanceContent:
         system=system,
         user_payload=payload,
         schema=AssistanceContent,
+        meta={"agent": "assistance"},
         max_tokens=max_tokens,
         max_attempts=1,
         repair_attempts=1,

@@ -265,6 +265,7 @@ async def process_resume(
                     system=RESUME_SYSTEM_PROMPT,
                     user_payload={"resume_text": text},
                     schema=ResumeExtraction,
+                    meta={"agent": "onboarding"},
                     request_id=request_id,
                     timeout_s=model_timeout,
                 )
@@ -382,6 +383,7 @@ async def reprocess_latest_resume(
                 system=RESUME_SYSTEM_PROMPT,
                 user_payload={"resume_text": text},
                 schema=ResumeExtraction,
+                meta={"agent": "onboarding"},
                 request_id=request_id,
                 timeout_s=model_timeout,
             )

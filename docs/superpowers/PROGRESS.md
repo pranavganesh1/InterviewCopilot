@@ -7,7 +7,7 @@
 - [x] Task 1: Qdrant service, settings and readiness probe
 - [x] Task 2: Module boundary enforcement
 - [x] Task 3: Feature flags
-- [ ] Task 4: Deterministic mock LLM
+- [x] Task 4: Deterministic mock LLM
 - [ ] Task 5: Cache
 - [ ] Task 6: Retrieval
 - [ ] Task 7: Analytics

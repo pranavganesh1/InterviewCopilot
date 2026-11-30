@@ -1400,6 +1400,7 @@ async def evaluate_answer_with_meta(payload: dict) -> tuple[AnswerEvaluation, li
         system=system,
         user_payload=eval_payload,
         schema=AnswerEvaluation,
+        meta={"agent": "interviewer"},
         model=payload.get("model") or "structured-json",
         temperature=0,
         max_tokens=500,
@@ -1425,6 +1426,7 @@ async def evaluate_answer_with_meta(payload: dict) -> tuple[AnswerEvaluation, li
             system=system,
             user_payload=repair_payload,
             schema=AnswerEvaluation,
+            meta={"agent": "interviewer"},
             temperature=0,
             max_tokens=500,
             repair_attempts=1,
@@ -1456,6 +1458,7 @@ async def run_interviewer_turn(
     Avoids sequential 2-call latency overhead while enforcing deterministic guards
     for empty, idk, or too-short answers.
     """
+    meta = {**(meta or {}), "agent": "interviewer"}
     mode = payload.get("mode") or "strict"
     if mode not in ("strict", "guided"):
         mode = "strict"
@@ -1582,6 +1585,7 @@ async def run_interviewer_turn(
             system=system,
             user_payload=_prompt_payload(repair_payload),
             schema=TurnDecision,
+            meta=meta,
             mongo_db=mongo_db,
             max_tokens=700,
             max_attempts=1,

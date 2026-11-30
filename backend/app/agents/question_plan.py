@@ -427,6 +427,7 @@ async def build_question_plan(
             repair_attempts=0,
             max_tokens=700,
             timeout_s=6.0,
+            meta={"agent": "question_plan"},
             user_payload={
                 "n": n,
                 "duration_minutes": mins if mins is not None else 60,

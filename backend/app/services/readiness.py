@@ -636,7 +636,7 @@ async def _llm_enrich(
             user_payload=payload,
             schema=_LlmResponse,
             mongo_db=mongo_db,  # type: ignore[arg-type]
-            meta={"user_id": user_id, "feature": "resume_readiness"},
+            meta={"user_id": user_id, "feature": "resume_readiness", "agent": "onboarding"},
             max_attempts=2,
         )
     except (LLMGatewayError, Exception) as exc:

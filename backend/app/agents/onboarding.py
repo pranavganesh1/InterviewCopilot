@@ -1791,6 +1791,7 @@ async def run_onboarding_turn(
     meta: dict | None = None,
 ) -> OnboardingTurn:
     """One LLM decision for onboarding (profile intake or goal discovery)."""
+    meta = {**(meta or {}), "agent": "onboarding"}
     prior = list(history or [])
     if prior and prior[-1].get("role") == "user" and prior[-1].get("content") == message:
         prior = prior[:-1]

@@ -309,6 +309,18 @@ async def chat_completion(
     Every successful call is logged to Mongo llm_call_logs (metadata only,
     never full prompts, per spec §7).
     """
+    from app.gateway.mock import complete_mock, mock_mode_enabled
+
+    if mock_mode_enabled(model):
+        return await complete_mock(
+            model=model,
+            messages=messages,
+            mongo_db=mongo_db,
+            request_id=request_id,
+            meta=meta,
+            response_format=response_format,
+        )
+
     http = client or await get_http_client()
     chain = [model, *MODEL_FALLBACKS.get(model, [])]
     last_error: LLMGatewayError | None = None

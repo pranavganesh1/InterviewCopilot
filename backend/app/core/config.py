@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     litellm_url: str = "http://localhost:4000"
     litellm_master_key: str = "sk-local-master"
     llm_client_timeout: int = 90
+    # live calls the proxy; mock returns scripted responses and never hits the network.
+    llm_mode: str = "live"
     # Soft per-user cap for onboarding chat turns (rolling window).
     onboarding_chat_rpm: int = 20
     onboarding_chat_rpm_window_seconds: int = 60
