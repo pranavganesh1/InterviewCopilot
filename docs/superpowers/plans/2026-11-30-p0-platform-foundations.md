@@ -43,7 +43,7 @@
 - Produces settings: `qdrant_url: str = "http://localhost:6333"`, `qdrant_api_key: str = ""`, `embedding_model: str = "embedding"`, `embedding_dim: int = 768`.
 - Produces `async def _probe_qdrant(url: str) -> str` returning `"ok"` or `"degraded: <reason>"`.
 
-- [ ] **Step 1:** Confirm you are on `main` with a clean tree except docs (`git status`). Record `git rev-parse HEAD` as `<start-sha>` at the top of `docs/superpowers/PROGRESS.md`. Then commit the planning docs: `git add "docs/HLD DOC.md" docs/superpowers && git commit -m "docs: adaptive interviewer spec and plans"`.
+- [ ] **Step 1:** Confirm you are on `main` with a clean tree except docs (`git status`). Record `git rev-parse HEAD` as `<start-sha>` at the top of `docs/superpowers/PROGRESS.md`. (The spec and plans are already committed; if `git status` shows uncommitted planning docs, commit them first.)
 - [ ] **Step 2: Write failing tests** `test_readyz_includes_qdrant_ok` (monkeypatch probe → `"ok"`, assert `checks["qdrant"] == "ok"` and overall status 200) and `test_readyz_qdrant_down_is_degraded_not_failing` (probe raises `httpx.ConnectError` → `checks["qdrant"].startswith("degraded")` and HTTP status still 200 when the other probes are ok).
 - [ ] **Step 3:** Run `uv run pytest tests/platform/test_readyz_qdrant.py -v` → FAIL.
 - [ ] **Step 4:** Implement. The probe does `GET {qdrant_url}/readyz` with 2s timeout via the shared client. Readiness rule: postgres/mongo/nats failures keep their current behaviour; qdrant (and later embeddings) are "degradable" and never flip readiness to failing. Add compose service:
