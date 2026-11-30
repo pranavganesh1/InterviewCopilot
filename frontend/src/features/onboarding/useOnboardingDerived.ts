@@ -27,7 +27,7 @@ interface Args {
 /** Pure view-model projection of the onboarding state. */
 export function useOnboardingDerived(args: Args) {
   const {
-    stateData: stateData,
+    stateData,
     chatPending,
     starterPending,
     saveGoalsPending,
@@ -68,14 +68,11 @@ export function useOnboardingDerived(args: Args) {
       (vaultItems.length > 0 && (state.data?.messages?.length ?? 0) > 0));
   const startersVisible = canShowStarters && showStartersOverride;
 
+  // getSuggestedReplies is pure; depending on the state snapshot itself keeps
+  // the memo honest without changing the values it derives.
   const suggestedReplies = useMemo(
     () => getSuggestedReplies(stateData),
-    [
-      stateData?.conversation_mode,
-      stateData?.suggested_skills,
-      stateData?.suggested_projects,
-      stateData?.suggested_roles,
-    ],
+    [stateData],
   );
 
   const baseMessages = state.data?.messages ?? [];

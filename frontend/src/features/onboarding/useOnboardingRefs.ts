@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useCallback, type RefObject } from "react";
 import { now } from "./helpers";
 
 interface Args {
@@ -15,7 +15,11 @@ interface Args {
   prevMsgCountRef: { current: number };
 }
 
-/** Ref-touching helpers kept out of the main hook body. */
+/**
+ * Ref-touching helpers kept out of the main hook body. Each callback closes
+ * only over stable refs/setters, so it keeps its identity across renders and
+ * can safely be listed in effect dependency arrays.
+ */
 export function useOnboardingRefs(args: Args) {
   const {
     lastActivityRef,
@@ -31,50 +35,59 @@ export function useOnboardingRefs(args: Args) {
     prevMsgCountRef,
   } = args;
 
-  const initActivity = () => {
+  const initActivity = useCallback(() => {
     lastActivityRef.current = now();
-  };
-  const setStickToBottom = (value: boolean) => {
+  }, [lastActivityRef]);
+
+  const setStickToBottom = useCallback((value: boolean) => {
     stickToBottomRef.current = value;
-  };
-  const clearForceScroll = () => {
+  }, [stickToBottomRef]);
+
+  const clearForceScroll = useCallback(() => {
     forceScrollRef.current = false;
-  };
-  const clearCountdown = () => {
+  }, [forceScrollRef]);
+
+  const clearCountdown = useCallback(() => {
     if (countdownTimerRef.current) {
       window.clearInterval(countdownTimerRef.current);
       countdownTimerRef.current = null;
     }
-  };
-  const setSuggestedRefs = (projects: string[], skills: string[]) => {
+  }, [countdownTimerRef]);
+
+  const setSuggestedRefs = useCallback((projects: string[], skills: string[]) => {
     suggestedProjectsRef.current = projects;
     suggestedSkillsRef.current = skills;
-  };
-  const clearToastTimers = () => {
+  }, [suggestedProjectsRef, suggestedSkillsRef]);
+
+  const clearToastTimers = useCallback(() => {
     for (const timer of toastTimers.current.values()) {
       window.clearTimeout(timer);
     }
     toastTimers.current.clear();
-  };
-  const autoSizeTextarea = () => {
+  }, [toastTimers]);
+
+  const autoSizeTextarea = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 20;
     const max = line * 5 + 20;
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
-  };
-  const jumpMessagesToBottom = () => {
+  }, [textareaRef]);
+
+  const jumpMessagesToBottom = useCallback(() => {
     const panel = messagesRef.current;
     if (panel) panel.scrollTop = panel.scrollHeight;
-  };
-  const markInitialScrollDone = (count: number) => {
+  }, [messagesRef]);
+
+  const markInitialScrollDone = useCallback((count: number) => {
     initialScrollDoneRef.current = true;
     prevMsgCountRef.current = count;
-  };
-  const setPrevMsgCount = (count: number) => {
+  }, [initialScrollDoneRef, prevMsgCountRef]);
+
+  const setPrevMsgCount = useCallback((count: number) => {
     prevMsgCountRef.current = count;
-  };
+  }, [prevMsgCountRef]);
 
   return {
     initActivity,

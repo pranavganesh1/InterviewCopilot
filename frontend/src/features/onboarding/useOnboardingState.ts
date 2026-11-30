@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -165,13 +165,13 @@ export function useOnboardingState() {
 
 
 
-  const scrollMessagesToBottom = (behavior: ScrollBehavior) => {
+  const scrollMessagesToBottom = useCallback((behavior: ScrollBehavior) => {
     const panel = messagesRef.current;
     if (!panel) return;
     panel.scrollTo({ top: panel.scrollHeight, behavior });
     stickToBottomRef.current = true;
     setShowNewPill(false);
-  };
+  }, [messagesRef, stickToBottomRef, setShowNewPill]);
 
   const send = (
     override?: string,
