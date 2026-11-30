@@ -1,0 +1,13 @@
+"""Cache backend protocol. Callers depend on this shape, not a concrete store."""
+
+from typing import Any, Protocol
+
+
+class CacheBackend(Protocol):
+    async def get(self, key: str) -> Any | None: ...
+
+    async def set(self, key: str, value: Any, ttl_s: int) -> None: ...
+
+    async def delete(self, key: str) -> None: ...
+
+    async def incr_window(self, key: str, window_s: int) -> int: ...

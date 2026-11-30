@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Soft per-user cap for onboarding chat turns (rolling window).
     onboarding_chat_rpm: int = 20
     onboarding_chat_rpm_window_seconds: int = 60
+    # memory | mongo | redis. redis is deferred and raises at construction.
+    cache_backend: str = "mongo"
     interview_max_turns: int = 15
     # Answers shorter than this (after strip) skip the LLM and score as none.
     eval_min_answer_chars: int = 12

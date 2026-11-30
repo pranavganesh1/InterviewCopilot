@@ -28,10 +28,10 @@ llm_model_used: ContextVar[str | None] = ContextVar("llm_model_used", default=No
 
 # Skip a deployment after rate_limited / overloaded / 5xx / timeout.
 # Cooldown length follows Retry-After when present (capped), else these defaults.
+# The until-map lives in app.cache so replicas can share it.
 _COOLDOWN_S = 20.0
 _COOLDOWN_MAX_S = 45.0
 _SERVER_ERROR_COOLDOWN_S = 12.0
-_model_cooldown_until: dict[str, float] = {}
 # Why a deployment is cooling — used so we do not bypass Gemini overload cooldowns.
 _model_cooldown_cause: dict[str, str] = {}
 
@@ -167,13 +167,13 @@ def gateway_error_detail(exc: LLMGatewayError) -> dict:
 
 
 def _cooldown_active(model: str) -> bool:
-    until = _model_cooldown_until.get(model, 0.0)
-    return time.monotonic() < until
+    return _cooldown_remaining(model) > 0
 
 
 def _cooldown_remaining(model: str) -> float:
-    until = _model_cooldown_until.get(model, 0.0)
-    return max(0.0, until - time.monotonic())
+    from app.cache import peek_cooldown
+
+    return peek_cooldown(model)
 
 
 def _set_cooldown(
@@ -182,9 +182,12 @@ def _set_cooldown(
     *,
     cause: str | None = None,
 ) -> None:
+    from app.cache import note_cooldown, schedule_cooldown_persist
+
     secs = _COOLDOWN_S if seconds is None else float(seconds)
     secs = max(4.0, min(secs, _COOLDOWN_MAX_S))
-    _model_cooldown_until[model] = time.monotonic() + secs
+    note_cooldown(model, secs)
+    schedule_cooldown_persist(model, secs)
     if cause:
         _model_cooldown_cause[model] = cause
 
@@ -205,7 +208,9 @@ def _cooldown_for_error(exc: LLMGatewayError) -> float | None:
 
 def clear_model_cooldowns() -> None:
     """Test helper — wipe deployment cooldowns."""
-    _model_cooldown_until.clear()
+    from app.cache import clear_cooldown_mirror
+
+    clear_cooldown_mirror()
     _model_cooldown_cause.clear()
 
 

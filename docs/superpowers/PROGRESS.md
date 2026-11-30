@@ -8,7 +8,7 @@
 - [x] Task 2: Module boundary enforcement
 - [x] Task 3: Feature flags
 - [x] Task 4: Deterministic mock LLM
-- [ ] Task 5: Cache
+- [x] Task 5: Cache
 - [ ] Task 6: Retrieval
 - [ ] Task 7: Analytics
 - [ ] Task 8: Worker roles, metrics, migrate, shutdown

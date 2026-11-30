@@ -127,10 +127,10 @@
 - `async def read_through(key: str, ttl_s: int, loader: Callable[[], Awaitable[T]]) -> T`.
 - Cooldowns: `async def set_cooldown(model: str, seconds: float) -> None`, `async def cooldown_remaining(model: str) -> float`. Keep in-process mirror for speed; Mongo is source of truth.
 
-- [ ] **Step 1: Failing tests:** `test_memory_set_get_ttl_expiry` (freeze time via monkeypatched `time.monotonic`), `test_mongo_set_get_delete` (mongomock), `test_incr_window_counts_and_resets`, `test_redis_backend_not_implemented`, `test_read_through_calls_loader_once`, `test_session_lock_serialises_two_transactions` (two sessions/connections against the test DB; second waits until first commits — use `asyncio.wait_for` with 0.5s timeout expecting `TimeoutError` while first holds the lock), `test_cooldown_visible_across_instances` (two fresh in-process mirrors both see cooldown set via Mongo).
-- [ ] **Step 2:** FAIL → implement → PASS. Keep `gateway/llm.py` public names (`clear_model_cooldowns` etc.) working — existing `tests/test_gateway.py` must stay green.
-- [ ] **Step 3:** Move onboarding chat rate limiter (`conversation_store.check_chat_rate_limit`) to call `cache.incr_window`; keep its signature.
-- [ ] **Step 4:** Commit `feat(cache): pluggable cache with mongo backend, pg locks, shared cooldowns`.
+- [x] **Step 1: Failing tests:** `test_memory_set_get_ttl_expiry` (freeze time via monkeypatched `time.monotonic`), `test_mongo_set_get_delete` (mongomock), `test_incr_window_counts_and_resets`, `test_redis_backend_not_implemented`, `test_read_through_calls_loader_once`, `test_session_lock_serialises_two_transactions` (two sessions/connections against the test DB; second waits until first commits — use `asyncio.wait_for` with 0.5s timeout expecting `TimeoutError` while first holds the lock), `test_cooldown_visible_across_instances` (two fresh in-process mirrors both see cooldown set via Mongo).
+- [x] **Step 2:** FAIL → implement → PASS. Keep `gateway/llm.py` public names (`clear_model_cooldowns` etc.) working — existing `tests/test_gateway.py` must stay green.
+- [x] **Step 3:** Move onboarding chat rate limiter (`conversation_store.check_chat_rate_limit`) to call `cache.incr_window`; keep its signature.
+- [x] **Step 4:** Commit `feat(cache): pluggable cache with mongo backend, pg locks, shared cooldowns`.
 
 ### Task 6: `app/retrieval` (vector store over Qdrant with graceful degradation)
 
