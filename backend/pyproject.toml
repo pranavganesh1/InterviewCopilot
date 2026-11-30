@@ -21,6 +21,7 @@ dependencies = [
     "pypdf>=6.21.4",
     "python-multipart>=0.0.33",
     "nats-py>=2.16.0",
+    "cryptography>=43",
 ]
 
 [dependency-groups]

@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.models.base import Base
 from app.models.feedback import FeedbackReport, ProgressionState  # noqa: F401  (registers tables)
 from app.models.interview import InterviewSession, SessionTurn  # noqa: F401  (registers tables)
+from app.models.provider_credential import ProviderCredentialRow  # noqa: F401  (registers tables)
 from app.models.track import InterviewBrief, Track  # noqa: F401  (registers tables)
 from app.models.vault import VaultItem  # noqa: F401  (registers table)
 
