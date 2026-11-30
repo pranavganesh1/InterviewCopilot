@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: interviewcopilot-config
+  namespace: interviewcopilot
+data:
+  APP_ENV: staging
+  LOG_LEVEL: INFO
+  # External datastores. Point these at managed Postgres, Mongo, NATS, and LiteLLM.
+  # A URL that embeds a password belongs in the Secret, not here.
+  DATABASE_URL: postgresql+asyncpg://interviewcopilot@postgres:5432/interviewcopilot
+  MONGO_URL: mongodb://mongo:27017
+  MONGO_DB: interviewcopilot
+  NATS_URL: nats://nats:4222
+  LITELLM_URL: http://litellm:4000
+  QDRANT_URL: http://qdrant:6333
+  S3_ENDPOINT_URL: http://seaweedfs:8333
+  FRONTEND_URL: https://app.example.com
+  GOOGLE_REDIRECT_URI: https://app.example.com/api/v1/auth/google/callback
+  RUN_MIGRATIONS: "false"
+  WORKER_METRICS_PORT: "9100"
+  WORKER_SHUTDOWN_GRACE_S: "25"
+  EMBEDDING_MODEL: embedding
+  EMBEDDING_DIM: "768"

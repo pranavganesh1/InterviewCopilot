@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: interviewcopilot
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.example.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - worker-feedback-deployment.yaml
+  - worker-authoring-deployment.yaml
+  - worker-healer-deployment.yaml
+  - worker-analytics-deployment.yaml
+  - migrate-job.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - qdrant-statefulset.yaml
+  - qdrant-service.yaml

@@ -12,7 +12,7 @@
 - [x] Task 6: Retrieval
 - [x] Task 7: Analytics
 - [x] Task 8: Worker roles, metrics, migrate, shutdown
-- [ ] Task 9: Kubernetes manifests
+- [x] Task 9: Kubernetes manifests
 - [ ] Task 10: Bearer auth
 - [ ] Task 11: Idempotency, session state, pagination, notifications
 - [ ] Task 12: OpenAPI snapshot

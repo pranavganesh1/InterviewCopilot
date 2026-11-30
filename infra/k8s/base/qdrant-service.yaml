@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: interviewcopilot
+spec:
+  selector:
+    app: interviewcopilot
+    component: qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http

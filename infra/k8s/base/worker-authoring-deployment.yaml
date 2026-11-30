@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-authoring
+  namespace: interviewcopilot
+  labels:
+    app: interviewcopilot
+    component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: interviewcopilot
+      component: worker
+      role: authoring
+  template:
+    metadata:
+      labels:
+        app: interviewcopilot
+        component: worker
+        role: authoring
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: interviewcopilot/api:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.workers.feedback_worker"]
+          ports:
+            - name: metrics
+              containerPort: 9100
+          envFrom:
+            - configMapRef:
+                name: interviewcopilot-config
+            - secretRef:
+                name: interviewcopilot-secrets
+          env:
+            - name: WORKER_ROLE
+              value: authoring
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi

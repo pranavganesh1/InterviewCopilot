@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: interviewcopilot
+  labels:
+    app: interviewcopilot
+    component: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: interviewcopilot
+      component: frontend
+  template:
+    metadata:
+      labels:
+        app: interviewcopilot
+        component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: interviewcopilot/frontend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
