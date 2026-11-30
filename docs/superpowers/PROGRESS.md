@@ -23,7 +23,7 @@ Plan 0 done
 ## Plan 1
 
 - [x] Task 1: Resilience phase runner
-- [ ] Task 2: RC-S1 atomic answer submission
+- [x] Task 2: RC-S1 atomic answer submission
 - [ ] Task 3: RC-M1 coach context per conversation
 - [ ] Task 4: Incidents store and admin API
 - [ ] Task 5: Apply run_phase and deterministic fallbacks

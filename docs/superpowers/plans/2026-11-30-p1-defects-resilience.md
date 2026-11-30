@@ -69,9 +69,9 @@
   5. On any exception before commit: `await db.rollback()`; raise `InterviewRetryableError(cause)` → API maps to HTTP 503 `{"detail":"turn_retryable","retry_after": n}` (frontend keeps text; existing frontend already keeps the textarea on error — verify in `InterviewPage.tsx` and keep it so).
   - Remove the two early `await db.commit()` calls at lines ~854 and ~861. Keep the legacy branch for turns where `answer` is set but `evaluation_coverage is None` (data written by the old code): treat as "open" and proceed through the same atomic path.
 
-- [ ] **Step 1: Failing tests:** `test_llm_failure_rolls_back_answer` (monkeypatch `_decide` to raise → afterwards turn.answer is `None` in a fresh DB session, API returns 503 `turn_retryable`), `test_success_commits_answer_eval_and_next_turn_once` (count commits via spy), `test_concurrent_double_submit_yields_one_next_turn` (`asyncio.gather` two submits with separate DB sessions → exactly `n+1` turns, both responses equal or one is 409), `test_replay_same_answer_returns_same_result`, `test_legacy_answer_without_eval_is_recoverable`.
-- [ ] **Step 2:** FAIL → implement → PASS. Run `tests/test_interview.py tests/test_interviewer_engine.py tests/test_human_interview_simulation.py tests/test_open_sessions.py` explicitly; then full suite.
-- [ ] **Step 3:** Commit `fix(interview): atomic answer submission with session lock (RC-S1)`.
+- [x] **Step 1: Failing tests:** `test_llm_failure_rolls_back_answer` (monkeypatch `_decide` to raise → afterwards turn.answer is `None` in a fresh DB session, API returns 503 `turn_retryable`), `test_success_commits_answer_eval_and_next_turn_once` (count commits via spy), `test_concurrent_double_submit_yields_one_next_turn` (`asyncio.gather` two submits with separate DB sessions → exactly `n+1` turns, both responses equal or one is 409), `test_replay_same_answer_returns_same_result`, `test_legacy_answer_without_eval_is_recoverable`.
+- [x] **Step 2:** FAIL → implement → PASS. Run `tests/test_interview.py tests/test_interviewer_engine.py tests/test_human_interview_simulation.py tests/test_open_sessions.py` explicitly; then full suite.
+- [x] **Step 3:** Commit `fix(interview): atomic answer submission with session lock (RC-S1)`.
 
 ### Task 3: RC-M1 — coach context scoped per conversation
 

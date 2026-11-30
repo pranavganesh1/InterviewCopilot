@@ -28,6 +28,7 @@ from app.agents.question_quality import (
 )
 from app.agents.session_pool import needs_pool_topup
 from app.agents.track_creator import extend_question_pool
+from app.cache import session_lock
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.sqlalchemy import SessionFactory
@@ -35,6 +36,7 @@ from app.gateway.llm import llm_model_used
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
+from app.resilience import Phase, run_phase
 from app.services import probe as probe_service
 from app.services import weakness as weakness_service
 from app.services.events import publish_feedback_job
@@ -848,11 +850,83 @@ async def start_session(
     }
 
 
+class InterviewRetryableError(Exception):
+    """The turn was not stored. The client may resend the same answer."""
+
+    def __init__(self, cause: str, retry_after: int = 1):
+        super().__init__(cause)
+        self.cause = cause
+        try:
+            self.retry_after = max(1, int(retry_after))
+        except (TypeError, ValueError):
+            self.retry_after = 1
+
+
+def _cause_name(exc: BaseException) -> str:
+    cause = getattr(exc, "cause", None)
+    if cause is None:
+        return type(exc).__name__
+    return str(getattr(cause, "value", cause))
+
+
+def _retry_after_of(exc: BaseException) -> int:
+    raw = getattr(exc, "retry_after_seconds", None)
+    if raw is None:
+        raw = getattr(exc, "retry_after", None)
+    try:
+        if raw is None:
+            return 1
+        return max(1, int(float(raw)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _evaluation_from_turn(turn: SessionTurn) -> dict:
+    detail = turn.evaluation_detail if isinstance(turn.evaluation_detail, dict) else {}
+    return {
+        "coverage": turn.evaluation_coverage,
+        "strengths": turn.evaluation_strengths or [],
+        "gaps": turn.evaluation_gaps or [],
+        "expected_answer_explanation": detail.get("expected_answer_explanation", ""),
+        "corrected_code": detail.get("corrected_code", ""),
+        "time_complexity": detail.get("time_complexity", ""),
+        "space_complexity": detail.get("space_complexity", ""),
+    }
+
+
+async def _replay_answered_turn(
+    db: AsyncSession, session: InterviewSession, last_turn: SessionTurn
+) -> dict:
+    evaluation = _evaluation_from_turn(last_turn)
+    if session.status == "completed":
+        detail = (
+            last_turn.evaluation_detail if isinstance(last_turn.evaluation_detail, dict) else {}
+        )
+        return {
+            "completed": True,
+            "evaluation": evaluation,
+            "closing_message": detail.get("closing_message") or "That's the end of this interview.",
+            "adaptive_outcome": detail.get("adaptive_outcome") or "answered",
+        }
+    nxt = await db.execute(
+        select(SessionTurn).where(
+            SessionTurn.session_id == session.id,
+            SessionTurn.turn_index == last_turn.turn_index + 1,
+        )
+    )
+    follow = nxt.scalar_one_or_none()
+    if follow is None:
+        raise LookupError("no_open_question")
+    return {"completed": False, "evaluation": evaluation, "turn": _turn_dict(follow)}
+
+
 async def submit_answer(
     db: AsyncSession, user: User, session_id, answer: str, nc=None, mongo_db: object = None
 ) -> dict:
     turn_started = time.monotonic()
     session = await _owned_session(db, user, session_id)
+    await session_lock(db, session.id)
+    await db.refresh(session)
     if session.status != "in_progress":
         raise LookupError("session_not_active")
     # Deadline already passed: finish through the same path as manual complete,
@@ -863,25 +937,43 @@ async def submit_answer(
     last_turn = await _latest_turn(db, session.id)
     if last_turn is None:
         raise LookupError("no_open_question")
-    if last_turn.answer is None:
-        last_turn.answer = answer
-        last_turn.answered_at = datetime.now(UTC)
-        last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
-        await db.commit()
-    elif last_turn.evaluation_coverage is None:
-        # Answer was saved but evaluation / next question never finished
-        # (timeout, 503, etc.). Allow retry with the same or edited text.
-        last_turn.answer = answer
-        last_turn.answered_at = datetime.now(UTC)
-        last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
-        await db.commit()
-    else:
+    if last_turn.evaluation_coverage is not None:
+        if (last_turn.answer or "") == answer:
+            return await _replay_answered_turn(db, session, last_turn)
         raise LookupError("no_open_question")
+    if last_turn.answer is None and last_turn.turn_index > 1:
+        previous = await db.execute(
+            select(SessionTurn).where(
+                SessionTurn.session_id == session.id,
+                SessionTurn.turn_index == last_turn.turn_index - 1,
+            )
+        )
+        prior = previous.scalar_one_or_none()
+        if (
+            prior is not None
+            and prior.evaluation_coverage is not None
+            and (prior.answer or "") == answer
+        ):
+            return await _replay_answered_turn(db, session, prior)
+    # Open question, or a legacy row whose answer was saved without an evaluation.
+    last_turn.answer = answer
+    last_turn.answered_at = datetime.now(UTC)
+    last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
 
     track_brief = await get_track_with_brief(db, user, session.track_id)
-    decision = await _decide(
-        db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
-    )
+
+    async def _attempt(_ctx):
+        return await _decide(
+            db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
+        )
+
+    try:
+        decision = (
+            await run_phase(Phase.INTERVIEW_TURN, _attempt, entity={"module": "interview"})
+        ).value
+    except Exception as exc:
+        await db.rollback()
+        raise InterviewRetryableError(_cause_name(exc), retry_after=_retry_after_of(exc)) from exc
     if (last_turn.question_type or "") == "mcq":
         stored = (
             last_turn.evaluation_detail if isinstance(last_turn.evaluation_detail, dict) else {}
@@ -993,14 +1085,14 @@ async def submit_answer(
         session.question_plan = raw_plan
         flag_modified(session, "question_plan")
 
-    await db.commit()
-    _emit_session(
-        "turn_answered",
-        session,
-        latency_ms=int((time.monotonic() - turn_started) * 1000),
-        model=used_model or "",
-        turn_index=last_turn.turn_index,
-    )
+    def _emit_turn() -> None:
+        _emit_session(
+            "turn_answered",
+            session,
+            latency_ms=int((time.monotonic() - turn_started) * 1000),
+            model=used_model or "",
+            turn_index=last_turn.turn_index,
+        )
 
     turns_so_far = await _count_turns(db, session.id)
     if (
@@ -1009,6 +1101,7 @@ async def submit_answer(
         or turns_so_far >= get_settings().interview_max_turns
     ):
         await _finish(db, session, nc=nc)
+        _emit_turn()
         closing = (decision.next_question or "").strip() if decision.decision == "complete" else ""
         if "?" in closing:
             closing = CLOSING_MESSAGE
@@ -1022,6 +1115,8 @@ async def submit_answer(
     # Avoid creating a second open question if one somehow already exists.
     latest = await _latest_turn(db, session.id)
     if latest is not None and latest.answer is None:
+        await db.commit()
+        _emit_turn()
         return {
             "completed": False,
             "evaluation": decision.evaluation.model_dump(),
@@ -1029,6 +1124,7 @@ async def submit_answer(
         }
 
     turn = await _append_turn(db, session, decision)
+    _emit_turn()
     return {
         "completed": False,
         "evaluation": decision.evaluation.model_dump(),

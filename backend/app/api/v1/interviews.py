@@ -2,6 +2,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -214,6 +215,11 @@ async def submit_turn(
                 nc=getattr(request.app.state, "nats", None),
                 mongo_db=getattr(request.app.state, "mongo_db", None),
             ),
+        )
+    except interview_service.InterviewRetryableError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "turn_retryable", "retry_after": exc.retry_after},
         )
     except LLMGatewayError as exc:
         raise HTTPException(
