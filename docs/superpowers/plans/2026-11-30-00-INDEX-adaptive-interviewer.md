@@ -49,9 +49,9 @@ Execute the plans **strictly in this order**. Each plan leaves the system workin
    you, the agent). Run every plan end to end without pausing. **Never `git push`.** When all six
    plans are done, print the final report (see rule 12) and tell the user: "All work is committed
    on `main`. Please review and push to GitHub with `git push origin main`."
-9. **Don't break existing behaviour.** Existing endpoints, response fields and the 276 backend tests and
-   94 Playwright specs must keep passing. New behaviour goes behind feature flags (Plan 0 Task 3),
-   default **on in local/dev**, overridable by env.
+9. **Don't break existing behaviour.** Existing endpoints, response fields and the current
+   backend/Playwright suites (see `make counts` for live totals) must keep passing. New behaviour
+   goes behind feature flags (Plan 0 Task 3), default **on in local/dev**, overridable by env.
 10. **Size discipline:** no new file over ~400 lines; split by responsibility.
 11. **At the end of each plan:** run full backend suite, `npm run build`, `npm run lint`,
     `npx playwright test` (frontend needs `npm run dev` or the compose stack — follow

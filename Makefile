@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose -f $(CURDIR)/infra/docker-compose.yml
 
-.PHONY: test test-backend test-frontend lint fmt dev-up dev-down migrate doctor counts help
+.PHONY: test test-backend test-frontend lint fmt dev-up dev-down migrate doctor counts docs-check help
 
 # The default: required infra only, test DB migrated, pytest.
 test test-backend:
@@ -33,10 +33,10 @@ doctor:
 	cd backend && uv run python scripts/doctor.py
 
 counts:
-	@printf 'backend tests: %s\n' "$$(find backend/tests -name 'test_*.py' -type f \
-		-exec grep -hE '^[[:space:]]*(async )?def test_' {} + | wc -l | tr -d ' ')"
-	@printf 'frontend e2e tests: %s\n' "$$(find frontend/e2e -name '*.spec.ts' -type f \
-		-exec grep -hE '(^|[[:space:]])test\(' {} + | wc -l | tr -d ' ')"
+	cd backend && uv run python scripts/count_tests.py
+
+docs-check:
+	cd backend && uv run python scripts/docs_check.py
 
 help:
 	@printf '%s\n' \
@@ -49,5 +49,6 @@ help:
 		'make dev-down       stop/remove the full stack' \
 		'make migrate        alembic upgrade head against $$DATABASE_URL' \
 		'make doctor         diagnose docker, services, keys, head, ports, disk' \
-		'make counts         count test definitions' \
+		'make counts         count backend definitions/files and e2e specs/blocks' \
+		'make docs-check     verify README paths, .env keys and test counts' \
 		'KEEP_INFRA=1 keeps services started by make test running'

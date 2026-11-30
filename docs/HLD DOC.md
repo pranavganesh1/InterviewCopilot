@@ -75,7 +75,7 @@ breaking the product.
 | **AI** | LiteLLM proxy → Groq `gpt-oss-120b` primary, Gemini Flash fallback |
 | **Auth** | Google OAuth 2.0 + backend-issued JWT in HttpOnly cookies |
 | **Deployment** | 8 containers orchestrated by Docker Compose; Nginx serves the SPA and proxies `/api` |
-| **Tests** | 276 backend pytest tests, 94 Playwright end-to-end tests |
+| **Tests** | Backend pytest suite + Playwright end-to-end suite; run `make counts` for live counts |
 
 The design deliberately keeps **policy in code, judgement in models**. The LLM proposes questions
 and evaluations; deterministic services enforce turn caps, deadlines, guided-mode locks, duplicate
@@ -1334,23 +1334,15 @@ leaking connection strings or provider responses.
 
 ```mermaid
 flowchart TB
-    subgraph host["Docker host"]
-        subgraph edge["edge network"]
-            fe["frontend<br/>nginx :8080"]
-        end
-
-        subgraph appnet["app network"]
-            api["backend-api :8000"]
-            worker["backend-worker"]
-            llm["litellm :4000"]
-        end
-
-        subgraph datanet["data network"]
-            pg[("postgres :5432")]
-            mg[("mongo :27017")]
-            sw[("seaweedfs :8333 / :9000")]
-            nt[("nats :4222 / :8222")]
-        end
+    subgraph compose["Docker Compose project — one default network"]
+        fe["frontend (nginx)<br/>:8080"]
+        api["backend-api :8000"]
+        worker["backend-worker"]
+        llm["litellm :4000"]
+        pg[("postgres :5432")]
+        mg[("mongo :27017")]
+        sw[("seaweedfs :8333 (S3) / :9333")]
+        nt[("nats :4222 / :8222")]
     end
 
     fe -->|"/api"| api
@@ -1358,16 +1350,23 @@ flowchart TB
     api --> mg
     api --> sw
     api --> nt
+    api --> llm
     worker --> pg
     worker --> mg
     worker --> nt
     worker --> llm
-    api --> llm
 ```
+
+**One network, not three.** `infra/docker-compose.yml` declares no `networks:` key, so
+Compose places every service on the single default network it creates for the project.
+There is no edge/app/data segmentation in this repository: all containers can reach each
+other by service name, and the only boundary is the host-published ports listed in §15.2.
+Do not read the diagram above as an isolation claim — the prod overlay narrows *published*
+ports, but it does not split the network either.
 
 ### 15.2 Services and ports
 
-| Service | Image | Host port | Purpose |
+| Service | Image | Host port (dev profile) | Purpose |
 |---------|-------|-----------|---------|
 | `frontend` | built from `frontend/` | 8080 | Nginx + SPA |
 | `backend-api` | built from `backend/` | 8000 | FastAPI |
@@ -1380,7 +1379,10 @@ flowchart TB
 
 Ports are deliberately offset (5433, 27018) to avoid collisions with local installations. The
 frontend proxies `/api/` to `backend-api:8000` using Docker DNS with a short re-resolution window,
-so deploys that recreate the backend do not leave Nginx pointing at a stale IP.
+so deploys that recreate the backend do not leave Nginx pointing at a stale IP. These host ports
+exist **only in the dev profile**: `infra/docker-compose.prod.yml` resets every port except the
+frontend's 8080, so databases, NATS, LiteLLM and the backend stay reachable only from inside the
+Compose network.
 
 ### 15.3 Configuration
 
@@ -1434,6 +1436,21 @@ There is no distributed tracing backend in the current scope. Request IDs plus s
 correlation across the API and gateway; the worker logs job IDs and session IDs, which are the
 join keys for async work.
 
+### 15.6 Deployment profiles and repository scope
+
+The repository ships exactly two Compose files and no orchestration manifests:
+
+| Profile | Files | Shape |
+|---|---|---|
+| Development | `infra/docker-compose.yml` | Standalone, convenient defaults, hot reload, databases/queue/gateway published on the host. Not for deployment. |
+| Production-like (single node) | `infra/docker-compose.yml` + `infra/docker-compose.prod.yml` | Overlay only — always pass both files, dev first. All secrets required, no bind mounts or hot reload, host ports reset so only the frontend is published, healthchecks/restarts/log limits, and a one-shot `migrate` job gates the app services. |
+
+Kubernetes is **out of repository scope**: there are no Kustomize/Helm manifests or cluster
+configuration here. The containers are configurable entirely through environment variables, so
+external manifests or managed services can run them, but no such deployment is shipped or
+verified in this repository. TLS/ingress, backups, high availability, autoscaling and multi-node
+stateful services are likewise not implemented by these Compose files.
+
 ---
 
 ## 16. Scalability, failure modes, and recovery
@@ -1481,7 +1498,7 @@ join keys for async work.
 
 ```mermaid
 flowchart TB
-    e2e["Playwright end-to-end<br/>94 scenarios"] --> integ["Backend integration<br/>API + mocked LLM"]
+    e2e["Playwright end-to-end<br/>make counts for live totals"] --> integ["Backend integration<br/>API + mocked LLM"]
     integ --> unit["Backend unit<br/>policy, gateway, services"]
     unit --> static["Static checks<br/>ruff, oxlint, TypeScript"]
 ```
