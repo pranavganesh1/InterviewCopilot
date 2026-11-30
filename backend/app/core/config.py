@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     s3_access_key: str = "local"
     s3_secret_key: str = "local"
 
+    # Qdrant vector store (derived data). Readiness degrades when it is down.
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str = ""
+    embedding_model: str = "embedding"
+    embedding_dim: int = 768
+
     @property
     def admin_email_set(self) -> frozenset[str]:
         """Parsed, normalised set of admin emails from the ADMIN_EMAILS env var."""

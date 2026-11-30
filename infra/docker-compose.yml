@@ -99,6 +99,7 @@ services:
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222
       LITELLM_URL: http://litellm:4000
+      QDRANT_URL: http://qdrant:6333
       # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
@@ -140,6 +141,7 @@ services:
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222
       LITELLM_URL: http://litellm:4000
+      QDRANT_URL: http://qdrant:6333
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-local-master}
       # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
@@ -155,6 +157,16 @@ services:
       nats:
         condition: service_started
 
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports: ["6333:6333"]
+    volumes: [qdrant_data:/qdrant/storage]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
   frontend:
     build: ../frontend
     restart: "no"
@@ -169,3 +181,4 @@ volumes:
   mongo_data:
   seaweedfs_data:
   nats_data:
+  qdrant_data:

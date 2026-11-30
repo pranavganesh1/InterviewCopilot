@@ -1,0 +1,5 @@
+# Adaptive Interviewer — Decisions
+
+- [P0 T1] Existing `collect_readyz` tests patched `app.main.httpx.AsyncClient`, which the shared-client refactor removed. Retargeted them at `app.gateway.llm.get_http_client` and expected `checks["qdrant"] == "ok"` — the litellm probe no longer constructs its own client, and the spec adds a degradable qdrant check.
+- [P0 T1] `start_recommended_track` passed `request_id` into `create_track_with_brief`, which does not accept it (`test_complete_generates_persisted_review` TypeError on main). Dropped the unused kwarg; the route still accepts the header.
+- [P0 T1] `test_callback_upserts_user_and_sets_cookies` asserted a redirect to port 8080, but `Settings.frontend_url` defaults to `http://localhost:5173` and the local `.env` matches that. Pinned `frontend_url` to `http://localhost:8080` inside the test so the assertion stays and does not depend on `.env`.

@@ -44,6 +44,11 @@ async def test_callback_upserts_user_and_sets_cookies(monkeypatch, clean_users_t
             }
         }
 
+    from app.core.config import get_settings
+
+    # Hermetic: local .env may point FRONTEND_URL at the Vite port (5173).
+    # The callback must redirect to whatever frontend_url is configured.
+    monkeypatch.setattr(get_settings(), "frontend_url", "http://localhost:8080")
     app = create_app()
     monkeypatch.setattr(app.state.oauth.google, "authorize_access_token", fake_exchange)
     transport = httpx.ASGITransport(app=app)

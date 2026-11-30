@@ -28,6 +28,10 @@ log = get_logger(__name__)
 
 # Keep readiness probes short so orchestrators are not blocked on a hung dependency.
 _READYZ_TIMEOUT_S = 3.0
+# Qdrant is derived data: a slow or down store must not stall or fail readiness.
+_QDRANT_PROBE_TIMEOUT_S = 2.0
+# These checks are reported but never flip /readyz to failing.
+_DEGRADABLE_CHECKS = frozenset({"qdrant"})
 
 
 def _check_error(exc: BaseException) -> str:
@@ -100,14 +104,51 @@ async def _probe_s3(app: FastAPI) -> str:
         return _check_error(exc)
 
 
+async def _probe_qdrant(url: str) -> str:
+    """GET {qdrant_url}/readyz. Returns 'ok' or 'degraded: <reason>' — never raises."""
+    from app.gateway.llm import get_http_client
+
+    headers: dict[str, str] = {}
+    api_key = get_settings().qdrant_api_key
+    if api_key:
+        headers["api-key"] = api_key
+    try:
+        async with asyncio.timeout(_QDRANT_PROBE_TIMEOUT_S):
+            client = await get_http_client()
+            resp = await client.get(
+                f"{url.rstrip('/')}/readyz",
+                headers=headers or None,
+                timeout=_QDRANT_PROBE_TIMEOUT_S,
+            )
+        if resp.status_code < 500:
+            return "ok"
+        return f"degraded: http_{resp.status_code}"
+    except Exception as exc:
+        log.warning("readyz_check_failed", check="qdrant", error_class=exc.__class__.__name__)
+        return f"degraded: {exc.__class__.__name__}"
+
+
+async def _probe_qdrant_degradable() -> str:
+    """Catch a raising probe (tests, unexpected bugs) so Qdrant cannot fail readiness."""
+    try:
+        return await _probe_qdrant(get_settings().qdrant_url)
+    except Exception as exc:
+        log.warning("readyz_check_failed", check="qdrant", error_class=exc.__class__.__name__)
+        return f"degraded: {exc.__class__.__name__}"
+
+
 async def collect_readyz_checks(app: FastAPI, *, litellm_url: str) -> dict[str, str]:
-    """Run required dependency probes concurrently; values are 'ok' or safe labels."""
-    postgres, mongo, nats, litellm, s3 = await asyncio.gather(
+    """Run dependency probes concurrently; values are 'ok' or safe labels.
+
+    Postgres, Mongo, NATS, LiteLLM and S3 are required. Qdrant is degradable.
+    """
+    postgres, mongo, nats, litellm, s3, qdrant = await asyncio.gather(
         _probe_postgres(),
         _probe_mongo(app),
         _probe_nats(app),
         _probe_litellm(litellm_url),
         _probe_s3(app),
+        _probe_qdrant_degradable(),
     )
     return {
         "postgres": postgres,
@@ -115,7 +156,12 @@ async def collect_readyz_checks(app: FastAPI, *, litellm_url: str) -> dict[str, 
         "nats": nats,
         "litellm": litellm,
         "s3": s3,
+        "qdrant": qdrant,
     }
+
+
+def _required_checks_ok(checks: dict[str, str]) -> bool:
+    return all(v == "ok" for k, v in checks.items() if k not in _DEGRADABLE_CHECKS)
 
 
 @asynccontextmanager
@@ -164,10 +210,10 @@ def register_routes(app: FastAPI) -> None:
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
-        """Dependency probe: Postgres, Mongo, NATS, LiteLLM, S3 (required)."""
+        """Dependency probe. Qdrant is reported but never fails readiness."""
         settings = get_settings()
         checks = await collect_readyz_checks(app, litellm_url=settings.litellm_url)
-        ready = all(v == "ok" for v in checks.values())
+        ready = _required_checks_ok(checks)
         return JSONResponse(
             {"status": "ready" if ready else "degraded", "checks": checks},
             status_code=200 if ready else 503,
