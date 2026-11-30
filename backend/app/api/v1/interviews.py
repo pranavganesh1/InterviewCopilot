@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.api.v1.schemas.interviews import (
     CloseEmptyResult,
+    OpenSessionPage,
     OpenSessionResult,
+    OpenSessionRow,
     SessionWithTurn,
     SessionWithTurns,
     TurnResult,
@@ -38,7 +40,10 @@ class CreateSession(BaseModel):
     claim_seeds: list[dict] = Field(default_factory=list, max_length=24)
 
 
-@router.get("/me/open-sessions")
+@router.get(
+    "/me/open-sessions",
+    response_model=list[OpenSessionRow] | OpenSessionPage,
+)
 async def list_my_open_sessions(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

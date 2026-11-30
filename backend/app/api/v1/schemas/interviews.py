@@ -102,6 +102,11 @@ class OpenSessionRow(BaseModel):
     duration_minutes: int = 60
 
 
+class OpenSessionPage(BaseModel):
+    items: list[OpenSessionRow]
+    next_cursor: str | None = None
+
+
 class CloseEmptyResult(BaseModel):
     """Response for POST /tracks/{track_id}/close-empty-sessions."""
 

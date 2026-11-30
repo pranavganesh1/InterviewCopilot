@@ -248,8 +248,8 @@
 
 **Rules:** every route touched in this programme must declare `response_model`. The snapshot test fails when the live schema differs from `docs/api/openapi.json` and prints "run `uv run python scripts/export_openapi.py` and `npm run gen:api`". Do **not** rewrite existing frontend calls now; new frontend code in later plans imports types from `api.gen.ts`.
 
-- [ ] **Step 1:** Write `test_openapi_snapshot_matches` → FAIL (file missing). **Step 2:** Implement script, generate both files → PASS; `npm run build` passes.
-- [ ] **Step 3:** Commit `chore(api): commit openapi snapshot and generated TS types`.
+- [x] **Step 1:** Write `test_openapi_snapshot_matches` → FAIL (file missing). **Step 2:** Implement script, generate both files → PASS; `npm run build` passes.
+- [x] **Step 3:** Commit `chore(api): commit openapi snapshot and generated TS types`.
 
 ### Task 13: Plan 0 close-out
 

@@ -15,5 +15,5 @@
 - [x] Task 9: Kubernetes manifests
 - [x] Task 10: Bearer auth
 - [x] Task 11: Idempotency, session state, pagination, notifications
-- [ ] Task 12: OpenAPI snapshot
+- [x] Task 12: OpenAPI snapshot
 - [ ] Task 13: Close-out
