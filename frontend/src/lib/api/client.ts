@@ -4,8 +4,10 @@ import {
   shouldAttemptRefresh,
 } from "../authRefresh";
 import { API_BASE } from "../apiBase";
+import { CSRF_HEADER, ensureCsrfToken, isMutatingMethod, readCsrfCookie } from "./csrf";
 
 export { API_BASE };
+export { CSRF_COOKIE, CSRF_HEADER } from "./csrf";
 
 export class ApiError extends Error {
   status: number;
@@ -40,13 +42,30 @@ export async function api<T>(
   options: ApiOptions = {},
 ): Promise<T> {
   const { _retried = false, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers);
+  const isJsonBody =
+    !!fetchOptions.body && !(fetchOptions.body instanceof FormData);
+  if (isJsonBody && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  // Double-submit CSRF: every cookie-authenticated mutation echoes the
+  // readable ic_csrf cookie. If the browser has no cookie yet, bootstrap it
+  // once via GET /auth/csrf (shared across concurrent callers) and retry the
+  // mutation immediately with the header attached.
+  const csrfTokenPromise = isMutatingMethod(fetchOptions.method)
+    ? readCsrfCookie()
+      ? undefined
+      : ensureCsrfToken()
+    : undefined;
+  const token =
+    readCsrfCookie() ?? (csrfTokenPromise ? await csrfTokenPromise : null);
+  if (token && !headers.has(CSRF_HEADER)) {
+    headers.set(CSRF_HEADER, token);
+  }
   const res = await fetch(`${API_BASE}${path}`, {
-    credentials: "include",
-    headers:
-      fetchOptions.body && !(fetchOptions.body instanceof FormData)
-        ? { "Content-Type": "application/json", ...fetchOptions.headers }
-        : fetchOptions.headers,
     ...fetchOptions,
+    credentials: fetchOptions.credentials ?? "include",
+    headers,
   });
 
   if (res.status === 401 && shouldAttemptRefresh(path, _retried)) {
