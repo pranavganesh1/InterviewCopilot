@@ -1,3 +1,10 @@
+# =============================================================================
+# DEVELOPMENT ONLY — DO NOT DEPLOY THIS FILE ON ITS OWN.
+# Defaults here are intentionally convenient for a local machine; databases and
+# the LLM gateway publish host ports, and the backend runs with --reload.
+# For a production-like single-node deployment, layer docker-compose.prod.yml
+# on top of this file (see README.md). Kubernetes manifests are not in this repo.
+# =============================================================================
 name: interviewcopilot
 
 services:
@@ -87,11 +94,11 @@ services:
     build: ../backend
     # "no": Docker Desktop restarts otherwise steal :8000 from host `uv run uvicorn`.
     restart: "no"
-    # No --reload in Docker: the Windows bind-mount __pycache__ churn triggers
-# continuous reloads that kill in-flight requests. Code changes = rebuild.
+    # The image CMD has no --reload; this DEV-ONLY override adds it. The
+    # production overlay replaces this entrypoint entirely (no hot reload).
     # /opt/entrypoint.sh is baked into the image (not under the /app bind-mount),
     # so Windows CRLF on the host cannot break the Linux shebang.
-    entrypoint: ["/opt/entrypoint.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    entrypoint: ["/opt/entrypoint.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     environment:
       APP_ENV: local
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}

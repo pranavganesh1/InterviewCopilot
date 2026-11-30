@@ -137,9 +137,12 @@ GOOGLE_REDIRECT_URI=http://localhost:8080/api/v1/auth/google/callback
 
 ---
 
-### 2. Run the Full Stack via Docker (Recommended)
+### 2. Run the Full Stack via Docker (DEVELOPMENT ONLY)
 
-To run the entire platform (frontend, backend API, workers, databases, queues, and gateways) with one command:
+`infra/docker-compose.yml` is a **development-only** profile. It publishes database,
+queue and gateway ports on the host and runs the API with hot reload. Do not expose it
+to an untrusted network. To run the entire platform locally (frontend, backend API,
+workers, databases, queues, and gateways) with one command:
 
 ```bash
 cd infra
@@ -149,7 +152,7 @@ docker compose --env-file ../.env -f docker-compose.yml up -d --build
 #### Exposed Local Ports:
 | Service | URL | Description |
 |---|---|---|
-| **Web Frontend** | `http://localhost:8080` | Production React SPA served via Nginx |
+| **Web Frontend** | `http://localhost:8080` | Locally built React SPA served via Nginx |
 | **Backend API** | `http://localhost:8000` | FastAPI server (`http://localhost:8000/docs` for Swagger UI) |
 | **LiteLLM Gateway** | `http://localhost:4000` | OpenAI-compatible proxy routing LLM calls |
 | **PostgreSQL** | `localhost:5433` | Host-mapped port (avoids Windows 5432 conflict) |
@@ -191,6 +194,51 @@ npm install
 npm run dev
 # Accessible at http://localhost:5173 (proxies /api → http://127.0.0.1:8000)
 ```
+
+---
+
+## 🚢 Deployment profiles
+
+| Profile | Files | What it is | Publicly reachable ports |
+|---|---|---|---|
+| Local development | `infra/docker-compose.yml` | Fast local stack: host-mapped DB/queue/gateway ports, hot-reloading API, convenient dev defaults. **Not for deployment.** | 8080, 8000, 4000, 5433, 27018, 9000, 8222 |
+| Production-like (single node) | `infra/docker-compose.yml` + `infra/docker-compose.prod.yml` | Overlay for one private host/VM: `APP_ENV=prod`, no hot reload, required secrets, only the frontend published, healthchecks, restart policies, log rotation, resource limits, and a one-shot `migrate` job gating the app services. | 8080 only (frontend) |
+| Kubernetes | **Not in this repository yet** | The app is containerised and configures itself entirely through environment variables, but no Kustomize/Helm manifests are shipped here. Use your own manifests or managed services until they are added. | Managed ingress |
+
+### Production-like Compose (single node)
+
+The second file is an **overlay**, never a standalone file. Always pass both files in
+this order:
+
+```bash
+# Set distinct, strong values in a deployment-specific env file (not the dev .env).
+docker compose --env-file /path/to/prod.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  config -q   # validate before starting anything
+
+docker compose --env-file /path/to/prod.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  up -d --build
+```
+
+The overlay has **no default credentials**: every secret uses `${VAR:?...}`, so Compose
+refuses to render the config if a value is missing. Required variables:
+`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `MONGO_DB`, `JWT_SECRET`,
+`SESSION_SECRET`, `LITELLM_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `FRONTEND_URL`.
+`JWT_SECRET` and `SESSION_SECRET` must be different strings of at least 32 characters;
+use long random values. Database, Mongo, NATS, LiteLLM, SeaweedFS and the backend
+publish no host ports — terminate TLS at an ingress in front of the frontend.
+
+Schema migrations run once via the `migrate` service (Alembic `upgrade head`); the API,
+worker and frontend wait for it to complete successfully. There is no hot reload and no
+bind mount of source code in this profile.
+
+**Not implemented by these compose files:** TLS/ingress configuration, automated
+backups, high availability or autoscaling, and Kubernetes manifests. Treat the overlay
+as a production-like single-node profile, not a complete production platform.
 
 ---
 
@@ -275,7 +323,8 @@ InterviewCopilot/
 │
 ├── infra/                         # Infrastructure & Containerization
 │   ├── litellm/                   # LiteLLM router configuration & model fallbacks
-│   └── docker-compose.yml         # 8-container orchestration definition
+│   ├── docker-compose.yml         # DEVELOPMENT ONLY local stack (8 services)
+│   └── docker-compose.prod.yml    # Production-like overlay (add on top of the dev file); no k8s manifests yet
 │
 └── docs/                          # Architectural designs & specifications
 ```
