@@ -14,11 +14,11 @@ A phase, an async attempt function that receives `AttemptCtx`, and an optional a
 
 ## Outputs
 
-`PhaseResult` with the value, attempt count, ladder level (`direct`, `retry`, `model_fallback`, `repair`, `deterministic_fallback`), and cause list. Exhausted runs call `record_incident` (no-op until the incident store lands). A success after at least one failure calls `resolve_incident`. Every terminal outcome emits analytics event `phase_result`.
+`PhaseResult` with the value, attempt count, ladder level (`direct`, `retry`, `model_fallback`, `repair`, `deterministic_fallback`), and cause list. Exhausted runs and fallbacks call `record_incident`. A success after at least one failure calls `resolve_incident`. Every terminal outcome emits analytics event `phase_result`.
 
 ## Storage
 
-None. Incidents will live in Mongo under a later task.
+Incidents live in Mongo via `app.resilience.incidents`.
 
 ## If X breaks, look at Y
 

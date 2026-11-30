@@ -35,13 +35,15 @@ async def record_incident(
     error: BaseException,
     exhausted: bool,
 ) -> None:
-    """No-op until the incident store exists. Task 4 replaces this."""
-    return None
+    from app.resilience.incidents import record
+
+    await record(phase, module, cause, entity=entity, error=error, exhausted=exhausted)
 
 
 async def resolve_incident(phase: str, module: str) -> int:
-    """No-op until the incident store exists. Task 4 replaces this."""
-    return 0
+    from app.resilience.incidents import resolve_matching
+
+    return await resolve_matching(phase, module)
 
 
 def _schedule(policy: RetryPolicy) -> list[tuple[int, bool]]:

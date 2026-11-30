@@ -106,8 +106,8 @@
 - `async def summary() -> {"open": int, "exhausted": int, "by_module": dict[str,int]}`.
 - Mongo indexes: unique on `fingerprint` among non-resolved (`partialFilterExpression: {status: {$in: ["open","exhausted"]}}`), TTL 90 days on `resolved_at`.
 
-- [ ] **Step 1: Failing tests:** `test_record_dedupes_by_fingerprint` (1,000 calls → 1 doc, count 1000), `test_resolve_matching_auto_resolves`, `test_new_incident_after_resolve_creates_new_doc`, `test_sample_error_redacts_email`, `test_summary_counts`, `test_admin_routes_require_admin`, `test_admin_list_filters_by_status`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(resilience): incident store with dedupe, auto-resolve and admin API`.
+- [x] **Step 1: Failing tests:** `test_record_dedupes_by_fingerprint` (1,000 calls → 1 doc, count 1000), `test_resolve_matching_auto_resolves`, `test_new_incident_after_resolve_creates_new_doc`, `test_sample_error_redacts_email`, `test_summary_counts`, `test_admin_routes_require_admin`, `test_admin_list_filters_by_status`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(resilience): incident store with dedupe, auto-resolve and admin API`.
 
 ### Task 5: Apply `run_phase` across fallible steps + deterministic fallbacks
 

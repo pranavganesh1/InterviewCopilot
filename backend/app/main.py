@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.v1.admin import router as admin_router
 from app.api.v1.admin_flags import router as admin_flags_router
+from app.api.v1.admin_incidents import router as admin_incidents_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.dev import router as dev_router
 from app.api.v1.feedback import router as feedback_router
@@ -243,6 +244,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(feedback_router, prefix="/api/v1")
     app.include_router(admin_router, prefix="/api/v1")
     app.include_router(admin_flags_router, prefix="/api/v1")
+    app.include_router(admin_incidents_router, prefix="/api/v1")
 
 
 def register_middleware(app: FastAPI) -> None:
