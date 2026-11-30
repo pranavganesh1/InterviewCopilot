@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, type VaultItem } from "../lib/api";
 
@@ -971,8 +971,11 @@ function ProjectEditForm({
 }) {
   const [title, setTitle] = useState(item.title);
   const [details, setDetails] = useState<Record<string, string>>({});
-
-  useEffect(() => {
+  // Reset the form when a different vault item is opened. This is the
+  // render-time "adjust state when props change" pattern, not an effect.
+  const [sourceItem, setSourceItem] = useState(item);
+  if (sourceItem !== item) {
+    setSourceItem(item);
     const existing = item.details || {};
     const keys =
       item.category === "project"
@@ -986,7 +989,7 @@ function ProjectEditForm({
     }
     setTitle(item.title);
     setDetails(next);
-  }, [item]);
+  }
 
   return (
     <form

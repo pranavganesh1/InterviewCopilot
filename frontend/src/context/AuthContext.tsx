@@ -51,7 +51,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    // Defer the initial fetch by a microtask: the request is asynchronous, and
+    // keeping the state update out of the effect body avoids cascading renders.
+    void Promise.resolve().then(refresh);
   }, [refresh]);
 
   return (

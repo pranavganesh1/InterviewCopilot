@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth } from "./context/AuthContext";
 import AppHeader from "./components/AppHeader";
 import DashboardSidebar from "./components/DashboardSidebar";
+import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import DashboardPage from "./pages/DashboardPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
@@ -30,6 +31,12 @@ export default function App() {
   const isInterviewSession = /\/tracks\/[^/]+\/interview\//.test(pathname);
   const isOnboarding = pathname === "/onboarding";
   const isImmersive = isInterviewSession || isOnboarding;
+
+  // Each route gets its own boundary: a failure in one view never unmounts the
+  // shell, and navigating to another pathname clears a stale error state.
+  const guarded = (node: ReactNode) => (
+    <RouteErrorBoundary resetKey={pathname}>{node}</RouteErrorBoundary>
+  );
 
   if (loading) {
     return (
@@ -62,10 +69,10 @@ export default function App() {
             }
           >
             <Routes>
-              <Route path="/onboarding" element={<OnboardingPage />} />
+              <Route path="/onboarding" element={guarded(<OnboardingPage />)} />
               <Route
                 path="/tracks/:trackId/interview/:sessionId"
-                element={<InterviewPage />}
+                element={guarded(<InterviewPage />)}
               />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -83,37 +90,46 @@ export default function App() {
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-5 sm:py-6 lg:px-6">
           <Suspense fallback={null}>
             <Routes>
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/readiness" element={<ReadinessPage />} />
+              <Route path="/" element={guarded(<DashboardPage />)} />
+              <Route path="/profile" element={guarded(<ProfilePage />)} />
+              <Route path="/readiness" element={guarded(<ReadinessPage />)} />
               <Route
                 path="/admin"
                 element={
-                  <AdminOnly>
-                    <AdminOverviewPage />
-                  </AdminOnly>
+                  guarded(
+                    <AdminOnly>
+                      <AdminOverviewPage />
+                    </AdminOnly>,
+                  )
                 }
               />
               <Route
                 path="/admin/users"
                 element={
-                  <AdminOnly>
-                    <AdminUsersPage />
-                  </AdminOnly>
+                  guarded(
+                    <AdminOnly>
+                      <AdminUsersPage />
+                    </AdminOnly>,
+                  )
                 }
               />
               <Route
                 path="/admin/users/:userId"
                 element={
-                  <AdminOnly>
-                    <AdminUserDetailPage />
-                  </AdminOnly>
+                  guarded(
+                    <AdminOnly>
+                      <AdminUserDetailPage />
+                    </AdminOnly>,
+                  )
                 }
               />
-              <Route path="/tracks/:trackId" element={<TrackDetailPage />} />
+              <Route
+                path="/tracks/:trackId"
+                element={guarded(<TrackDetailPage />)}
+              />
               <Route
                 path="/tracks/:trackId/report/:sessionId"
-                element={<ReportPage />}
+                element={guarded(<ReportPage />)}
               />
               <Route
                 path="*"
