@@ -3,3 +3,7 @@
 One line per decision. Format: `- [task/context] decision — reason`.
 
 - [setup] Work directly on `main`, not a dedicated `hardening/foundations` branch — user explicitly overrode the brief's branch instruction; all commits land on `main`, never pushed.
+- [task 1] Use agent teams for implementation after Task 1 — user explicitly requested teams; lead integrates each teammate's work into `main`.
+- [task 1] Prod validation now requires six core keys plus OAuth credentials; `test_prod_accepts_strong_secrets` setup supplies them — the spec explicitly tightened validation, its assertion is unchanged.
+- [task 1] Removed the unsupported `request_id` kwarg from the `create_track_with_brief` call — pre-existing TypeError broke the suite; correlation IDs land properly in Task 3.
+- [task 1] Healthz tests now patch the shared gateway HTTP client instead of `app.main.httpx` — pre-existing drift after the shared-client performance change.
