@@ -685,3 +685,33 @@ async def _chat_once(
             }
         )
     return content
+
+
+async def embedding_completion(
+    texts: list[str],
+    model: str | None = None,
+) -> list[list[float]]:
+    """Embed via the LiteLLM `embedding` alias. Mock mode never leaves the process."""
+    if not texts:
+        return []
+    settings = get_settings()
+    alias = model or settings.embedding_model
+    from app.gateway.mock import mock_embedding, mock_mode_enabled
+
+    if mock_mode_enabled(alias):
+        dim = settings.embedding_dim
+        return [await mock_embedding(text, dim) for text in texts]
+    client = await get_http_client()
+    resp = await client.post(
+        f"{settings.litellm_url.rstrip('/')}/v1/embeddings",
+        json={"model": alias, "input": texts},
+        headers={"Authorization": f"Bearer {settings.litellm_master_key}"},
+        timeout=10.0,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    rows = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise LLMGatewayError("malformed embeddings", cause=LLMCause.unknown, model=alias)
+    ordered = sorted(rows, key=lambda row: row.get("index", 0))
+    return [list(row["embedding"]) for row in ordered]

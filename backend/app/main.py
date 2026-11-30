@@ -181,6 +181,10 @@ async def lifespan(app: FastAPI):
     # Warm the shared LiteLLM HTTP client (keepalive) once at startup.
     with suppress(Exception):
         await get_http_client()
+    with suppress(Exception):
+        from app.retrieval import ensure_collections
+
+        await ensure_collections()
     yield
     if app.state.nats is not None:
         with suppress(Exception):

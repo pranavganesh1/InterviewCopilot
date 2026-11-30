@@ -9,7 +9,7 @@
 - [x] Task 3: Feature flags
 - [x] Task 4: Deterministic mock LLM
 - [x] Task 5: Cache
-- [ ] Task 6: Retrieval
+- [x] Task 6: Retrieval
 - [ ] Task 7: Analytics
 - [ ] Task 8: Worker roles, metrics, migrate, shutdown
 - [ ] Task 9: Kubernetes manifests

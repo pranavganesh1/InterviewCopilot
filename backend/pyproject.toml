@@ -40,6 +40,7 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 markers = [
     "live: hits the real LLM gateway (skip unless RUN_LIVE_EVAL=1)",
+    "qdrant: needs a Qdrant server on localhost:6333",
 ]
 
 [tool.ruff]

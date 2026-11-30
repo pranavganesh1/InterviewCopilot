@@ -147,9 +147,9 @@
 - `get_store()` returns `QdrantStore` when flag `QDRANT_RETRIEVAL` on and Qdrant reachable, else `NullStore` (all ops no-op, `search` returns `[]`). Every failure is caught, logged with `module="retrieval"`, and (after Plan 1) reported as an incident.
 - Point ids: `uuid5(NAMESPACE_URL, f"{collection}:{id}")`.
 
-- [ ] **Step 1: Failing tests** (use a fake in-memory store implementing the same Protocol for unit tests; one integration test marked `@pytest.mark.qdrant` that runs only if `localhost:6333` reachable): `test_null_store_when_flag_off`, `test_search_degrades_to_empty_when_qdrant_down` (point `qdrant_url` to closed port → `[]`, no raise), `test_upsert_then_search_returns_closest` (integration; mock embeddings; "sliding window technique" query returns the sliding-window doc first), `test_user_filter_isolates_users` (integration), `test_delete_where_user` (integration).
-- [ ] **Step 2:** Register marker `qdrant` in `pyproject.toml` `[tool.pytest.ini_options] markers`. FAIL → implement → PASS (with qdrant container up). Call `ensure_collections()` in app lifespan (non-fatal).
-- [ ] **Step 3:** Commit `feat(retrieval): qdrant vector store with null fallback`.
+- [x] **Step 1: Failing tests** (use a fake in-memory store implementing the same Protocol for unit tests; one integration test marked `@pytest.mark.qdrant` that runs only if `localhost:6333` reachable): `test_null_store_when_flag_off`, `test_search_degrades_to_empty_when_qdrant_down` (point `qdrant_url` to closed port → `[]`, no raise), `test_upsert_then_search_returns_closest` (integration; mock embeddings; "sliding window technique" query returns the sliding-window doc first), `test_user_filter_isolates_users` (integration), `test_delete_where_user` (integration).
+- [x] **Step 2:** Register marker `qdrant` in `pyproject.toml` `[tool.pytest.ini_options] markers`. FAIL → implement → PASS (with qdrant container up). Call `ensure_collections()` in app lifespan (non-fatal).
+- [x] **Step 3:** Commit `feat(retrieval): qdrant vector store with null fallback`.
 
 ### Task 7: `app/analytics` (events, consumer, daily rollup)
 

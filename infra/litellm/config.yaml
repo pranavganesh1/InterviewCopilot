@@ -25,6 +25,11 @@ model_list:
     litellm_params:
       model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
+  - model_name: embedding
+    litellm_params:
+      # text-embedding-004 default width is 768 (Settings.embedding_dim).
+      model: gemini/text-embedding-004
+      api_key: os.environ/GEMINI_API_KEY
 
 litellm_settings:
   # Our gateway owns 429 backoff / fallback fan-out. LiteLLM-internal retries
