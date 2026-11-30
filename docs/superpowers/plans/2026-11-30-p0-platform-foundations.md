@@ -185,10 +185,10 @@
 - `def tasks_for_role(role: WorkerRole) -> list[str]` returns task names: feedback→`["feedback_consumer","feedback_catch_up"]`, authoring→`["authoring_consumer"]`, healer→`["healer"]` (registered as no-op placeholder now; Plan 1 fills it), analytics→`["analytics_consumer","analytics_rollup"]`, all→union.
 - `app.core.metrics`: `REQUESTS = Counter("ic_http_requests_total", ..., ["route","status"])`, `LATENCY = Histogram("ic_http_request_seconds", ..., ["route"])`, `LLM_CALLS = Counter("ic_llm_calls_total", ..., ["alias","outcome"])`. Worker exposes metrics on `WORKER_METRICS_PORT` (default 9100) via `prometheus_client.start_http_server`.
 
-- [ ] **Step 1: Failing tests:** `test_tasks_for_each_role`, `test_invalid_role_defaults_all_with_warning`, `test_metrics_endpoint_exposes_counters` (GET `/metrics` → 200, body contains `ic_http_requests_total`), `test_existing_worker_alignment_still_passes` (just run existing `tests/test_docker_worker_alignment.py` — update it only if it asserts the old entrypoint string; keep its intent).
-- [ ] **Step 2:** FAIL → implement → PASS. Graceful shutdown: on SIGTERM the worker stops fetching, finishes in-flight messages (ack/nak), closes NATS, exits 0 within `WORKER_SHUTDOWN_GRACE_S` (default 25).
-- [ ] **Step 3:** Verify compose: `docker compose -f infra/docker-compose.yml config -q` exits 0.
-- [ ] **Step 4:** Commit `feat(platform): worker roles, metrics, graceful shutdown, migrate service`.
+- [x] **Step 1: Failing tests:** `test_tasks_for_each_role`, `test_invalid_role_defaults_all_with_warning`, `test_metrics_endpoint_exposes_counters` (GET `/metrics` → 200, body contains `ic_http_requests_total`), `test_existing_worker_alignment_still_passes` (just run existing `tests/test_docker_worker_alignment.py` — update it only if it asserts the old entrypoint string; keep its intent).
+- [x] **Step 2:** FAIL → implement → PASS. Graceful shutdown: on SIGTERM the worker stops fetching, finishes in-flight messages (ack/nak), closes NATS, exits 0 within `WORKER_SHUTDOWN_GRACE_S` (default 25).
+- [x] **Step 3:** Verify compose: `docker compose -f infra/docker-compose.yml config -q` exits 0.
+- [x] **Step 4:** Commit `feat(platform): worker roles, metrics, graceful shutdown, migrate service`.
 
 ### Task 9: Kubernetes manifests (Kustomize)
 

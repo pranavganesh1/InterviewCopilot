@@ -18,6 +18,7 @@ from app.api.v1.tracks import router as tracks_router
 from app.api.v1.vault import router as vault_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
+from app.core.metrics import MetricsMiddleware, metrics_payload
 from app.core.middleware import RequestIdMiddleware
 from app.core.oauth import oauth, register_google
 from app.db.mongo import get_mongo_client
@@ -186,6 +187,7 @@ async def lifespan(app: FastAPI):
 
         await ensure_collections()
     yield
+    log.info("api_shutdown")
     if app.state.nats is not None:
         with suppress(Exception):
             await app.state.nats.drain()
@@ -224,6 +226,10 @@ def register_routes(app: FastAPI) -> None:
             status_code=200 if ready else 503,
         )
 
+    @app.get("/metrics")
+    def metrics():
+        return metrics_payload()
+
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(dev_router, prefix="/api/v1")
     app.include_router(onboarding_router, prefix="/api/v1")
@@ -237,6 +243,7 @@ def register_routes(app: FastAPI) -> None:
 
 def register_middleware(app: FastAPI) -> None:
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(MetricsMiddleware)
     # same_site=lax so the OAuth state cookie is sent on Google's top-level
     # redirect back to /auth/google/callback.
     app.add_middleware(

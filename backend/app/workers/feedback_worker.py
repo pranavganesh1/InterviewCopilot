@@ -6,6 +6,8 @@ Catch-up mode (no NATS): uv run python -m app.workers.feedback_worker --catch-up
 
 import asyncio
 import json
+import os
+import signal
 import sys
 import uuid
 from contextlib import suppress
@@ -284,7 +286,7 @@ async def process_authoring_event(data: bytes) -> dict:
         return result or {"skipped": True}
 
 
-async def run_authoring_consumer(nc) -> None:
+async def run_authoring_consumer(nc, stop: asyncio.Event | None = None) -> None:
     """Subscribe to track-authoring.jobs and process brief authoring requests."""
     js = nc.jetstream()
     with suppress(Exception):
@@ -303,7 +305,7 @@ async def run_authoring_consumer(nc) -> None:
         )
     sub = await js.pull_subscribe(events.AUTHORING_SUBJECT, durable="authoring-worker")
     log.info("authoring_worker_listening", subject=events.AUTHORING_SUBJECT)
-    while True:
+    while stop is None or not stop.is_set():
         try:
             msgs = await sub.fetch(batch=1, timeout=5)
         except TimeoutError:
@@ -327,28 +329,8 @@ async def run_authoring_consumer(nc) -> None:
                 await msg.nak(delay=30)
 
 
-async def run_worker() -> None:
+async def _run_feedback_consumer(nc, stop: asyncio.Event) -> None:
     settings = get_settings()
-    log.info(
-        "feedback_worker_db",
-        database=settings.database_url.rsplit("/", 1)[-1],
-        database_url_host=settings.database_url.split("@")[-1],
-        nats_url=settings.nats_url,
-    )
-    # Connect before any "listening" log — fail fast if Docker/NATS is down.
-    try:
-        nc = await events.connect_nats(required=True)
-    except Exception as exc:
-        log.error(
-            "feedback_worker_nats_connect_failed",
-            nats_url=settings.nats_url,
-            error=str(exc),
-            hint=(
-                "Start infra: cd infra && docker compose --env-file ../.env up -d"
-                " postgres mongo nats litellm seaweedfs"
-            ),
-        )
-        raise SystemExit(1) from exc
     js = nc.jetstream()
     with suppress(Exception):
         await js.add_stream(
@@ -373,56 +355,122 @@ async def run_worker() -> None:
     log.info(
         "feedback_worker_listening", subject=events.FEEDBACK_SUBJECT, nats_url=settings.nats_url
     )
-
-    catch_up_task = maybe_start_catch_up_task()
-    authoring_task = asyncio.create_task(run_authoring_consumer(nc))
-    try:
-        while True:
+    while not stop.is_set():
+        try:
+            msgs = await sub.fetch(batch=1, timeout=5)
+        except TimeoutError:
+            continue
+        except Exception as exc:
+            log.warning("fetch_error", error=str(exc))
+            await asyncio.sleep(1)
+            continue
+        for msg in msgs:
+            num_delivered = 1
+            with suppress(Exception):
+                num_delivered = int(msg.metadata.num_delivered)
             try:
-                msgs = await sub.fetch(batch=1, timeout=5)
-            except TimeoutError:
-                continue
-            except Exception as exc:
-                log.warning("fetch_error", error=str(exc))
-                await asyncio.sleep(1)
-                continue
-            for msg in msgs:
-                num_delivered = 1
-                with suppress(Exception):
-                    num_delivered = int(msg.metadata.num_delivered)
+                await process_event(msg.data, num_delivered=num_delivered)
+                await msg.ack()
+            except RetryableFeedbackError as exc:
+                log.warning(
+                    "feedback_job_retryable",
+                    error=str(exc),
+                    num_delivered=num_delivered,
+                    delay=exc.delay,
+                )
+                await msg.nak(delay=exc.delay)
+            except PermanentFeedbackError as exc:
+                # Poison / stale session IDs: terminate so they never redeliver.
+                log.error("feedback_job_permanent_failure", error=str(exc))
                 try:
-                    await process_event(msg.data, num_delivered=num_delivered)
+                    await msg.term()
+                except Exception:
                     await msg.ack()
-                except RetryableFeedbackError as exc:
-                    log.warning(
-                        "feedback_job_retryable",
-                        error=str(exc),
-                        num_delivered=num_delivered,
-                        delay=exc.delay,
-                    )
-                    await msg.nak(delay=exc.delay)
-                except PermanentFeedbackError as exc:
-                    # Poison / stale session IDs: terminate so they never redeliver.
-                    log.error("feedback_job_permanent_failure", error=str(exc))
-                    try:
-                        await msg.term()
-                    except Exception:
-                        await msg.ack()
-                except Exception as exc:
-                    log.error(
-                        "feedback_job_failed",
-                        error=str(exc),
-                        raw=msg.data.decode("utf-8", errors="replace")[:300],
-                    )
-                    await msg.nak(delay=10)
-    finally:
+            except Exception as exc:
+                log.error(
+                    "feedback_job_failed",
+                    error=str(exc),
+                    raw=msg.data.decode("utf-8", errors="replace")[:300],
+                )
+                await msg.nak(delay=10)
+
+
+def _install_stop(stop: asyncio.Event) -> None:
+    loop = asyncio.get_running_loop()
+
+    def _request() -> None:
+        log.info("worker_shutdown_requested")
+        stop.set()
+
+    try:
+        loop.add_signal_handler(signal.SIGTERM, _request)
+    except NotImplementedError:
+
+        def _win_handler(*_args):
+            loop.call_soon_threadsafe(_request)
+
+        signal.signal(signal.SIGTERM, _win_handler)
+
+
+async def run_worker() -> None:
+    from app.workers.loops import (
+        drain_tasks,
+        run_analytics_consumer,
+        run_analytics_rollup,
+        run_healer,
+        start_worker_metrics,
+    )
+    from app.workers.roles import resolve_role, tasks_for_role
+
+    settings = get_settings()
+    role = resolve_role(os.environ.get("WORKER_ROLE"))
+    names = tasks_for_role(role)
+    log.info(
+        "feedback_worker_db",
+        database=settings.database_url.rsplit("/", 1)[-1],
+        database_url_host=settings.database_url.split("@")[-1],
+        nats_url=settings.nats_url,
+        worker_role=role.value,
+        tasks=names,
+    )
+    start_worker_metrics()
+    stop = asyncio.Event()
+    _install_stop(stop)
+    # Connect before any "listening" log — fail fast if Docker/NATS is down.
+    try:
+        nc = await events.connect_nats(required=True)
+    except Exception as exc:
+        log.error(
+            "feedback_worker_nats_connect_failed",
+            nats_url=settings.nats_url,
+            error=str(exc),
+            hint=(
+                "Start infra: cd infra && docker compose --env-file ../.env up -d"
+                " postgres mongo nats litellm seaweedfs"
+            ),
+        )
+        raise SystemExit(1) from exc
+
+    tasks: list[asyncio.Task] = []
+    if "feedback_consumer" in names:
+        tasks.append(asyncio.create_task(_run_feedback_consumer(nc, stop)))
+    if "feedback_catch_up" in names:
+        catch_up_task = maybe_start_catch_up_task()
         if catch_up_task is not None:
-            catch_up_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await catch_up_task
-        authoring_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await authoring_task
+            tasks.append(catch_up_task)
+    if "authoring_consumer" in names:
+        tasks.append(asyncio.create_task(run_authoring_consumer(nc, stop)))
+    if "healer" in names:
+        tasks.append(asyncio.create_task(run_healer(stop)))
+    if "analytics_consumer" in names:
+        tasks.append(asyncio.create_task(run_analytics_consumer(nc, stop)))
+    if "analytics_rollup" in names:
+        tasks.append(asyncio.create_task(run_analytics_rollup(stop)))
+    try:
+        await stop.wait()
+    finally:
+        stop.set()
+        await drain_tasks(tasks, nc, settings.worker_shutdown_grace_s)
 
 
 def main() -> None:

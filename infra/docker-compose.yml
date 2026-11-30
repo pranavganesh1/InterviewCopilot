@@ -111,11 +111,14 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-${JWT_SECRET}}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      RUN_MIGRATIONS: "false"
     volumes:
       - ../backend:/app
     ports:
       - "8000:8000"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       mongo:
@@ -147,15 +150,29 @@ services:
       S3_ENDPOINT_URL: http://seaweedfs:8333
       JWT_SECRET: ${JWT_SECRET}
       FEEDBACK_CATCH_UP_INTERVAL_SECONDS: ${FEEDBACK_CATCH_UP_INTERVAL_SECONDS:-300}
+      RUN_MIGRATIONS: "false"
+      WORKER_ROLE: ${WORKER_ROLE:-all}
     volumes:
       - ../backend:/app
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       mongo:
         condition: service_healthy
       nats:
         condition: service_started
+
+  migrate:
+    build: ../backend
+    restart: "no"
+    entrypoint: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   qdrant:
     image: qdrant/qdrant:v1.12.4

@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     embedding_model: str = "embedding"
     embedding_dim: int = 768
 
+    # Worker process. WORKER_ROLE selects a subset; blank runs every loop.
+    worker_metrics_port: int = 9100
+    worker_shutdown_grace_s: int = 25
+
     @property
     def admin_email_set(self) -> frozenset[str]:
         """Parsed, normalised set of admin emails from the ADMIN_EMAILS env var."""

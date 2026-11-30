@@ -317,7 +317,7 @@ async def chat_completion(
     from app.gateway.mock import complete_mock, mock_mode_enabled
 
     if mock_mode_enabled(model):
-        return await complete_mock(
+        content = await complete_mock(
             model=model,
             messages=messages,
             mongo_db=mongo_db,
@@ -325,6 +325,10 @@ async def chat_completion(
             meta=meta,
             response_format=response_format,
         )
+        from app.core.metrics import LLM_CALLS
+
+        LLM_CALLS.labels(alias=model, outcome="ok").inc()
+        return content
 
     http = client or await get_http_client()
     chain = [model, *MODEL_FALLBACKS.get(model, [])]
@@ -427,6 +431,9 @@ async def chat_completion(
                 models_tried=len(models_tried),
                 elapsed_ms=int((time.monotonic() - chain_started) * 1000),
             )
+            from app.core.metrics import LLM_CALLS
+
+            LLM_CALLS.labels(alias=candidate, outcome="ok").inc()
             return content
 
     if not models_tried and models_skipped_cooldown:
@@ -640,6 +647,9 @@ async def _chat_once(
             status_code=err.status_code,
             provider_code=err.provider_code,
         )
+        from app.core.metrics import LLM_CALLS
+
+        LLM_CALLS.labels(alias=model, outcome="error").inc()
         raise err
 
     latency_ms = int((time.monotonic() - started) * 1000)
@@ -684,6 +694,9 @@ async def _chat_once(
                 "created_at": datetime.now(UTC),
             }
         )
+    from app.core.metrics import LLM_CALLS
+
+    LLM_CALLS.labels(alias=model, outcome="ok").inc()
     return content
 
 
