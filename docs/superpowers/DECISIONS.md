@@ -14,4 +14,6 @@ One line per decision. Format: `- [task/context] decision — reason`.
 - [providers] BYOK is in scope: users save their own keys, admins set global defaults; resolution order is user → global → env fallback.
 - [providers spike] LiteLLM accepts a per-request `api_key` body field alongside the unchanged proxy master-key Authorization header — no config rewrite/reload. For BYOK calls, suppress cross-provider fallbacks (a Groq key must not be sent to a Gemini fallback); document the caveat in gateway README.
 - [providers P3] Gateway exposes optional user_id on chat_completion/structured_completion. All agent callers must thread the real user_id through or BYOK keys will never apply — track as a required follow-up task before declaring BYOK end-to-end complete.
+- [workflow] User wants speed: targeted tests per task, ONE full verification pass at the end (backend suite, frontend build/lint, Playwright, compose checks), and the whole app running for manual testing. Full suite is no longer a per-task gate.
+- [scope] Do NOT implement the adaptive interviewer plans P0–P5. Scope is the hardening brief + user-requested BYOK/provider work + docs reorganization + side bug fixes only.
 - [task 5] Upload errors map through stable codes (file_too_large / unsupported_media_type) via the Task 3 envelope; nginx body limit is 12m for the 10 MB app limit.
