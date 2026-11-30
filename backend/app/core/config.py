@@ -52,6 +52,8 @@ class Settings(BaseSettings):
 
     app_name: str = "InterviewCopilot"
     app_env: str = "local"  # local | staging | prod
+    # Opt in to /docs, /redoc and /openapi.json outside local (default: off).
+    enable_docs: bool = False
     log_level: str = "INFO"
 
     # Postgres
@@ -107,8 +109,8 @@ class Settings(BaseSettings):
 
     # Provider credentials (BYOK). In local, an empty key derives a dev key
     # from SESSION_SECRET via HKDF; staging/prod must supply a real key.
+    # provider_credentials_enabled is declared in the gateway section above.
     credential_encryption_key: str = ""
-    provider_credentials_enabled: bool = True
 
     @property
     def admin_email_set(self) -> frozenset[str]:
