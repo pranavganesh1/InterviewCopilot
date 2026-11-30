@@ -3,7 +3,7 @@ from typing import Literal, TypedDict
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.agents.question_quality import (
     SINGLE_FOCUS_RULE,
@@ -60,7 +60,22 @@ Rules:
 class Competency(BaseModel):
     name: str
     description: str = ""
-    importance: Literal["core", "important", "nice_to_have"]
+    importance: Literal["core", "important", "nice_to_have"] = "important"
+
+    @field_validator("importance", mode="before")
+    @classmethod
+    def _normalize_importance(cls, v: object) -> str:
+        if isinstance(v, str):
+            key = v.strip().lower()
+            if key in {"core", "important", "nice_to_have"}:
+                return key
+            if key in {"high", "critical", "must_have", "must-have", "essential"}:
+                return "core"
+            if key in {"medium", "moderate", "should_have", "should-have"}:
+                return "important"
+            if key in {"low", "minor", "optional", "nice_to_have", "nice-to-have"}:
+                return "nice_to_have"
+        return "important"
 
 
 class QuestionArea(BaseModel):
@@ -214,8 +229,8 @@ async def run_track_creator_turn(
         user_payload=payload,
         schema=InterviewBriefContent,
         meta=meta,
-        max_tokens=1200,
-        timeout_s=35.0,
+        max_tokens=2400,
+        timeout_s=90.0,
         max_attempts=1,
         repair_attempts=1,
         user_id=user_id,
