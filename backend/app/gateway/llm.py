@@ -4,6 +4,7 @@ import time
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from enum import StrEnum
+from uuid import UUID
 
 import httpx
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -11,6 +12,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.pricing import estimate_cost_usd
+from app.providers_gateway import apply_credential
 
 log = get_logger(__name__)
 
@@ -303,14 +305,21 @@ async def chat_completion(
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
+    user_id: UUID | None = None,
 ) -> str:
     """Call the LiteLLM proxy (OpenAI-compatible) and return the assistant content.
 
     Every successful call is logged to Mongo llm_call_logs (metadata only,
-    never full prompts, per spec §7).
+    never full prompts, per spec §7). When ``user_id`` resolves to a stored
+    credential, the key is injected as a per-request ``api_key`` body field and
+    fallbacks are restricted to the same provider.
     """
     http = client or await get_http_client()
-    chain = [model, *MODEL_FALLBACKS.get(model, [])]
+    resolution = await apply_credential(
+        model, [model, *MODEL_FALLBACKS.get(model, [])], user_id=user_id
+    )
+    chain = list(resolution.chain) or [model]
+    injected_key = resolution.api_key
     last_error: LLMGatewayError | None = None
     chain_started = time.monotonic()
     total_budget = (
@@ -367,6 +376,7 @@ async def chat_completion(
                     meta=meta,
                     max_attempts=max_attempts,
                     max_tokens=max_tokens,
+                    api_key=injected_key,
                 )
             except LLMGatewayError as exc:
                 last_error = exc
@@ -480,9 +490,14 @@ async def _chat_once(
     meta: dict | None,
     max_attempts: int,
     max_tokens: int | None = None,
+    api_key: str | None = None,
 ) -> str:
     settings = get_settings()
     payload: dict = {"model": model, "messages": messages}
+    # Per-request key for DB-backed credentials. The proxy Authorization header
+    # still carries LITELLM_MASTER_KEY — unchanged for env-backed traffic.
+    if api_key:
+        payload["api_key"] = api_key
     if temperature is not None:
         payload["temperature"] = temperature
     if response_format is not None:

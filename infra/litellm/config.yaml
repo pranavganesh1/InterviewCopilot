@@ -1,9 +1,14 @@
 router_settings:
   # Groq primary → Gemini fallback. NVIDIA NIM is intentionally unused
-  # (no key configured; not part of the intended provider set).
+  # (no key configured; not in the intended provider set).
+  # OpenRouter is opt-in: its aliases are only used when an admin/user selects
+  # them, and its fallbacks stay inside OpenRouter. Never add OpenRouter to the
+  # two default chains — that would change which model serves existing traffic.
   fallbacks:
     - {"interview-chat": ["interview-chat-gemini"]}
     - {"structured-json": ["structured-json-gemini"]}
+    - {"interview-chat-openrouter": ["interview-chat-openrouter-fallback"]}
+    - {"structured-json-openrouter": ["structured-json-openrouter-fallback"]}
 
 model_list:
   - model_name: interview-chat
@@ -25,6 +30,68 @@ model_list:
     litellm_params:
       model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
+
+  # --- Opt-in OpenRouter deployments -------------------------------------
+  # Env placeholder: ${OPENROUTER_API_KEY} (LiteLLM syntax os.environ/...).
+  # Attribution is supplied to the container via OR_SITE_URL / OR_APP_NAME;
+  # client x-headers are not reliably forwarded by the proxy.
+  - model_name: interview-chat-openrouter
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: interview-chat-openrouter-fallback
+    litellm_params:
+      model: openrouter/google/gemini-2.0-flash-001
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: structured-json-openrouter
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: structured-json-openrouter-fallback
+    litellm_params:
+      model: openrouter/google/gemini-2.0-flash-001
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  # --- BYOK / global-key deployments (P3) --------------------------------
+  # The gateway injects the resolved DB key as a per-request `api_key` body
+  # field on these aliases. They deliberately have NO router fallback: a
+  # per-request key also applies to fallback deployments, so a Groq key sent to
+  # a Gemini fallback would 401. Provider-scoped fallbacks, if any, are scoped
+  # by app.providers_gateway instead.
+  - model_name: interview-chat-groq-byok
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+  - model_name: structured-json-groq-byok
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+  - model_name: interview-chat-gemini-byok
+    litellm_params:
+      model: gemini/gemini-flash-latest
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: structured-json-gemini-byok
+    litellm_params:
+      model: gemini/gemini-flash-latest
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: interview-chat-openrouter-byok
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: structured-json-openrouter-byok
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: interview-chat-nim-byok
+    litellm_params:
+      model: openai/meta/llama-3.3-70b-instruct
+      api_base: https://integrate.api.nvidia.com/v1
+      api_key: os.environ/NVIDIA_NIM_API_KEY
+  - model_name: structured-json-nim-byok
+    litellm_params:
+      model: openai/meta/llama-3.3-70b-instruct
+      api_base: https://integrate.api.nvidia.com/v1
+      api_key: os.environ/NVIDIA_NIM_API_KEY
 
 litellm_settings:
   # Our gateway owns 429 backoff / fallback fan-out. LiteLLM-internal retries
