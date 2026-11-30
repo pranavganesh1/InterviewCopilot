@@ -1,3 +1,5 @@
+import re
+import time
 import uuid
 
 import structlog
@@ -5,16 +7,45 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.logging import get_logger
+
+log = get_logger(__name__)
+
+# Caller-supplied IDs are untrusted: only short, boring tokens are accepted.
+# Anything else is replaced with a uuid4 so log lines cannot be poisoned with
+# control characters, fake keys or oversized payloads.
+_SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9_.:-]{8,64}\Z")
+
+
+def _resolve_request_id(raw: str | None) -> str:
+    if raw and _SAFE_REQUEST_ID.fullmatch(raw):
+        return raw
+    return str(uuid.uuid4())
+
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
-    """Ensure every request/response carries an X-Request-ID and it is bound to logs."""
+    """Ensure every request carries a validated X-Request-ID bound to logs."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        request_id = _resolve_request_id(request.headers.get("X-Request-ID"))
+        request.state.request_id = request_id
         structlog.contextvars.bind_contextvars(request_id=request_id)
+        started = time.perf_counter()
+        status = 500
         try:
             response = await call_next(request)
+            status = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
         finally:
+            duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            log.info(
+                "request_completed",
+                module=__name__,
+                method=request.method,
+                path=request.url.path,
+                status=status,
+                duration_ms=duration_ms,
+                request_id=request_id,
+            )
             structlog.contextvars.unbind_contextvars("request_id")
-        response.headers["X-Request-ID"] = request_id
-        return response
