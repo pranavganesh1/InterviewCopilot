@@ -6,6 +6,7 @@
 **Session date:** 2026-11-30
 **Branch:** `main` (per explicit user instruction — no worktree, no push)
 **Start commit:** `df74bff`
+**Latest commit:** see `git log --oneline -1` (updated continuously below)
 
 ## User's goals this session
 
@@ -14,57 +15,79 @@
 3. After the hardening pass, reorganize `docs/` — completed plans/specs into an archive, current
    important docs into a clear structure. (Tracked as Task 14.)
 4. Add model-provider integration to the admin page: OpenRouter connection, API keys saved from the
-   UI and stored securely in the DB. (Design in progress — see below.)
+   UI and stored securely in the DB, including BYOK (user-owned keys). (Design approved; spec written.)
 5. Keep this session doc updated with everything done.
 
 ## Decisions made
 
-See `docs/superpowers/DECISIONS.md` for the authoritative one-line decisions log. Highlights:
+Authoritative log: `docs/superpowers/DECISIONS.md`. Highlights:
 
 - Work on `main`, not a branch — user override.
-- Use agent teams; agents coordinate directly via `team_message` on a shared interface contract
+- Agent teams with direct `team_message` collaboration on a shared interface contract
   (`docs/superpowers/HARDENING_INTERFACES.md`).
-- Prod validation now enforces six required keys + OAuth credentials when enabled.
+- Prod validation enforces six required keys + OAuth credentials when enabled; `SESSION_SECRET`
+  must differ from `JWT_SECRET`.
 - Isolated per-agent test DBs via `IC_TEST_DB` / `IC_TEST_MONGO_DB` to avoid concurrent-suite
-  contention; test assertions relaxed from hardcoded `interviewcopilot_test`.
+  contention; hard-coded `interviewcopilot_test` assertions relaxed.
 - Docs reorganization is last so file moves don't disturb in-flight tasks.
+- BYOK: user key → global key → env fallback. LiteLLM supports per-request `api_key` body override;
+  mixed-provider fallbacks must be suppressed for BYOK calls (Groq key must not hit Gemini fallback).
 
-## Completed work
+## Completed work (all committed on `main`)
 
-| Task | Commit on `main` | Summary |
+| # | Commit | Summary |
 |---|---|---|
-| 1 — Config contract | `99488bf` | `repo_root()`, SESSION_SECRET, fail-fast prod validation, compose URL params, HLD env section |
-| — decisions log | `0ac4ee0` | Created `DECISIONS.md` with rulings |
-| — interface contract | `b3535ec` | Shared contract between parallel agents |
-| 2 — Test harness | `064c2c0` | `make test` et al, bounded preflight, secret-safe doctor, README |
-| 3 — Debuggability | `86d69a0` | Error envelopes, request-ID validation, admin diagnostics, DEBUGGING.md |
-| — isolated DB fix | `cc13c98`, `fed62aa` | Parallel-agent test DB isolation and assertion fixes |
-| — docs reorg tracking | `910a7db` | Decision entry |
+| 1 | `99488bf` | Task 1 — `repo_root()`, SESSION_SECRET, fail-fast prod validation, compose URL params, HLD env |
+| — | `0ac4ee0` | Decision log created |
+| — | `b3535ec` | Shared interface contract for agents |
+| 2 | `064c2c0` | Task 2 — `make test` et al, bounded TCP preflight, secret-safe doctor, README |
+| 3 | `86d69a0` | Task 3 — AppError envelopes, request-ID validation, admin diagnostics, DEBUGGING.md |
+| — | `cc13c98`, `fed62aa` | Isolated test DB support + assertion fixes for parallel agents |
+| — | `910a7db` | Docs reorg tracked as Task 14 |
+| — | `11fca05` | This session doc created |
+| 4 | `cbf2097` | Task 4 — dev-only compose label, prod overlay with secret gating + one-shot migrate, Dockerfile no reload, platform contract tests |
+| — | `9150022` | Task 5 — bounded chunked upload reads, PDF magic check, nginx 12m + security headers |
+| — | `2a51b89` | Provider/BYOK design spec written and committed |
+| — | `d9f6fa9` | LiteLLM BYOK spike result recorded |
 
-**Backend suite:** 514 passed / 1 skipped (before isolated-DB assertion fix), ruff clean.
+**Verification so far:** full backend suite green at 520 passed / 1 skipped after Task 4;
+Task 5 targeted tests 10/10; ruff check/format clean; dev + prod compose `config -q` both pass.
+SeaweedFS had exhausted writable volumes (infra, not code) — restarted cleanly; final full suite pending.
 
 ## In flight (agent teams)
 
+### Hardening tasks
 | Agent | Task | Owns |
 |---|---|---|
 | `frontend-decomposer` | 11 — frontend | `frontend/**` |
-| `prod-profile-builder` | 4 — prod compose | `infra/docker-compose*.yml`, `backend/Dockerfile`, README |
-| `uploads-builder` | 5 — uploads | `backend/app/uploads/`, `vault.py`, `resume_service.py`, `frontend/nginx.conf` |
 
-## Model-provider integration (design phase)
+### Provider/BYOK feature (spec: `docs/superpowers/specs/2026-11-30-provider-credentials-byok-design.md`)
+| Agent | Task | Owns |
+|---|---|---|
+| `providers-core-builder` | P1 | `app/providers/**`, model, migration, config flag/key |
+| `providers-api-builder` | P2 | admin + BYOK API routes, authz, masking |
+| `providers-gateway-builder` | P3 | gateway resolution, OpenRouter, fallback safety |
+| `litellm-spike` | done | Confirmed per-request `api_key` override works |
 
-**Classification:** Architectural — new credential-storage subsystem, provider wiring, admin UI.
-Brainstorming path: explore → clarify → approaches → design approval → spec → plan → implement.
+P4 (admin providers UI + user BYOK section) waits for Task 11 frontend decomposition to merge.
 
-**What the user asked for:**
-- Model/provider settings visible and editable in the admin page.
-- OpenRouter connection support.
-- API keys entered in the UI, stored securely in the DB (never plaintext in logs/responses/config).
-- A temporary session doc (this file).
+## Provider/BYOK design summary (approved)
 
-**Status:** Awaiting design questions/approval. No implementation yet.
+- **Storage:** new `provider_credentials` table (global rows `user_id NULL`, per-user rows set);
+  Fernet ciphertext in `BYTEA`, key from `CREDENTIAL_ENCRYPTION_KEY` (HKDF from `SESSION_SECRET`
+  locally). No plaintext in logs, responses, diagnostics or files.
+- **APIs:** admin list/upsert/delete/test global + per-user overrides; user `/providers/me` BYOK APIs.
+- **Gateway:** resolution user → global → env; per-request `api_key` injected into LiteLLM body;
+  mixed-provider fallbacks suppressed for BYOK calls; OpenRouter added as an available option only.
+- **UI:** new `/admin/providers` page with provider cards and masked keys; user BYOK section in profile.
+- **Flag:** `PROVIDER_CREDENTIALS_ENABLED` gates routes/UI; on locally.
 
-*(This section will be expanded with the agreed design, spec path, plan and commits.)*
+## Known gaps / residual risks
+
+- Frontend Task 11 and provider P1–P4 still in flight.
+- SeaweedFS volume exhaustion caused an intermittent S3 test timeout — infra restarted; recheck at final verification.
+- Task 12 docs truth, Task 13 final verification and Task 14 docs reorganization remain.
+- No CI files added; nothing pushed.
 
 ## How to update this doc
 
