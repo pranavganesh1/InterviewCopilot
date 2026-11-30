@@ -145,12 +145,15 @@ async def test_collect_readyz_checks_uses_lifespan_mongo_and_s3(monkeypatch):
         async def __aexit__(self, *_a):
             return None
 
-        async def get(self, url):
+        async def get(self, url, **_k):
             assert "liveliness" in url
             assert "sk-" not in url
             return _Resp()
 
-    monkeypatch.setattr("app.main.httpx.AsyncClient", _Client)
+    async def _client():
+        return _Client()
+
+    monkeypatch.setattr("app.gateway.llm.get_http_client", _client)
 
     checks = await collect_readyz_checks(test_app, litellm_url="http://litellm.test")
     assert checks == _ok_payload()
@@ -195,7 +198,10 @@ async def test_collect_readyz_mongo_failure(monkeypatch):
         async def get(self, *_a, **_k):
             return _Resp()
 
-    monkeypatch.setattr("app.main.httpx.AsyncClient", _Client)
+    async def _client():
+        return _Client()
+
+    monkeypatch.setattr("app.gateway.llm.get_http_client", _client)
 
     checks = await collect_readyz_checks(test_app, litellm_url="http://litellm.test")
     assert checks["mongo"] == "error: ConnectionError"
@@ -243,7 +249,10 @@ async def test_collect_readyz_s3_failure(monkeypatch):
         async def get(self, *_a, **_k):
             return _Resp()
 
-    monkeypatch.setattr("app.main.httpx.AsyncClient", _Client)
+    async def _client():
+        return _Client()
+
+    monkeypatch.setattr("app.gateway.llm.get_http_client", _client)
 
     checks = await collect_readyz_checks(test_app, litellm_url="http://litellm.test")
     assert checks["s3"] == "error: RuntimeError"

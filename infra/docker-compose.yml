@@ -94,7 +94,7 @@ services:
     entrypoint: ["/opt/entrypoint.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       APP_ENV: local
-      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
       MONGO_URL: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222
@@ -107,7 +107,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       ADMIN_EMAILS: ${ADMIN_EMAILS}
       JWT_SECRET: ${JWT_SECRET}
-      SESSION_SECRET: ${SESSION_SECRET:-${JWT_SECRET}}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
     volumes:
@@ -135,7 +135,7 @@ services:
     entrypoint: ["/opt/venv/bin/python", "-m", "app.workers.feedback_worker"]
     environment:
       APP_ENV: local
-      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
       MONGO_URL: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222

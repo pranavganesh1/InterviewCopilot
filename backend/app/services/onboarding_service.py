@@ -1171,7 +1171,6 @@ async def start_recommended_track(
         user,
         track_type=use_type if use_type in ("topic", "role", "company_jd") else "topic",
         subject=use_subject,
-        request_id=request_id,
     )
     track = created["track"]
     review["selected_next_track_id"] = track["id"]

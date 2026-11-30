@@ -1384,21 +1384,31 @@ so deploys that recreate the backend do not leave Nginx pointing at a stale IP.
 
 ### 15.3 Configuration
 
-Configuration is environment-driven (`pydantic-settings`, `.env` at the project root). The values
-that most affect behaviour:
+Configuration is environment-driven (`pydantic-settings`). Locally, `Settings` reads the `.env` at
+the checkout root, located by `repo_root()` (walking up to the directory containing `.git`), not by
+a hardcoded container path. Containers receive values through injected environment variables from
+compose and do not depend on an on-disk `.env`.
 
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `APP_ENV` | `local` | JSON logs outside local; dev endpoints only in local |
-| `JWT_SECRET` / `SESSION_SECRET` | required | Token and OAuth-state signing |
+| `JWT_SECRET` | dev placeholder | Access/refresh token signing |
+| `SESSION_SECRET` | dev placeholder | OAuth-state/session signing; must differ from `JWT_SECRET` |
 | `ACCESS_TOKEN_TTL_MINUTES` | 15 | Access cookie lifetime |
 | `REFRESH_TOKEN_TTL_DAYS` | 30 | Refresh cookie lifetime |
+| `OAUTH_ENABLED` | `true` | When on, staging/prod require the Google OAuth keys below |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Google OAuth credentials |
 | `ADMIN_EMAILS` | empty | Admin allowlist |
 | `INTERVIEW_MAX_TURNS` | 15 | Turn cap per session |
 | `ONBOARDING_CHAT_RPM` | 20 | Chat rate limit per user |
-| `LITELLM_URL` | `http://localhost:4000` | Gateway endpoint |
-| `GROQ_API_KEY` / `GEMINI_API_KEY` | required for AI | Provider credentials (LiteLLM) |
+| `LITELLM_URL` / `LITELLM_MASTER_KEY` | `http://localhost:4000` / dev placeholder | Gateway endpoint and key |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` | empty | Provider credentials (LiteLLM) |
 | `DATABASE_URL` / `MONGO_URL` / `NATS_URL` / `S3_*` | compose defaults | Store connections |
+
+In `staging` and `prod`, startup fails fast if `JWT_SECRET`, `SESSION_SECRET`, `LITELLM_MASTER_KEY`,
+`DATABASE_URL`, `S3_ACCESS_KEY` or `S3_SECRET_KEY` is empty or a known dev placeholder; Google OAuth
+keys are also required while `OAUTH_ENABLED=true`. The error lists only the affected key **names**,
+never their values.
 
 ### 15.4 Health and readiness
 
