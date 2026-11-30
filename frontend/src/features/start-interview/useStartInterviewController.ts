@@ -110,6 +110,10 @@ export function useStartInterviewController({
     setResetKey(currentResetKey);
     setOlderOpen(false);
     setFinishId(null);
+    // Render-time adjustment pattern: the lock must be released in the same
+    // commit as the state resets above. Moving this to an effect would leave a
+    // window where the UI looks ready but requests are still blocked.
+    // oxlint-disable-next-line react/refs
     startLock.current = false;
     setStarting(false);
     setDefenseMode(initialDefenseMode);

@@ -8,24 +8,71 @@ import type { useOnboardingState } from "./useOnboardingState";
 
 type Ctx = ReturnType<typeof useOnboardingState>;
 
-/** DOM/effect synchronisation for the onboarding view. */
+/**
+ * DOM/effect synchronisation for the onboarding view. Values are destructured
+ * from the controller so each effect declares the actual stable value it uses
+ * instead of the controller object (which is recreated on every render).
+ */
 export function useOnboardingEffects(ctx: Ctx) {
-  useEffect(() => {
-    ctx.initActivity();
-  }, []);
+  const {
+    chat,
+    starter,
+    saveGoals,
+    state,
+    input,
+    vaultChips,
+    activityEpoch,
+    nudge,
+    nudgeCount,
+    messagesRef,
+    initialScrollDoneRef,
+    prevMsgCountRef,
+    forceScrollRef,
+    stickToBottomRef,
+    lastActivityRef,
+    suggestedProjectsRef,
+    suggestedSkillsRef,
+    setStillThinking,
+    setKeyboardInset,
+    setVaultChips,
+    setShowNewPill,
+    setNudge,
+    setNudgeCount,
+    initActivity,
+    clearCountdown,
+    clearToastTimers,
+    autoSizeTextarea,
+    jumpMessagesToBottom,
+    markInitialScrollDone,
+    setPrevMsgCount,
+    clearForceScroll,
+    setStickToBottom,
+    scrollMessagesToBottom,
+    setSuggestedRefs,
+  } = ctx;
+  const stateData = state.data;
+  const stateLoading = state.isLoading;
+  const chatPending = chat.isPending;
+  const chatIsError = chat.isError;
+  const starterPending = starter.isPending;
+  const saveGoalsPending = saveGoals.isPending;
 
   useEffect(() => {
-    if (!ctx.chat.isPending) return;
-    const t = window.setTimeout(() => ctx.setStillThinking(true), STILL_THINKING_MS);
+    initActivity();
+  }, [initActivity]);
+
+  useEffect(() => {
+    if (!chatPending) return;
+    const t = window.setTimeout(() => setStillThinking(true), STILL_THINKING_MS);
     return () => window.clearTimeout(t);
-  }, [ctx.chat.isPending]);
+  }, [chatPending, setStillThinking]);
 
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const sync = () => {
       const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      ctx.setKeyboardInset(inset > 40 ? inset : 0);
+      setKeyboardInset(inset > 40 ? inset : 0);
     };
     sync();
     vv.addEventListener("resize", sync);
@@ -34,94 +81,106 @@ export function useOnboardingEffects(ctx: Ctx) {
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
     };
-  }, []);
+  }, [setKeyboardInset]);
 
   useEffect(() => {
-    if (!ctx.vaultChips.length) return;
-    const t = window.setTimeout(() => ctx.setVaultChips([]), 4200);
+    if (!vaultChips.length) return;
+    const t = window.setTimeout(() => setVaultChips([]), 4200);
     return () => window.clearTimeout(t);
-  }, [ctx.vaultChips]);
+  }, [vaultChips, setVaultChips]);
 
   useEffect(() => {
     return () => {
-      ctx.clearCountdown();
-      ctx.clearToastTimers();
+      clearCountdown();
+      clearToastTimers();
     };
-  }, []);
+  }, [clearCountdown, clearToastTimers]);
 
   useEffect(() => {
-    ctx.autoSizeTextarea();
-  }, [ctx.input]);
+    autoSizeTextarea();
+  }, [input, autoSizeTextarea]);
 
   useEffect(() => {
-    const panel = ctx.messagesRef.current;
+    const panel = messagesRef.current;
     if (!panel) return;
     const count =
-      (ctx.state.data?.messages?.length ?? 0) +
-      (ctx.chat.isPending || ctx.starter.isPending || ctx.saveGoals.isPending ? 1 : 0);
+      (stateData?.messages?.length ?? 0) +
+      (chatPending || starterPending || saveGoalsPending ? 1 : 0);
 
-    if (!ctx.initialScrollDoneRef.current) {
-      if (ctx.state.isLoading) return;
-      ctx.jumpMessagesToBottom();
-      ctx.markInitialScrollDone(count);
-      ctx.setStickToBottom(true);
+    if (!initialScrollDoneRef.current) {
+      if (stateLoading) return;
+      jumpMessagesToBottom();
+      markInitialScrollDone(count);
+      setStickToBottom(true);
       return;
     }
 
-    if (count === ctx.prevMsgCountRef.current && !ctx.forceScrollRef.current) return;
-    const grew = count > ctx.prevMsgCountRef.current;
-    ctx.setPrevMsgCount(count);
+    if (count === prevMsgCountRef.current && !forceScrollRef.current) return;
+    const grew = count > prevMsgCountRef.current;
+    setPrevMsgCount(count);
 
-    const force = ctx.forceScrollRef.current;
-    if (force || ctx.stickToBottomRef.current) {
-      ctx.clearForceScroll();
+    const force = forceScrollRef.current;
+    if (force || stickToBottomRef.current) {
+      clearForceScroll();
       // Instant jump after send so a later user scroll-up is not fought by smooth scroll.
       requestAnimationFrame(() =>
-        ctx.scrollMessagesToBottom(force ? "auto" : "smooth"),
+        scrollMessagesToBottom(force ? "auto" : "smooth"),
       );
       return;
     }
 
-    if (grew) queueMicrotask(() => ctx.setShowNewPill(true));
+    if (grew) queueMicrotask(() => setShowNewPill(true));
   }, [
-    ctx.state.data?.messages?.length,
-    ctx.state.isLoading,
-    ctx.chat.isPending,
-    ctx.starter.isPending,
-    ctx.saveGoals.isPending,
-    ctx.chat.isError,
-    ctx.vaultChips.length,
+    messagesRef,
+    stateData?.messages?.length,
+    stateLoading,
+    chatPending,
+    starterPending,
+    saveGoalsPending,
+    chatIsError,
+    vaultChips.length,
+    initialScrollDoneRef,
+    prevMsgCountRef,
+    forceScrollRef,
+    stickToBottomRef,
+    jumpMessagesToBottom,
+    markInitialScrollDone,
+    setStickToBottom,
+    setPrevMsgCount,
+    clearForceScroll,
+    scrollMessagesToBottom,
+    setShowNewPill,
   ]);
 
   useEffect(() => {
-    if (ctx.nudgeCount >= 2 || ctx.nudge) return;
-    if (ctx.chat.isPending || ctx.starter.isPending) return;
+    if (nudgeCount >= 2 || nudge) return;
+    if (chatPending || starterPending) return;
 
-    const wait = ctx.nudgeCount === 0 ? IDLE_NUDGE_MS : IDLE_NUDGE_SECOND_MS;
+    const wait = nudgeCount === 0 ? IDLE_NUDGE_MS : IDLE_NUDGE_SECOND_MS;
     let cancelled = false;
 
     const showNudge = () => {
       if (cancelled) return;
       if (document.visibilityState === "hidden") return;
-      if (ctx.chat.isPending || ctx.starter.isPending) return;
-      const projects = ctx.suggestedProjectsRef.current;
-      const skills = ctx.suggestedSkillsRef.current;
+      if (chatPending || starterPending) return;
+      const projects = suggestedProjectsRef.current;
+      const skills = suggestedSkillsRef.current;
       const chips: string[] = [];
       if (projects[0]) chips.push(`Tell me about my ${projects[0]} project`);
       if (skills[0]) chips.push(`I'd like to practise ${skills[0]}`);
       if (chips.length < 2) chips.push("Add a project");
       if (chips.length < 2) chips.push("Add a skill");
-      ctx.setNudge({
+      setNudge({
         text: "Still here — want a gentle prompt?",
         chips: chips.slice(0, 2),
       });
-      ctx.setNudgeCount((c) => c + 1);
+      setNudgeCount((c) => c + 1);
     };
 
     const id = window.setTimeout(showNudge, wait);
     const onVis = () => {
       if (document.visibilityState !== "visible" || cancelled) return;
-      if (Date.now() - ctx.lastActivityRef.current >= wait) showNudge();
+      if (Date.now() - lastActivityRef.current >= wait) showNudge();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -129,12 +188,27 @@ export function useOnboardingEffects(ctx: Ctx) {
       window.clearTimeout(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [ctx.activityEpoch, ctx.chat.isPending, ctx.starter.isPending, ctx.nudge, ctx.nudgeCount]);
+  }, [
+    activityEpoch,
+    chatPending,
+    starterPending,
+    nudge,
+    nudgeCount,
+    setNudge,
+    setNudgeCount,
+    lastActivityRef,
+    suggestedProjectsRef,
+    suggestedSkillsRef,
+  ]);
 
   useEffect(() => {
-    ctx.setSuggestedRefs(
-      ctx.state.data?.suggested_projects ?? [],
-      ctx.state.data?.suggested_skills ?? [],
+    setSuggestedRefs(
+      stateData?.suggested_projects ?? [],
+      stateData?.suggested_skills ?? [],
     );
-  }, [ctx.state.data?.suggested_projects, ctx.state.data?.suggested_skills]);
+  }, [
+    setSuggestedRefs,
+    stateData?.suggested_projects,
+    stateData?.suggested_skills,
+  ]);
 }

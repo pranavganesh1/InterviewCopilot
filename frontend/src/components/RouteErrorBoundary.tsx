@@ -9,6 +9,8 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  /** Last route key seen, so a route change can clear a stale error. */
+  prevResetKey?: string;
 }
 
 /**
@@ -23,10 +25,17 @@ export default class RouteErrorBoundary extends Component<Props, State> {
     return { hasError: true };
   }
 
-  componentDidUpdate(previous: Props): void {
-    if (previous.resetKey !== this.props.resetKey && this.state.hasError) {
-      this.setState({ hasError: false });
+  // Reset on a route change in the derivation phase rather than in
+  // componentDidUpdate. Same user-visible outcome (the new route renders),
+  // but without the extra setState-driven render after an error.
+  static getDerivedStateFromProps(
+    props: Props,
+    state: State,
+  ): Partial<State> | null {
+    if (props.resetKey !== state.prevResetKey) {
+      return { prevResetKey: props.resetKey, hasError: false };
     }
+    return null;
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
