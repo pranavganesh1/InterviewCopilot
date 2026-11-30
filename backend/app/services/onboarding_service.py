@@ -35,6 +35,7 @@ from app.agents.onboarding import (
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.llm import LLMGatewayError
+from app.limits import check_chat_rate_limit, rate_limit_error
 from app.models.user import User
 from app.services import conversation_store
 from app.services.preparation_goals import (
@@ -198,20 +199,18 @@ async def chat(
 
     from fastapi import HTTPException
 
-    retry_in = await conversation_store.check_chat_rate_limit(
+    # Migrated to app.limits: same signature, atomic Mongo counter, and the
+    # uniform AppError envelope (429 + Retry-After) instead of a raw HTTPException.
+    retry_in = await check_chat_rate_limit(
         mongo_db,
         uid,
         limit=settings.onboarding_chat_rpm,
         window_seconds=settings.onboarding_chat_rpm_window_seconds,
     )
     if retry_in is not None:
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "message": "You're sending messages a bit too quickly. Please wait a moment.",
-                "cause": "rate_limited",
-                "retry_after_seconds": int(retry_in) + 1,
-            },
+        raise rate_limit_error(
+            "You're sending messages a bit too quickly. Please wait a moment.",
+            max(1, int(retry_in)),
         )
 
     lock_key = mid or "anon"

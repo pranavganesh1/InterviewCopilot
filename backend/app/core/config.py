@@ -96,6 +96,10 @@ class Settings(BaseSettings):
     # Soft per-user cap for onboarding chat turns (rolling window).
     onboarding_chat_rpm: int = 20
     onboarding_chat_rpm_window_seconds: int = 60
+    # Rate-limit configuration (Task 9). Trusted proxies may set X-Forwarded-For;
+    # overrides tune policies globally or per user/IP. See app/limits/README.md.
+    rate_limit_trusted_proxies: str = ""
+    rate_limit_overrides: str = ""
     interview_max_turns: int = 15
     # Answers shorter than this (after strip) skip the LLM and score as none.
     eval_min_answer_chars: int = 12

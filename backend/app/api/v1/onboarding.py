@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_request_mongo
+from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail
@@ -138,6 +139,9 @@ async def chat(
             detail=gateway_error_detail(exc),
         ) from exc
     except HTTPException:
+        raise
+    except AppError:
+        # Rate-limit / domain errors already carry the uniform envelope.
         raise
     except Exception as exc:
         name = type(exc).__name__
