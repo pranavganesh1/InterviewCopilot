@@ -318,7 +318,11 @@ async def chat_completion(
     resolution = await apply_credential(
         model, [model, *MODEL_FALLBACKS.get(model, [])], user_id=user_id
     )
-    chain = list(resolution.chain) or [model]
+    # Trust providers_gateway's scoped result: chain[0] is the primary
+    # (a provider-scoped BYOK alias when a key is injected). Fall back to
+    # resolution.model before the original alias so an injected key is never
+    # retried on an un-scoped deployment.
+    chain = list(resolution.chain) or ([resolution.model] if resolution.model else [model])
     injected_key = resolution.api_key
     last_error: LLMGatewayError | None = None
     chain_started = time.monotonic()
