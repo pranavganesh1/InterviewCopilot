@@ -5,14 +5,16 @@ from collections.abc import Sequence
 # Tests run against a dedicated database so fixture cleanup never touches
 # real data. Must be set before any app module imports config (lru_cache).
 # Host port 5433 matches docker-compose (native Windows Postgres often owns :5432).
-_TEST_DB_URL = "postgresql+asyncpg://interview:interview@localhost:5433/interviewcopilot_test"
+# IC_TEST_DB / IC_TEST_MONGO_DB let parallel agents use isolated databases.
+_TEST_DB_NAME = os.environ.get("IC_TEST_DB", "interviewcopilot_test")
+_TEST_DB_URL = f"postgresql+asyncpg://interview:interview@localhost:5433/{_TEST_DB_NAME}"
 _existing = os.environ.get("DATABASE_URL", "")
-if not _existing.rstrip("/").endswith("interviewcopilot_test"):
+if not _existing.rstrip("/").endswith(_TEST_DB_NAME):
     os.environ["DATABASE_URL"] = _TEST_DB_URL
 
 # Mongo: force a dedicated test DB name. Never allow the application DB
 # ``interviewcopilot`` (same host may hold both DBs).
-_TEST_MONGO_DB = "interviewcopilot_test"
+_TEST_MONGO_DB = os.environ.get("IC_TEST_MONGO_DB", "interviewcopilot_test")
 _existing_mongo = os.environ.get("MONGO_DB", "")
 if _existing_mongo == "interviewcopilot" or not _existing_mongo.endswith("_test"):
     os.environ["MONGO_DB"] = _TEST_MONGO_DB
