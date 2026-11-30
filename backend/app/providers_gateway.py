@@ -39,6 +39,10 @@ _ALIAS_PROVIDERS: dict[str, str] = {
     "structured-json-nim": "nim",
 }
 
+# Order in which a saved key of another provider is borrowed when the call's own
+# provider has none.
+_BYOK_FALLBACK_ORDER: tuple[str, ...] = ("gemini", "openrouter", "nim", "groq")
+
 _PREFIX_PROVIDERS: tuple[tuple[str, str], ...] = (
     ("openrouter/", "openrouter"),
     ("gemini/", "gemini"),
@@ -285,24 +289,31 @@ async def apply_credential(
         return _env_resolution(model, chain, provider)
 
     # BYOK convenience: if the call's own provider has no stored credential but
-    # an OpenRouter credential is saved (global or user), use it. This is what
-    # makes a saved OpenRouter key actually serve traffic instead of sitting
-    # unused, while still requiring an explicit stored credential.
+    # another provider's credential is saved (global or user), use it. Gemini is
+    # preferred over OpenRouter (free OpenRouter models are slow and time out on
+    # structured output). This is what makes a saved key actually serve traffic
+    # instead of sitting unused, while still requiring an explicit stored
+    # credential.
     if user_cred is None and global_cred is None:
-        try:
-            user_cred, global_cred = await _lookup_store("openrouter", user_id)
-        except Exception as exc:  # noqa: BLE001 - degrade to env, log class name only
-            log.warning("store_lookup_failed", module=MODULE, error_class=type(exc).__name__)
-        else:
-            if user_cred is not None or global_cred is not None:
-                provider = "openrouter"
+        for alt in _BYOK_FALLBACK_ORDER:
+            if alt == provider:
+                continue
+            try:
+                alt_user, alt_global = await _lookup_store(alt, user_id)
+            except Exception as exc:  # noqa: BLE001 - degrade to env, log class name only
+                log.warning("store_lookup_failed", module=MODULE, error_class=type(exc).__name__)
+                continue
+            if any(c is not None and c.enabled for c in (alt_user, alt_global)):
+                user_cred, global_cred = alt_user, alt_global
+                provider = alt
                 log.info(
                     "provider_switched",
                     module=MODULE,
-                    reason="openrouter_credential_available",
+                    reason=f"{alt}_credential_available",
                     provider=provider,
                     credential_source=("user" if user_cred is not None else "global"),
                 )
+                break
 
     chosen: CredentialOverride | None = None
     source: Literal["user", "global"] = "global"
@@ -342,10 +353,15 @@ async def apply_credential(
         # id (e.g. "nvidia/nemotron-...:free") which our token heuristic may
         # misclassify; accept vendor/model ids for the openrouter provider and
         # normalize to the openrouter/ prefix LiteLLM expects.
-        if alias and provider == "openrouter" and alias_provider != "openrouter":
-            if "/" in alias and not alias.startswith(("groq/", "gemini/", "nim/")):
-                alias = alias if alias.startswith("openrouter/") else f"openrouter/{alias}"
-                alias_provider = "openrouter"
+        if (
+            provider == "openrouter"
+            and alias_provider != "openrouter"
+            and alias
+            and "/" in alias
+            and not alias.startswith(("groq/", "gemini/", "nim/"))
+        ):
+            alias = f"openrouter/{alias}"
+            alias_provider = "openrouter"
         if not alias or alias_provider != provider:
             log.warning(
                 "credential_alias_provider_mismatch",

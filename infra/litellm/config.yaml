@@ -41,7 +41,7 @@ model_list:
       api_key: os.environ/OPENROUTER_API_KEY
   - model_name: interview-chat-openrouter-fallback
     litellm_params:
-      model: openrouter/google/gemini-2.0-flash-001
+      model: openrouter/google/gemini-2.5-flash
       api_key: os.environ/OPENROUTER_API_KEY
   - model_name: structured-json-openrouter
     litellm_params:
@@ -49,7 +49,7 @@ model_list:
       api_key: os.environ/OPENROUTER_API_KEY
   - model_name: structured-json-openrouter-fallback
     litellm_params:
-      model: openrouter/google/gemini-2.0-flash-001
+      model: openrouter/google/gemini-2.5-flash
       api_key: os.environ/OPENROUTER_API_KEY
 
   # --- BYOK / global-key deployments (P3) --------------------------------
@@ -82,19 +82,34 @@ model_list:
     litellm_params:
       model: openrouter/meta-llama/llama-3.3-70b-instruct
       api_key: os.environ/OPENROUTER_API_KEY
-  # Raw OpenRouter model ids routable via BYOK (credential model_alias).
-  - model_name: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
-    litellm_params:
-      model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
-      api_key: os.environ/OPENROUTER_API_KEY
   - model_name: interview-chat-nim-byok
     litellm_params:
-      model: openai/meta/llama-3.3-70b-instruct
+      model: openai/nvidia/nemotron-3.5-lightning-30b-a3b
       api_base: https://integrate.api.nvidia.com/v1
       api_key: os.environ/NVIDIA_NIM_API_KEY
   - model_name: structured-json-nim-byok
     litellm_params:
-      model: openai/meta/llama-3.3-70b-instruct
+      model: openai/nvidia/nemotron-3.5-lightning-30b-a3b
+      api_base: https://integrate.api.nvidia.com/v1
+      api_key: os.environ/NVIDIA_NIM_API_KEY
+
+  # Any provider-prefixed model alias saved with a BYOK / global credential
+  # (the gateway sends the alias as the model name plus the stored key).
+  - model_name: "groq/*"
+    litellm_params:
+      model: "groq/*"
+      api_key: os.environ/GROQ_API_KEY
+  - model_name: "gemini/*"
+    litellm_params:
+      model: "gemini/*"
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: "openrouter/*"
+    litellm_params:
+      model: "openrouter/*"
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: "nim/*"
+    litellm_params:
+      model: "openai/*"
       api_base: https://integrate.api.nvidia.com/v1
       api_key: os.environ/NVIDIA_NIM_API_KEY
 
@@ -102,4 +117,6 @@ litellm_settings:
   # Our gateway owns 429 backoff / fallback fan-out. LiteLLM-internal retries
   # would multiply provider calls and worsen rate limits.
   num_retries: 0
-  timeout: 120
+  # Ignore parameters a user-chosen model does not support (e.g. reasoning_effort).
+  drop_params: true
+  timeout: 180

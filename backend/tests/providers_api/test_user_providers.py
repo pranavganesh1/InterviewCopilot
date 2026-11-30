@@ -230,3 +230,27 @@ async def test_user_no_plaintext_in_logs(clean_users_table, make_client, log_spy
     assert "PLAINTEXTSECRET" not in raw
     for _event, fields in log_spy.events:
         assert fields.get("module") == "providers"
+
+
+@pytest.mark.asyncio
+async def test_user_can_change_alias_without_resending_key(clean_users_table, make_client):
+    _user, token = await make_user(f"keep-{uuid.uuid4()}@example.com")
+    transport = make_client()
+    cookies = {"ic_access": token}
+
+    first = await client_request(
+        transport, "PUT", f"{ME_PREFIX}/groq", cookies=cookies, json={"api_key": PLAINTEXT_KEY}
+    )
+    assert first.status_code == 200, first.text
+
+    update = await client_request(
+        transport,
+        "PUT",
+        f"{ME_PREFIX}/groq",
+        cookies=cookies,
+        json={"model_alias": "groq/other-model", "enabled": False},
+    )
+    assert update.status_code == 200, update.text
+    assert update.json()["model_alias"] == "groq/other-model"
+    assert update.json()["enabled"] is False
+    assert update.json()["key_hint"] == first.json()["key_hint"]

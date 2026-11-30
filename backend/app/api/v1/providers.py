@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,7 +67,8 @@ class CredentialListOut(BaseModel):
 
 
 class CredentialUpsertIn(BaseModel):
-    api_key: str = Field(min_length=1, max_length=4096)
+    # Omit to keep the stored key while changing the alias or enabled flag.
+    api_key: str | None = Field(default=None, min_length=1, max_length=4096)
     model_alias: str | None = Field(default=None, max_length=128)
     enabled: bool = True
 
@@ -126,6 +128,21 @@ def validate_key(backend: Any, provider_id: Any, api_key: str) -> str:
     return key
 
 
+async def resolve_upsert_key(
+    backend: Any, db: AsyncSession, provider_id: Any, api_key: str | None, user_id: Any
+) -> str:
+    """The validated new key, or the stored one for this scope when omitted."""
+    if api_key is not None:
+        return validate_key(backend, provider_id, api_key)
+    stored = await backend.load_secret(db, user_id=user_id, provider=provider_id)
+    if not stored:
+        # Nothing to keep: a first save must supply a key.
+        raise RequestValidationError(
+            [{"type": "missing", "loc": ("body", "api_key"), "msg": "Field required"}]
+        )
+    return stored
+
+
 _SAFE_LABEL = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,63}$")
 
 
@@ -166,15 +183,31 @@ class ProbeResult:
         self.error_label = error_label
 
 
-# Read-only model-list endpoints; no key is sent in a URL (so it cannot leak
+# Endpoints that require authentication (OpenRouter and NVIDIA serve their model
+# lists publicly, so those would accept any key). No key is sent in a URL (so it cannot leak
 # into an exception message or a proxy log) — credentials travel in headers.
 _PROBE_URLS = {
     "groq": "https://api.groq.com/openai/v1/models",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/models",
-    "openrouter": "https://openrouter.ai/api/v1/models",
-    "nim": "https://integrate.api.nvidia.com/v1/models",
+    "openrouter": "https://openrouter.ai/api/v1/key",
+    "nim": "https://integrate.api.nvidia.com/v1/chat/completions",
 }
 _PROBE_TIMEOUT_S = 3.0
+# NVIDIA has no read-only authenticated endpoint: send a one-token completion.
+_NIM_PROBE_TIMEOUT_S = 20.0
+_NIM_PROBE_BODY = {
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "messages": [{"role": "user", "content": "hi"}],
+    "max_tokens": 1,
+}
+
+
+def _probe_headers(provider: str, api_key: str) -> dict[str, str]:
+    # Google rejects API keys sent as a Bearer token (401), so Gemini gets only
+    # its own header; every other provider uses standard Bearer auth.
+    if provider == "gemini":
+        return {"x-goog-api-key": api_key}
+    return {"Authorization": f"Bearer {api_key}"}
 
 
 async def probe_connection(provider: str, api_key: str) -> ProbeResult:
@@ -185,11 +218,13 @@ async def probe_connection(provider: str, api_key: str) -> ProbeResult:
     if url is None:
         return ProbeResult(False, "ProviderError")
     try:
-        async with httpx.AsyncClient(timeout=_PROBE_TIMEOUT_S) as client:
-            response = await client.get(
-                url,
-                headers={"Authorization": f"Bearer {api_key}", "x-goog-api-key": api_key},
-            )
+        timeout = _NIM_PROBE_TIMEOUT_S if provider == "nim" else _PROBE_TIMEOUT_S
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            headers = _probe_headers(provider, api_key)
+            if provider == "nim":
+                response = await client.post(url, headers=headers, json=_NIM_PROBE_BODY)
+            else:
+                response = await client.get(url, headers=headers)
     except Exception as exc:  # noqa: BLE001 — label is class name only
         return ProbeResult(False, safe_error_label(exc.__class__.__name__))
     if 200 <= response.status_code < 300:
@@ -232,7 +267,7 @@ async def upsert_my_credential(
     backend: Any = Depends(get_provider_backend),
 ):
     provider_id = validate_provider(backend, provider)
-    key = validate_key(backend, provider_id, body.api_key)
+    key = await resolve_upsert_key(backend, db, provider_id, body.api_key, user.id)
     credential = backend.ProviderCredential(
         provider=provider_id,
         api_key=key,

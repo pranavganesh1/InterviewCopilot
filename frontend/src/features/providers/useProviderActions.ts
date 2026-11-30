@@ -95,12 +95,12 @@ export function useProviderActions({ scope, provider, credential, queryKey }: Op
 
   const save = () => {
     const key = apiKey.trim();
-    if (!key) {
+    if (!key && !credential) {
       setNotice({ kind: "error", text: "Enter an API key to save." });
       return;
     }
     setTestResult(null);
-    saveMut.mutate({ api_key: key, model_alias: modelAlias.trim() || null, enabled });
+    saveMut.mutate({ api_key: key || undefined, model_alias: modelAlias.trim() || null, enabled });
   };
 
   const test = () => {

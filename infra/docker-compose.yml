@@ -122,6 +122,10 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
     volumes:
       - ../backend:/app
     ports:
@@ -153,6 +157,10 @@ services:
       NATS_URL: nats://nats:4222
       LITELLM_URL: http://litellm:4000
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-local-master}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
       # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
       JWT_SECRET: ${JWT_SECRET}

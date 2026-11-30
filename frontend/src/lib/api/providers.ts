@@ -24,7 +24,7 @@ export const PROVIDERS: readonly ProviderMeta[] = [
     id: "gemini",
     name: "Google Gemini",
     defaultAlias: "gemini/gemini-flash-latest",
-    keyPrefix: "AIza",
+    keyPrefix: "AIza / AQ.",
     docsUrl: "https://aistudio.google.com/app/apikey",
   },
   {
@@ -37,7 +37,7 @@ export const PROVIDERS: readonly ProviderMeta[] = [
   {
     id: "nim",
     name: "NVIDIA NIM",
-    defaultAlias: "nim/meta/llama3-8b-instruct",
+    defaultAlias: "nim/nvidia/nemotron-3.5-lightning-30b-a3b",
     keyPrefix: "nvapi-",
     docsUrl: "https://build.nvidia.com/settings/api-keys",
   },
@@ -58,7 +58,8 @@ export interface ProviderCredentialList {
 }
 
 export interface ProviderUpsert {
-  api_key: string;
+  /** Omit to keep the saved key. */
+  api_key?: string;
   model_alias?: string | null;
   enabled?: boolean;
 }

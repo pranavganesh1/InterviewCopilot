@@ -84,9 +84,11 @@ export async function api<T>(
 
   if (!res.ok) {
     let detail: unknown = res.statusText;
+    let topLevelCode: string | undefined;
     try {
       const body = await res.json();
       detail = body.detail ?? detail;
+      if (typeof body.code === "string") topLevelCode = body.code;
     } catch {
       /* keep statusText */
     }
@@ -105,7 +107,7 @@ export async function api<T>(
           ? (detail as { detail: string }).detail
           : res.statusText);
       throw new ApiError(res.status, message, {
-        code: record.code,
+        code: record.code ?? topLevelCode,
         sessionId: record.session_id || record.correlation_id,
         causeCode: record.cause || record.code,
         retryAfterSeconds:
@@ -114,7 +116,10 @@ export async function api<T>(
             : undefined,
       });
     }
-    throw new ApiError(res.status, typeof detail === "string" ? detail : res.statusText);
+    throw new ApiError(res.status, typeof detail === "string" ? detail : res.statusText, {
+      code: topLevelCode,
+      causeCode: topLevelCode,
+    });
   }
   if (res.status === 204 || res.headers.get("content-length") === "0") {
     return null as T;

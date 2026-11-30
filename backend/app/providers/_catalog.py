@@ -26,7 +26,7 @@ _CATALOG: dict[ProviderId, ProviderMeta] = {
         id=ProviderId.GEMINI,
         display_name="Google Gemini",
         default_alias="gemini/gemini-flash-latest",
-        key_prefixes=("AIza",),
+        key_prefixes=("AIza", "AQ."),
         docs_url="https://aistudio.google.com/app/apikey",
     ),
     ProviderId.OPENROUTER: ProviderMeta(
@@ -39,7 +39,7 @@ _CATALOG: dict[ProviderId, ProviderMeta] = {
     ProviderId.NIM: ProviderMeta(
         id=ProviderId.NIM,
         display_name="NVIDIA NIM",
-        default_alias="nim/meta/llama3-8b-instruct",
+        default_alias="nim/nvidia/nemotron-3.5-lightning-30b-a3b",
         key_prefixes=("nvapi-",),
         docs_url="https://build.nvidia.com/settings/api-keys",
     ),

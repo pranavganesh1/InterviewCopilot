@@ -24,7 +24,8 @@ def _prod_kwargs(**overrides):
     return values
 
 
-def test_defaults():
+def test_defaults(monkeypatch):
+    monkeypatch.setenv("CREDENTIAL_ENCRYPTION_KEY", "")
     settings = Settings(app_env="local")
     assert settings.provider_credentials_enabled is True
     assert settings.credential_encryption_key == ""
@@ -40,7 +41,8 @@ def test_key_can_be_set_from_env(monkeypatch):
     assert Settings(app_env="local").credential_encryption_key == "env-key-value"
 
 
-def test_prod_requires_credential_key_when_flag_on():
+def test_prod_requires_credential_key_when_flag_on(monkeypatch):
+    monkeypatch.setenv("CREDENTIAL_ENCRYPTION_KEY", "")
     kwargs = _prod_kwargs()
     del kwargs["credential_encryption_key"]
     with pytest.raises(ValidationError) as exc:

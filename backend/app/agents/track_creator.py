@@ -3,7 +3,7 @@ from typing import Literal, TypedDict
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.agents.question_quality import (
     SINGLE_FOCUS_RULE,
@@ -57,7 +57,17 @@ Rules:
 """
 
 
-class Competency(BaseModel):
+class _LLMOutput(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_nulls(cls, data: object) -> object:
+        # Models send null for fields they leave blank; let the defaults apply.
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if v is not None}
+        return data
+
+
+class Competency(_LLMOutput):
     name: str
     description: str = ""
     importance: Literal["core", "important", "nice_to_have"] = "important"
@@ -78,7 +88,7 @@ class Competency(BaseModel):
         return "important"
 
 
-class QuestionArea(BaseModel):
+class QuestionArea(_LLMOutput):
     topic: str
     guidance: str = ""
 
@@ -88,7 +98,7 @@ _QuestionType = Literal[
 ]
 
 
-class DomainProfileIn(BaseModel):
+class DomainProfileIn(_LLMOutput):
     category: Literal[
         "programming",
         "engineering",
@@ -106,7 +116,7 @@ class DomainProfileIn(BaseModel):
     allowed_types: list[str] = Field(default_factory=list)
 
 
-class BankQuestion(BaseModel):
+class BankQuestion(_LLMOutput):
     area: str
     question: str
     difficulty: Literal["foundational", "intermediate", "advanced"]
@@ -124,7 +134,7 @@ class BankQuestion(BaseModel):
     tolerance: float | None = None
 
 
-class InterviewBriefContent(BaseModel):
+class InterviewBriefContent(_LLMOutput):
     summary: str
     preparation_plan: list[str] = Field(default_factory=list)
     competencies: list[Competency] = Field(default_factory=list)
@@ -230,7 +240,7 @@ async def run_track_creator_turn(
         schema=InterviewBriefContent,
         meta=meta,
         max_tokens=2400,
-        timeout_s=90.0,
+        timeout_s=170.0,
         max_attempts=1,
         repair_attempts=1,
         user_id=user_id,
@@ -313,7 +323,7 @@ async def run_bank_judge_turn(
     )
 
 
-class _BankQuestionIn(BaseModel):
+class _BankQuestionIn(_LLMOutput):
     area: str = ""
     question: str
     difficulty: Literal["foundational", "intermediate", "advanced"] = "intermediate"

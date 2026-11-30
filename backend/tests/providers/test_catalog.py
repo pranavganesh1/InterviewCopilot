@@ -19,7 +19,7 @@ def test_catalog_metadata_is_complete():
 
 def test_expected_key_prefixes():
     assert get_provider(ProviderId.GROQ).key_prefixes == ("gsk_",)
-    assert get_provider(ProviderId.GEMINI).key_prefixes == ("AIza",)
+    assert get_provider(ProviderId.GEMINI).key_prefixes == ("AIza", "AQ.")
     assert get_provider(ProviderId.OPENROUTER).key_prefixes == ("sk-or-v1-",)
     assert get_provider(ProviderId.NIM).key_prefixes == ("nvapi-",)
 

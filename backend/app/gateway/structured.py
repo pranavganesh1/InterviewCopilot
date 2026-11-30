@@ -28,19 +28,30 @@ def gemini_safe_schema(schema: dict) -> dict:
         "const",
     }
 
-    def _walk(node: object) -> object:
+    defs = {**schema.get("definitions", {}), **schema.get("$defs", {})}
+
+    def _walk(node: object, seen: frozenset[str] = frozenset()) -> object:
         if isinstance(node, list):
-            return [_walk(x) for x in node]
+            return [_walk(x, seen) for x in node]
         if not isinstance(node, dict):
             return node
+        ref = node.get("$ref")
+        if isinstance(ref, str):
+            # Inline the target: without it the model never sees nested field
+            # names and invents its own. Recursive refs stop at one level.
+            name = ref.rsplit("/", 1)[-1]
+            if name in defs and name not in seen:
+                siblings = {k: v for k, v in node.items() if k != "$ref"}
+                return _walk({**defs[name], **siblings}, seen | {name})
         out: dict = {}
         for key, val in node.items():
-            if key in unsupported:
+            if key in unsupported or key == "$ref":
                 continue
-            if key == "$ref":
-                # Inline refs are unresolved after dropping $defs — skip.
+            if key == "properties" and isinstance(val, dict):
+                # Keys here are field names, not schema keywords.
+                out[key] = {field: _walk(sch, seen) for field, sch in val.items()}
                 continue
-            out[key] = _walk(val)
+            out[key] = _walk(val, seen)
         # Gemini prefers explicit object typing.
         if out.get("type") == "object" and "properties" in out:
             out.setdefault("required", list(out["properties"].keys()))

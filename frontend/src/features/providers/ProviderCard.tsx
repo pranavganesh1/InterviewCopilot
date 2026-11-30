@@ -76,7 +76,7 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
             value={actions.apiKey}
             onChange={(event) => actions.setApiKey(event.target.value)}
             data-testid={`provider-api-key-${id}`}
-            placeholder={provider.keyPrefix}
+            placeholder={credential ? "Leave blank to keep saved key" : provider.keyPrefix}
             className={inputClass}
           />
         </label>

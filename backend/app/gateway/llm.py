@@ -12,7 +12,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.pricing import estimate_cost_usd
-from app.providers_gateway import apply_credential
+from app.providers_gateway import apply_credential, provider_for_model
 
 log = get_logger(__name__)
 
@@ -481,6 +481,25 @@ async def chat_completion(
     raise err
 
 
+# Reasoning models spend hidden thinking tokens out of max_tokens, which cut JSON
+# answers off mid-object. Groq is excluded: its rate limit counts max_tokens.
+_REASONING_HEADROOM = 4096
+_REASONING_PROVIDERS = ("gemini", "openrouter")
+
+
+def generation_params(model: str, max_tokens: int | None) -> dict:
+    """Provider-specific token cap and reasoning controls for one deployment."""
+    provider = provider_for_model(model)
+    params: dict = {}
+    if max_tokens is not None:
+        headroom = _REASONING_HEADROOM if provider in _REASONING_PROVIDERS else 0
+        params["max_tokens"] = max_tokens + headroom
+    if provider == "gemini":
+        # Keep interview turns inside their latency budget.
+        params["reasoning_effort"] = "low"
+    return params
+
+
 async def _chat_once(
     client: httpx.AsyncClient,
     *,
@@ -506,8 +525,7 @@ async def _chat_once(
         payload["temperature"] = temperature
     if response_format is not None:
         payload["response_format"] = response_format
-    if max_tokens is not None:
-        payload["max_tokens"] = max_tokens
+    payload.update(generation_params(model, max_tokens))
 
     started = time.monotonic()
     last_error: LLMGatewayError | None = None

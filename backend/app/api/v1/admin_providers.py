@@ -43,7 +43,9 @@ async def upsert_global_credential(
     backend: Any = Depends(_common.get_provider_backend),
 ):
     provider_id = _common.validate_provider(backend, provider)
-    key = _common.validate_key(backend, provider_id, body.api_key)
+    key = await _common.resolve_upsert_key(
+        backend, db, provider_id, body.api_key, None
+    )
     credential = backend.ProviderCredential(
         provider=provider_id,
         api_key=key,
@@ -112,7 +114,9 @@ async def upsert_user_credential(
 ):
     await _require_known_user(db, user_id)
     provider_id = _common.validate_provider(backend, provider)
-    key = _common.validate_key(backend, provider_id, body.api_key)
+    key = await _common.resolve_upsert_key(
+        backend, db, provider_id, body.api_key, user_id
+    )
     credential = backend.ProviderCredential(
         provider=provider_id,
         api_key=key,
