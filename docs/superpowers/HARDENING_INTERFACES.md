@@ -51,10 +51,12 @@ Never print values of: `JWT_SECRET`, `SESSION_SECRET`, `LITELLM_MASTER_KEY`, `S3
 Report presence/absence, key names, versions and booleans only.
 
 ### Provider/BYOK API contract (P2 → P4 UI)
-All paths under `/api/v1`. Feature flag off → 404 on all. Provider ids: `groq|gemini|openrouter|nvidia`;
-key prefixes: `gsk_|AIza|sk-or-|nvapi-`.
-- Every PUT and `POST .../test` body: `{api_key: string (required, catalog prefix), model_alias?: string|null, enabled?: bool=true}`.
-- Masked credential object (no plaintext ever): `{provider, key_hint (last 4 only), model_alias, enabled, created_at, updated_at}`.
+All paths under `/api/v1`. Feature flag off → 404 on all. Provider ids: `groq|gemini|openrouter|nim`
+(P1 catalog is authoritative — NOT `nvidia`); key prefixes: `gsk_|AIza|sk-or-v1-|nvapi-`.
+- Every PUT body: `{api_key: string (required, catalog prefix), model_alias?: string|null, enabled?: bool=true}`.
+  `POST .../test` body is the same but `api_key` is OPTIONAL — when omitted, the stored key is loaded
+  via `load_secret` (`user_id=None` for global).
+- Masked credential object (no plaintext ever): `{provider, key_hint (raw last 4 chars, e.g. "9876"), model_alias, enabled, created_at, updated_at}`.
 - GET lists: `{credentials: [credential, ...]}`. PUT returns the credential object (200). DELETE returns `{status:"deleted"}` (200) or 404.
 - POST test: `{provider, ok: bool, error_label: string|null}` — error_label is class-name-only or generic `ConnectionError`, never provider text.
 - Error envelope: `{detail, code, correlation_id}`; codes: `unauthorized`, `forbidden`, `not_found`, `user_not_found`, `provider_not_found`, `credential_not_found`, `invalid_key_prefix` (422), `validation_error` (422).
