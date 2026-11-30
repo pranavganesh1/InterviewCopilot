@@ -52,6 +52,8 @@ class Settings(BaseSettings):
 
     app_name: str = "InterviewCopilot"
     app_env: str = "local"  # local | staging | prod
+    # Opt in to /docs, /redoc and /openapi.json outside local (default: off).
+    enable_docs: bool = False
     log_level: str = "INFO"
 
     # Postgres

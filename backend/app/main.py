@@ -21,7 +21,7 @@ from app.api.v1.vault import router as vault_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
-from app.core.middleware import RequestIdMiddleware
+from app.core.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.core.oauth import oauth, register_google
 from app.db.mongo import get_mongo_client
 from app.db.s3 import RESUME_BUCKET, get_s3_client
@@ -153,7 +153,16 @@ def create_app() -> FastAPI:
         log_level=settings.log_level,
         json_logs=settings.app_env != "local",
     )
-    app = FastAPI(title=settings.app_name, docs_url="/docs", lifespan=lifespan)
+    # Interactive docs are a local convenience; outside local they are only
+    # enabled by an explicit ENABLE_DOCS=true opt-in.
+    docs_enabled = settings.app_env.strip().lower() == "local" or settings.enable_docs
+    app = FastAPI(
+        title=settings.app_name,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=lifespan,
+    )
     register_exception_handlers(app)
     register_routes(app)
     register_middleware(app)
@@ -208,6 +217,9 @@ def register_middleware(app: FastAPI) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Outermost layer: every response (including 404/422 and CORS preflights)
+    # receives the same browser policy; HSTS depends on the environment.
+    app.add_middleware(SecurityHeadersMiddleware, app_env=get_settings().app_env)
 
 
 app = create_app()
