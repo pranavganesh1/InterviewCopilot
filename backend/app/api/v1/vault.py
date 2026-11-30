@@ -10,6 +10,7 @@ from app.core.logging import get_logger
 from app.db.s3 import get_s3_client
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMCause, LLMGatewayError
+from app.limits import PolicyName, rate_limit
 from app.models.user import User
 from app.services import onboarding_service
 from app.services import readiness as readiness_service
@@ -359,7 +360,7 @@ async def resume_reset(
     return {"status": "ok", **result}
 
 
-@router.post("/readiness")
+@router.post("/readiness", dependencies=[Depends(rate_limit(PolicyName.READINESS))])
 async def vault_readiness(
     request: Request,
     body: ReadinessRequest | None = None,

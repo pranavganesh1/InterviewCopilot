@@ -16,6 +16,7 @@ from app.api.v1.schemas.interviews import (
 )
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail, gateway_http_status
+from app.limits import PolicyName, rate_limit
 from app.models.user import User
 from app.services import interview_service
 
@@ -172,7 +173,11 @@ async def get_session(
     return result
 
 
-@router.post("/sessions/{session_id}/turns", response_model=TurnResult)
+@router.post(
+    "/sessions/{session_id}/turns",
+    response_model=TurnResult,
+    dependencies=[Depends(rate_limit(PolicyName.TURN_SUBMIT))],
+)
 async def submit_turn(
     session_id: uuid.UUID,
     body: SubmitAnswer,
