@@ -3,8 +3,8 @@
 > **Know your story. Face your interview. Close your gaps.**
 > An agentic, AI-powered interview preparation, simulation, and coaching platform built for students and engineering candidates.
 
-[![Backend Tests](https://img.shields.io/badge/backend%20tests-276%20passed-emerald)](backend/tests)
-[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-94%20passed-emerald)](frontend/e2e)
+[![Backend Tests](https://img.shields.io/badge/backend%20tests-make%20counts-emerald)](backend/tests)
+[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-make%20counts-emerald)](frontend/e2e)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-8.3-646CFF.svg?logo=vite&logoColor=white)](https://vitejs.dev)
@@ -98,7 +98,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
 | **Databases** | PostgreSQL 16 (Relational state & tracks), MongoDB 7 (Chat sessions, logs & context) |
 | **Storage & Messaging**| SeaweedFS (S3-compatible resume storage), NATS 2 JetStream (Async queue) |
 | **LLM Gateway** | LiteLLM Proxy with 3-tier fallback (`Groq` → `NVIDIA NIM Nemotron-3.5` → `Gemini 2.5 Flash`) |
-| **Testing** | Pytest (276 backend tests), Playwright (94 end-to-end browser tests) |
+| **Testing** | Pytest backend suite, Playwright end-to-end browser tests (`make counts` for live counts) |
 
 ---
 
@@ -198,13 +198,39 @@ npm run dev
 
 The project is protected by comprehensive test suites ensuring zero regression across LLM gateway routing, track lifecycles, and user interactions.
 
-### Run Backend Tests (276 Tests)
+### One-command local verification
+```bash
+make doctor   # optional: check Docker, services, env keys, migration head, ports, disk
+make test     # starts postgres/mongo/nats if needed, migrates interviewcopilot_test, runs pytest
+```
+`make test` starts **only** the required compose services, waits for them with a timeout,
+creates and migrates the dedicated test database, then runs pytest. By default it stops only
+the services it started; `KEEP_INFRA=1 make test` keeps them up. For ephemeral databases use
+`USE_TESTCONTAINERS=1 make test` (opt-in; requires Docker). If you run `uv run pytest`
+directly without infra, the session preflight exits immediately with the exact `make` command
+to run. Run `make counts` for live test counts instead of a stale number in this README.
+
+### Make targets
+
+| Target | What it does |
+|---|---|
+| `make test` / `make test-backend` | Required infra + migrated test DB + backend pytest |
+| `make test-frontend` | Build SPA, then Playwright e2e tests |
+| `make lint` | Backend `ruff check` + frontend lint |
+| `make fmt` | Backend `ruff format` |
+| `make dev-up` / `make dev-down` | Start / stop the full compose stack |
+| `make migrate` | `alembic upgrade head` against `DATABASE_URL` |
+| `make doctor` | Local diagnostics with all secret values redacted |
+| `make counts` | Count backend and frontend test definitions |
+| `make help` | List the targets |
+
+### Run Backend Tests Directly
 ```bash
 cd backend
 uv run pytest
 ```
 
-### Run Frontend End-to-End Tests (94 Tests)
+### Run Frontend End-to-End Tests
 ```bash
 cd frontend
 npm run build
@@ -213,14 +239,8 @@ npx playwright test
 
 ### Run Linter & Formatter
 ```bash
-# Backend
-cd backend
-uv run ruff check app tests
-uv run ruff format app tests
-
-# Frontend
-cd frontend
-npm run lint
+make lint
+make fmt
 ```
 
 **Ops note — `POST /api/v1/dev/llm-check`:** Local development smoke test only (`APP_ENV=local`; 404 otherwise). Intended for operators verifying the LLM gateway after compose/key changes. Do **not** expose a product UI control for this endpoint; keep it curl/ops-only.
@@ -241,10 +261,10 @@ InterviewCopilot/
 │   │   ├── models/                # SQLAlchemy & Pydantic domain models
 │   │   ├── services/              # Business logic (vault, readiness, tracks, review)
 │   │   └── workers/               # NATS background workers (feedback_worker)
-│   └── tests/                     # 276 Pytest unit & integration tests
+│   └── tests/                     # Pytest unit & integration tests (make counts)
 │
 ├── frontend/                      # React 19 SPA
-│   ├── e2e/                       # 94 Playwright browser end-to-end tests
+│   ├── e2e/                       # Playwright browser end-to-end tests (make counts)
 │   ├── src/
 │   │   ├── components/            # UI widgets (CodingWorkspace, GoalDiscovery, Modal, Vault)
 │   │   ├── context/               # AuthContext & state providers
@@ -283,7 +303,7 @@ InterviewCopilot/
 ## 🤝 Contributing & License
 
 1. Create a feature branch (`git checkout -b feature/amazing-feature`).
-2. Verify all test suites pass (`pytest` and `playwright`).
+2. Verify all test suites pass (`make test` and `make test-frontend`).
 3. Commit your changes (`git commit -m "feat: add amazing feature"`).
 4. Push to branch (`git push origin feature/amazing-feature`).
 5. Open a Pull Request.
