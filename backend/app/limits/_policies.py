@@ -107,9 +107,7 @@ def get_policy(
     config = _load_overrides()
     policy = _apply(policy, (config.get("policies") or {}).get(policy.name.value))
     if ip:
-        policy = _apply(
-            policy, _override_for((config.get("ips") or {}).get(ip), policy.name)
-        )
+        policy = _apply(policy, _override_for((config.get("ips") or {}).get(ip), policy.name))
     if user_id:
         policy = _apply(
             policy, _override_for((config.get("users") or {}).get(user_id), policy.name)

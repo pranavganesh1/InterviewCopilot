@@ -90,9 +90,7 @@ async def test_window_resets(mongo_db):
     )
     assert not blocked.allowed
     # A new fixed-window bucket is a fresh counter; the old doc expires via TTL.
-    fresh = await incr_window(
-        mongo_db, key, limit=3, window_seconds=60, now=now.replace(minute=1)
-    )
+    fresh = await incr_window(mongo_db, key, limit=3, window_seconds=60, now=now.replace(minute=1))
     assert fresh.allowed and fresh.count == 1
 
 
