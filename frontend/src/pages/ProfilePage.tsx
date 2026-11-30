@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
+import { ByokSection } from "../features/providers";
 import {
   api,
   type AssessmentsDashboard,
@@ -246,6 +247,8 @@ export default function ProfilePage() {
           )}
         </div>
       </section>
+
+      <ByokSection />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-stone-800">
