@@ -64,7 +64,8 @@ export default function ProfilePage() {
       <section className="overflow-hidden rounded-lg border border-stone-200 bg-white">
         <div className="border-b border-line bg-surface px-5 py-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-4">
-            {user.picture_url ? (
+            {user.picture_url &&
+            /^(data:|blob:|\/)/i.test(user.picture_url.trim()) ? (
               <img
                 src={user.picture_url}
                 alt=""
