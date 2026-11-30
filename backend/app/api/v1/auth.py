@@ -11,6 +11,7 @@ from app.core.security import IC_ACCESS_COOKIE, IC_REFRESH_COOKIE
 from app.db.sqlalchemy import get_db
 from app.models.user import User
 from app.security.contracts import InvalidRefreshToken, RefreshTokenReuse
+from app.security.csrf import new_csrf_token, set_csrf_cookie
 from app.services import profile_service
 from app.services.token_service import issue_session, revoke_all, rotate_refresh
 
@@ -47,6 +48,9 @@ def _set_auth_cookies(response: Response, access: str, refresh: str) -> None:
         secure=secure,
         path="/",
     )
+    # Every real session starts with a readable CSRF token, so the SPA never
+    # has to mutate before bootstrapping one (see GET /auth/csrf).
+    set_csrf_cookie(response, new_csrf_token())
 
 
 async def _upsert_user(db: AsyncSession, userinfo: dict) -> User:
@@ -66,6 +70,17 @@ async def _upsert_user(db: AsyncSession, userinfo: dict) -> User:
     await db.commit()
     await db.refresh(user)
     return user
+
+
+@router.get("/csrf")
+async def csrf_cookie(response: Response) -> dict[str, str]:
+    """Issue a fresh readable double-submit cookie for cookie-auth mutations.
+
+    No authentication is required: the SPA bootstraps this before its first
+    mutation, including on pages where the user is not yet signed in.
+    """
+    set_csrf_cookie(response, new_csrf_token())
+    return {"status": "ok"}
 
 
 @router.get("/google/url")
