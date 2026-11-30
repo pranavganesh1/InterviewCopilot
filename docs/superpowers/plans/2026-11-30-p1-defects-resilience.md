@@ -189,5 +189,5 @@
 
 ### Task 10: Plan 1 close-out
 
-- [ ] Full backend + frontend checks green (INDEX rule 11). Update READMEs (`resilience`, `resilience/incidents`, `resilience/healer`, `onboarding/coach_state`), `docs/FULL_AGENT_INTELLIGENCE_AUDIT.md` §11 statuses → RC-S1/RC-M1/RC-P1/RC-P2 **Fixed** with commit refs.
+- [ ] Full backend + frontend checks green (INDEX rule 11). Update READMEs (`resilience`, `resilience/incidents`, `resilience/healer`, `onboarding/coach_state`), `docs/audits/FULL_AGENT_INTELLIGENCE_AUDIT.md` §11 statuses → RC-S1/RC-M1/RC-P1/RC-P2 **Fixed** with commit refs.
 - [ ] Append "Plan 1 done" to `PROGRESS.md`. Commit `docs: plan 1 progress`.

@@ -1614,9 +1614,9 @@ All paths are under `/api/v1` except the two probes. `DELETE /tracks/{id}` archi
 
 - `docs/design/InterviewCopilot_Product_Overview_and_User_Journey.md` — product vision and journeys
 - `docs/design/InterviewCopilot_High_Level_Design_v0.2.md` — prior HLD proposal (superseded by this document)
-- `docs/INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md` — implementation audit and gap list
-- `docs/FULL_AGENT_INTELLIGENCE_AUDIT.md` — agent behaviour audit
-- `docs/INTERVIEWCOPILOT_POST_AUDIT_IMPLEMENTATION_ROADMAP.md` — remediation roadmap
+- `docs/audits/INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md` — implementation audit and gap list
+- `docs/audits/FULL_AGENT_INTELLIGENCE_AUDIT.md` — agent behaviour audit
+- `docs/audits/INTERVIEWCOPILOT_POST_AUDIT_IMPLEMENTATION_ROADMAP.md` — remediation roadmap
 - `README.md` — setup, stack, and endpoint quick reference
 
 ---

@@ -1,7 +1,7 @@
 # InterviewCopilot — Post-Audit Implementation Roadmap
 
 **Date:** 2026-11-16  
-**Basis:** [`docs/INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md`](INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md)  
+**Basis:** [`INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md`](INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md)  
 **Nature:** Planning and architecture only. This document does **not** claim live verification of untested paths. No application code, database, NATS, or volume changes accompany this file.
 
 ### Evidence discipline
