@@ -200,7 +200,7 @@
 
 - [x] **Step 1: Failing test** `test_k8s_manifests_parse_and_have_probes`: load every YAML with `yaml.safe_load_all`, assert each Deployment has probes (API only) / `WORKER_ROLE` (workers), and no `value:` env entry whose name ends in `SECRET`, `KEY` or `PASSWORD`. Add `pyyaml` to dev deps if missing.
 - [x] **Step 2:** FAIL → write manifests → PASS. If `kubectl` exists, also run `kubectl kustomize infra/k8s/base > /dev/null` (skip silently otherwise).
-- [ ] **Step 3:** Commit `feat(infra): kustomize base manifests for k8s`.
+- [x] **Step 3:** Commit `feat(infra): kustomize base manifests for k8s`.
 
 ### Task 10: Mobile-ready auth (bearer tokens, Google ID-token exchange, refresh rotation)
 
