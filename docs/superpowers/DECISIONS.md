@@ -9,3 +9,4 @@ One line per decision. Format: `- [task/context] decision — reason`.
 - [task 1] Healthz tests now patch the shared gateway HTTP client instead of `app.main.httpx` — pre-existing drift after the shared-client performance change.
 - [task 2] `test_repo_root_resolution` no longer asserts the checkout folder name — worktrees/copies have arbitrary names; `.git` presence still proves correct resolution.
 - [task 2] `make counts` is an inline definition count for now — Task 12 replaces it with `backend/scripts/count_tests.py`.
+- [docs reorg] Add a final Task 14 after Tasks 12/13 to reorganize `docs/`: completed plans/specs into an archive folder, current/relevant docs into clearly named folders — user requested this; do it last so file moves don't disturb in-flight tasks.
