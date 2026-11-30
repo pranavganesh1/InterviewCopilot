@@ -12,4 +12,5 @@ One line per decision. Format: `- [task/context] decision — reason`.
 - [docs reorg] Add a final Task 14 after Tasks 12/13 to reorganize `docs/`: completed plans/specs into an archive folder, current/relevant docs into clearly named folders — user requested this; do it last so file moves don't disturb in-flight tasks.
 - [task 4] Prod overlay requires FRONTEND_URL, GOOGLE_REDIRECT_URI and MONGO_DB via ${VAR:?} in addition to secrets; pass dummy values when validating config locally.
 - [providers] BYOK is in scope: users save their own keys, admins set global defaults; resolution order is user → global → env fallback.
+- [providers spike] LiteLLM accepts a per-request `api_key` body field alongside the unchanged proxy master-key Authorization header — no config rewrite/reload. For BYOK calls, suppress cross-provider fallbacks (a Groq key must not be sent to a Gemini fallback); document the caveat in gateway README.
 - [task 5] Upload errors map through stable codes (file_too_large / unsupported_media_type) via the Task 3 envelope; nginx body limit is 12m for the 10 MB app limit.
