@@ -191,6 +191,7 @@ async def users_rollup(db: AsyncSession, mongo_db: AsyncIOMotorDatabase) -> list
                 "tokens": c.get("tokens") or 0,
                 "estimated_cost_usd": round(float(c.get("estimated_cost_usd") or 0), 4),
                 "avg_performance": round(sum(scores) / len(scores)) if scores else None,
+                "created_at": u.created_at.isoformat() if u.created_at else "",
             }
         )
     return out

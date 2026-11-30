@@ -7,3 +7,4 @@
 - [P0 T5] `schedule_cooldown_persist` no-ops while `PYTEST_CURRENT_TEST` is set — the gateway suite cools models constantly and asserts the in-process mirror. Cache tests call `set_cooldown` directly, which still writes Mongo.
 - [P0 T6] Qdrant client 1.20 with server image v1.12.4 — construct `AsyncQdrantClient(..., check_compatibility=False)` instead of moving off the pinned image.
 - [P0 T7] `ensure_analytics_collection` falls back to a normal Mongo collection when `create_collection(..., timeseries=...)` fails — mongomock has no time-series support, and the consumer tests still need to insert events. Real Mongo keeps the time-series collection with a 365-day expiry.
+- [P0 T11] `GET /me/open-sessions` already used `limit` as a list cap and returns an array. A cursor is what switches that route to `{items, next_cursor}`. Tracks, vault, and admin users switch when either `limit` or `cursor` is present.

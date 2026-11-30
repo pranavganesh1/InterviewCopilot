@@ -14,6 +14,6 @@
 - [x] Task 8: Worker roles, metrics, migrate, shutdown
 - [x] Task 9: Kubernetes manifests
 - [x] Task 10: Bearer auth
-- [ ] Task 11: Idempotency, session state, pagination, notifications
+- [x] Task 11: Idempotency, session state, pagination, notifications
 - [ ] Task 12: OpenAPI snapshot
 - [ ] Task 13: Close-out

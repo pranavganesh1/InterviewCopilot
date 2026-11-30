@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError
 from app.models.user import User
@@ -69,10 +70,13 @@ async def create_track(
 @router.get("")
 async def list_tracks(
     include_archived: bool = Query(default=False),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    cursor: str | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await track_service.list_tracks(db, user, include_archived=include_archived)
+    rows = await track_service.list_tracks(db, user, include_archived=include_archived)
+    return paginate(rows, limit=limit, cursor=cursor)
 
 
 @router.delete("/{track_id}")

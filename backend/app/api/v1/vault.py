@@ -1,12 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.onboarding import ITEM_CATEGORIES_SET, ExtractedItem
 from app.api.deps import get_current_user
 from app.core.logging import get_logger
+from app.core.pagination import paginate
 from app.db.s3 import get_s3_client
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMCause, LLMGatewayError
@@ -69,9 +70,14 @@ class ResumeResetRequest(BaseModel):
 
 
 @router.get("/items")
-async def get_items(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def get_items(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+):
     items = await list_items(db, user.id)
-    return [
+    rows = [
         {
             "id": str(i.id),
             "category": i.category,
@@ -81,6 +87,8 @@ async def get_items(user: User = Depends(get_current_user), db: AsyncSession = D
         }
         for i in items
     ]
+    stamps = [(i.created_at.isoformat() if i.created_at else "", str(i.id)) for i in items]
+    return paginate(rows, limit=limit, cursor=cursor, stamps=stamps)
 
 
 async def _refresh_review_after_vault_change(

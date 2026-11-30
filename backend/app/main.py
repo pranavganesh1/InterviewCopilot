@@ -19,7 +19,7 @@ from app.api.v1.vault import router as vault_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.metrics import MetricsMiddleware, metrics_payload
-from app.core.middleware import RequestIdMiddleware
+from app.core.middleware import ClientVersionMiddleware, RequestIdMiddleware
 from app.core.oauth import oauth, register_google
 from app.db.mongo import get_mongo_client
 from app.db.s3 import RESUME_BUCKET, get_s3_client
@@ -243,6 +243,7 @@ def register_routes(app: FastAPI) -> None:
 
 def register_middleware(app: FastAPI) -> None:
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(ClientVersionMiddleware)
     app.add_middleware(MetricsMiddleware)
     # same_site=lax so the OAuth state cookie is sent on Google's top-level
     # redirect back to /auth/google/callback.

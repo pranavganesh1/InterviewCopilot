@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     worker_metrics_port: int = 9100
     worker_shutdown_grace_s: int = 25
 
+    # Clients that send X-Client-Version below this receive 426. Web omits the header.
+    min_client_version: str = "0.0.0"
+
     @property
     def admin_email_set(self) -> frozenset[str]:
         """Parsed, normalised set of admin emails from the ADMIN_EMAILS env var."""

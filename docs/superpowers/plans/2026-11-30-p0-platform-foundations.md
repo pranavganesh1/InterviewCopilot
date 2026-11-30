@@ -234,8 +234,8 @@
 - Middleware: if header `X-Client-Version` present and below setting `min_client_version` (default `"0.0.0"`, semver compare) → 426 `{"detail":"client_update_required"}`. Web never sends it.
 - `notifications`: `class Notification(BaseModel): user_id: str; kind: Literal["report_ready","brief_ready","deep_dive_reminder","revision_due"]; data: dict`; `async def notify(n: Notification) -> None` (no-op backend logs at debug). Call it where reports finish (`feedback_worker.process_event` success) and briefs finish (authoring success).
 
-- [ ] **Step 1: Failing tests** for every bullet above (one test per behaviour, names: `test_same_key_same_body_replays`, `test_same_key_different_body_409`, `test_no_key_behaves_as_before`, `test_session_state_resume_payload`, `test_tracks_list_legacy_shape_without_params`, `test_tracks_list_paginated_with_limit`, `test_client_version_too_old_426`, `test_notify_called_on_report_ready`).
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(api): idempotency keys, resumable state, pagination, client version gate, notifications stub`.
+- [x] **Step 1: Failing tests** for every bullet above (one test per behaviour, names: `test_same_key_same_body_replays`, `test_same_key_different_body_409`, `test_no_key_behaves_as_before`, `test_session_state_resume_payload`, `test_tracks_list_legacy_shape_without_params`, `test_tracks_list_paginated_with_limit`, `test_client_version_too_old_426`, `test_notify_called_on_report_ready`).
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(api): idempotency keys, resumable state, pagination, client version gate, notifications stub`.
 
 ### Task 12: OpenAPI snapshot and generated TypeScript client
 

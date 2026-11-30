@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_request_mongo, require_admin
+from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.models.user import User
 from app.services import admin_service
@@ -26,8 +27,11 @@ async def users(
     _admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
     mongo: AsyncIOMotorDatabase = Depends(get_request_mongo),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    cursor: str | None = Query(default=None),
 ):
-    return await admin_service.users_rollup(db, mongo)
+    rows = await admin_service.users_rollup(db, mongo)
+    return paginate(rows, limit=limit, cursor=cursor)
 
 
 @router.get("/users/{user_id}")

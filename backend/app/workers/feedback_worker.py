@@ -120,6 +120,17 @@ async def process_event(data: bytes, *, num_delivered: int = 1) -> dict:
             job_id=job_id,
             result=str(result)[:120],
         )
+        from app.notifications import Notification, notify
+
+        sess = await db.get(InterviewSession, uuid.UUID(str(session_id)))
+        if sess is not None:
+            await notify(
+                Notification(
+                    user_id=str(sess.user_id),
+                    kind="report_ready",
+                    data={"session_id": str(session_id)},
+                )
+            )
         return result if isinstance(result, dict) else {"ok": True}
 
 
@@ -283,6 +294,13 @@ async def process_authoring_event(data: bytes) -> dict:
             log.warning("authoring_job_track_gone", track_id=track_id)
         else:
             log.info("authoring_job_done", track_id=track_id)
+            from app.notifications import Notification, notify
+
+            uid = str(event.get("user_id") or "")
+            if uid:
+                await notify(
+                    Notification(user_id=uid, kind="brief_ready", data={"track_id": str(track_id)})
+                )
         return result or {"skipped": True}
 
 

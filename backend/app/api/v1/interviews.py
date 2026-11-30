@@ -9,11 +9,12 @@ from app.api.deps import get_current_user
 from app.api.v1.schemas.interviews import (
     CloseEmptyResult,
     OpenSessionResult,
-    OpenSessionRow,
     SessionWithTurn,
     SessionWithTurns,
     TurnResult,
 )
+from app.core.idempotency import run_idempotent
+from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail, gateway_http_status
 from app.models.user import User
@@ -37,14 +38,24 @@ class CreateSession(BaseModel):
     claim_seeds: list[dict] = Field(default_factory=list, max_length=24)
 
 
-@router.get("/me/open-sessions", response_model=list[OpenSessionRow])
+@router.get("/me/open-sessions")
 async def list_my_open_sessions(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    limit: int | None = Query(default=None, ge=1, le=100),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    cursor: str | None = Query(default=None),
 ):
-    """Dashboard: unfinished interviews across the current user's tracks."""
-    return await interview_service.list_open_sessions_for_user(db, user, limit=limit)
+    """Dashboard: unfinished interviews across the current user's tracks.
+
+    `limit` alone keeps the legacy array (it already capped the list). A cursor
+    returns `{items, next_cursor}`.
+    """
+    rows = await interview_service.list_open_sessions_for_user(
+        db, user, limit=None if cursor else limit
+    )
+    if cursor:
+        return paginate(rows, limit=limit, cursor=cursor)
+    return rows
 
 
 @router.get("/tracks/{track_id}/open-session", response_model=OpenSessionResult)
@@ -91,20 +102,25 @@ async def start_session(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await interview_service.start_session(
-            db,
+        return await run_idempotent(
+            request,
             user,
-            track_id,
-            mode=(body.mode if body else "strict"),
-            duration_minutes=(body.duration_minutes if body else 60),
-            use_resume=bool(body.use_resume) if body else False,
-            include_vault_topics=bool(body.include_vault_topics) if body else False,
-            focus_weak=bool(body.focus_weak) if body else False,
-            defense_mode=bool(body.defense_mode) if body else False,
-            persona_id=(body.persona_id if body else "balanced"),
-            claim_seeds=(body.claim_seeds if body else None),
-            mongo_db=getattr(request.app.state, "mongo_db", None),
-            request_id=request.headers.get("x-request-id"),
+            201,
+            lambda: interview_service.start_session(
+                db,
+                user,
+                track_id,
+                mode=(body.mode if body else "strict"),
+                duration_minutes=(body.duration_minutes if body else 60),
+                use_resume=bool(body.use_resume) if body else False,
+                include_vault_topics=bool(body.include_vault_topics) if body else False,
+                focus_weak=bool(body.focus_weak) if body else False,
+                defense_mode=bool(body.defense_mode) if body else False,
+                persona_id=(body.persona_id if body else "balanced"),
+                claim_seeds=(body.claim_seeds if body else None),
+                mongo_db=getattr(request.app.state, "mongo_db", None),
+                request_id=request.headers.get("x-request-id"),
+            ),
         )
     except LLMGatewayError as exc:
         raise HTTPException(
@@ -181,13 +197,18 @@ async def submit_turn(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await interview_service.submit_answer(
-            db,
+        return await run_idempotent(
+            request,
             user,
-            session_id,
-            body.answer,
-            nc=getattr(request.app.state, "nats", None),
-            mongo_db=getattr(request.app.state, "mongo_db", None),
+            200,
+            lambda: interview_service.submit_answer(
+                db,
+                user,
+                session_id,
+                body.answer,
+                nc=getattr(request.app.state, "nats", None),
+                mongo_db=getattr(request.app.state, "mongo_db", None),
+            ),
         )
     except LLMGatewayError as exc:
         raise HTTPException(
@@ -212,11 +233,17 @@ async def submit_turn(
 @router.post("/sessions/{session_id}/assistance")
 async def request_assistance(
     session_id: uuid.UUID,
+    request: Request,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        return await interview_service.request_assistance(db, user, session_id)
+        return await run_idempotent(
+            request,
+            user,
+            200,
+            lambda: interview_service.request_assistance(db, user, session_id),
+        )
     except LLMGatewayError as exc:
         raise HTTPException(
             status_code=gateway_http_status(exc),
@@ -246,9 +273,49 @@ async def complete_session(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await interview_service.complete_session(
-        db, user, session_id, nc=getattr(request.app.state, "nats", None)
-    )
+    async def _produce():
+        result = await interview_service.complete_session(
+            db, user, session_id, nc=getattr(request.app.state, "nats", None)
+        )
+        if result is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        return result
+
+    return await run_idempotent(request, user, 200, _produce)
+
+
+class SessionState(BaseModel):
+    session: dict
+    current_turn: dict | None = None
+    answered_turns: list[dict]
+    progress: dict
+    mode: str
+    persona: str | None = None
+
+
+@router.get("/sessions/{session_id}/state", response_model=SessionState)
+async def session_state(
+    session_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await interview_service.get_session(db, user, session_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Session not found")
-    return result
+    session = result["session"]
+    turns = result["turns"]
+    answered = [turn for turn in turns if turn.get("answer") is not None]
+    current = next((turn for turn in reversed(turns) if turn.get("answer") is None), None)
+    max_turns = int(session.get("max_turns") or 0)
+    return {
+        "session": session,
+        "current_turn": current,
+        "answered_turns": answered,
+        "progress": {
+            "question_index": (current or {}).get("turn_index") or (len(answered) + 1),
+            "remaining_turns": max(0, max_turns - len(answered)),
+            "minutes_remaining": None,
+        },
+        "mode": session.get("mode") or "",
+        "persona": session.get("persona_id"),
+    }

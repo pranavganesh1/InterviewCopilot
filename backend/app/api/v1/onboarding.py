@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_request_mongo
+from app.core.idempotency import run_idempotent
 from app.core.logging import get_logger
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail
@@ -123,14 +124,19 @@ async def chat(
     await onboarding_service.ensure_review_opener(db, mongo, user)
     await onboarding_service.ensure_goals_intro(db, mongo, user)
     try:
-        return await onboarding_service.chat(
-            db,
-            mongo,
+        return await run_idempotent(
+            request,
             user,
-            body.message,
-            request_id=request.headers.get("x-request-id"),
-            already_finished=user.onboarding_completed_at is not None,
-            message_id=body.message_id,
+            200,
+            lambda: onboarding_service.chat(
+                db,
+                mongo,
+                user,
+                body.message,
+                request_id=request.headers.get("x-request-id"),
+                already_finished=user.onboarding_completed_at is not None,
+                message_id=body.message_id,
+            ),
         )
     except LLMGatewayError as exc:
         raise HTTPException(
