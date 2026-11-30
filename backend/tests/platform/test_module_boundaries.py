@@ -23,6 +23,7 @@ NEW_MODULES = [
     "app/analytics",
     "app/notifications",
     "app/resilience",
+    "app/onboarding/coach_state",
 ]
 
 

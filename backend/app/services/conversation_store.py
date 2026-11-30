@@ -252,55 +252,21 @@ def normalize_coach_context(raw: dict | None) -> dict:
 
 
 async def get_coach_context(mongo_db: AsyncIOMotorDatabase, user_id: str) -> dict:
-    doc = await mongo_db[CONVERSATIONS].find_one({"user_id": user_id}, {"coach_context": 1})
-    return normalize_coach_context((doc or {}).get("coach_context"))
+    from app.onboarding.coach_state import get
+
+    return await get(mongo_db, user_id)
 
 
 async def set_coach_context(mongo_db: AsyncIOMotorDatabase, user_id: str, context: dict) -> dict:
-    payload = normalize_coach_context(context)
-    now = datetime.now(UTC).isoformat()
-    payload["updated_at"] = now
-    await mongo_db[CONVERSATIONS].update_one(
-        {"user_id": user_id},
-        {
-            "$set": {"coach_context": payload, "updated_at": now},
-            "$setOnInsert": {"created_at": now, "messages": []},
-        },
-        upsert=True,
-    )
-    return payload
+    from app.onboarding.coach_state import set_context
+
+    return await set_context(mongo_db, user_id, context)
 
 
 async def merge_coach_context(mongo_db: AsyncIOMotorDatabase, user_id: str, patch: dict) -> dict:
-    current = await get_coach_context(mongo_db, user_id)
-    # Allow clearing nullable string fields with "" ; booleans may be False.
-    clearable = {
-        "current_topic",
-        "focus_kind",
-        "last_assistant_question",
-        "last_question_intent",
-        "pending_followup",
-    }
-    merged = {**current}
-    for k, v in (patch or {}).items():
-        if v is None and k not in clearable:
-            continue
-        if k in clearable and v == "":
-            merged[k] = None
-        else:
-            merged[k] = v
-    for key in (
-        "confirmed_facts",
-        "asked_questions",
-        "skipped_categories",
-        "not_applicable_categories",
-        "answers_received",
-    ):
-        if key in patch and isinstance(patch[key], list):
-            merged[key] = normalize_coach_context({key: patch[key]})[key]
-    if "background" in patch and isinstance(patch["background"], dict):
-        merged["background"] = {**(current.get("background") or {}), **patch["background"]}
-    return await set_coach_context(mongo_db, user_id, merged)
+    from app.onboarding.coach_state import merge
+
+    return await merge(mongo_db, user_id, patch)
 
 
 async def get_idempotent_chat_reply(
@@ -509,11 +475,6 @@ async def start_new_conversation(
         "chat_lock": None,
         "start_interview_offer_shown": False,
     }
-    if reset_coach:
-        base = normalize_coach_context(coach_patch or {})
-        base["updated_at"] = now
-        set_fields["coach_context"] = base
-
     await mongo_db[CONVERSATIONS].update_one(
         {"user_id": user_id},
         {
@@ -522,6 +483,10 @@ async def start_new_conversation(
         },
         upsert=True,
     )
+    if reset_coach:
+        from app.onboarding.coach_state import set_context
+
+        await set_context(mongo_db, user_id, coach_patch or {}, conversation_id=new_id)
     return {
         "conversation_id": new_id,
         "title": set_fields["active_title"],
@@ -690,6 +655,9 @@ async def delete_conversation(
         if result.matched_count == 0:
             # Concurrent delete/switch — treat as already gone.
             return None
+        from app.onboarding.coach_state import delete_for_conversation
+
+        await delete_for_conversation(mongo_db, user_id, cid)
         remaining = await list_conversation_summaries(mongo_db, user_id)
         return {
             "deleted_id": cid,
@@ -713,6 +681,9 @@ async def delete_conversation(
     )
     if result.matched_count == 0:
         return None
+    from app.onboarding.coach_state import delete_for_conversation
+
+    await delete_for_conversation(mongo_db, user_id, cid)
     remaining = await list_conversation_summaries(mongo_db, user_id)
     return {
         "deleted_id": cid,

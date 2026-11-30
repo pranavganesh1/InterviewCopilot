@@ -87,8 +87,8 @@
 - `async def set(mongo_db, user_id, context: dict, conversation_id=None) -> dict`, `async def merge(mongo_db, user_id, patch: dict, conversation_id=None) -> dict`, `async def delete_for_conversation(mongo_db, user_id, conversation_id) -> None`, `async def delete_for_user(mongo_db, user_id) -> None`.
 - Migration: for each `conversations` doc with a `coach_context` field → write it to `coach_contexts` under that doc's `active_conversation_id` (create one via `ensure_active_conversation_id` if missing), then `$unset` the old field. Re-running is a no-op.
 
-- [ ] **Step 1: Failing tests:** `test_new_conversation_starts_with_empty_context`, `test_switching_back_restores_context`, `test_delete_conversation_deletes_its_context`, `test_migration_moves_legacy_context_once` (run twice → one doc), `test_existing_onboarding_tests_still_pass` (run `tests/test_onboarding*.py tests/test_conversation_lifecycle.py tests/test_mongo_isolation.py`).
-- [ ] **Step 2:** FAIL → implement → PASS → commit `fix(onboarding): scope coach context per conversation (RC-M1)`.
+- [x] **Step 1: Failing tests:** `test_new_conversation_starts_with_empty_context`, `test_switching_back_restores_context`, `test_delete_conversation_deletes_its_context`, `test_migration_moves_legacy_context_once` (run twice → one doc), `test_existing_onboarding_tests_still_pass` (run `tests/test_onboarding*.py tests/test_conversation_lifecycle.py tests/test_mongo_isolation.py`).
+- [x] **Step 2:** FAIL → implement → PASS → commit `fix(onboarding): scope coach context per conversation (RC-M1)`.
 
 ### Task 4: Incidents store + admin warning API
 

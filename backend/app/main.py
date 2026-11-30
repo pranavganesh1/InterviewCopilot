@@ -186,6 +186,10 @@ async def lifespan(app: FastAPI):
         from app.retrieval import ensure_collections
 
         await ensure_collections()
+    with suppress(Exception):
+        from app.onboarding.coach_state import migrate_legacy
+
+        await migrate_legacy(app.state.mongo_db)
     yield
     log.info("api_shutdown")
     if app.state.nats is not None:
