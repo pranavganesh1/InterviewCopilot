@@ -1440,7 +1440,7 @@ async def evaluate_answer_with_meta(
             user_id=caller_user_id,
         )
     except Exception as exc:
-        log.warning("eval_repair_failed", error=str(exc)[:160])
+        log.warning("eval_repair_failed", error_class=exc.__class__.__name__)
         checks.append("repair_failed")
         return _safe_eval_fallback(ev, issues), checks
 
