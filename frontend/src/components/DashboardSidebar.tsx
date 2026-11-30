@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { requestLeave } from "../lib/leaveGuard";
 import UserAvatar from "./UserAvatar";
@@ -32,7 +32,12 @@ function NavIcon({
 
 export default function DashboardSidebar() {
   const { user, signOut } = useAuth();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // NavLink's isActive only compares pathname, so /profile and /profile#history
+  // would both light up. Derive active state from the hash explicitly.
+  const onHistory = location.pathname === "/profile" && location.hash === "#history";
+  const onSettings = location.pathname === "/profile" && location.hash !== "#history";
 
   if (!user) return null;
 
@@ -120,7 +125,7 @@ export default function DashboardSidebar() {
         </NavLink>
         <NavLink
           to="/profile#history"
-          className={linkClass}
+          className={linkClass({ isActive: onHistory })}
           onClick={(event) => {
             setMobileOpen(false);
             if (
@@ -134,16 +139,26 @@ export default function DashboardSidebar() {
             }
           }}
         >
-          {({ isActive }) => (
-            <>
-              <NavIcon active={isActive}>
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                  <path d="M12 8v5l3 2 .8-1.2-2.3-1.5V8H12Zm0-6a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8Z" />
-                </svg>
-              </NavIcon>
-              Interview History
-            </>
-          )}
+          <NavIcon active={onHistory}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <path d="M12 8v5l3 2 .8-1.2-2.3-1.5V8H12Zm0-6a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8Z" />
+            </svg>
+          </NavIcon>
+          Interview History
+        </NavLink>
+        <NavLink
+          to="/profile#api-keys"
+          className={linkClass({
+            isActive: location.pathname === "/profile" && location.hash === "#api-keys",
+          })}
+          onClick={() => setMobileOpen(false)}
+        >
+          <NavIcon active={location.pathname === "/profile" && location.hash === "#api-keys"}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 1 1 6 0v3H9V7Z" />
+            </svg>
+          </NavIcon>
+          API Keys (BYOK)
         </NavLink>
         <NavLink
           to="/readiness"
@@ -173,7 +188,7 @@ export default function DashboardSidebar() {
         </NavLink>
         <NavLink
           to="/profile"
-          className={linkClass}
+          className={linkClass({ isActive: onSettings })}
           onClick={(event) => {
             setMobileOpen(false);
             if (requestLeave({ kind: "href", href: "/profile", focus: event.currentTarget })) {
@@ -181,17 +196,31 @@ export default function DashboardSidebar() {
             }
           }}
         >
-          {({ isActive }) => (
-            <>
-              <NavIcon active={isActive}>
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                  <path d="M19.1 12.9a7.5 7.5 0 0 0 .1-1.8l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.6-.9L14.8 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.6.9l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0-.1 1.8l-2 1.6 2 3.4 2.4-1c.5.4 1 .7 1.6.9L10.8 21h4l.4-2.7c.6-.2 1.1-.5 1.6-.9l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5Z" />
-                </svg>
-              </NavIcon>
-              Settings
-            </>
-          )}
+          <NavIcon active={onSettings}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <path d="M19.1 12.9a7.5 7.5 0 0 0 .1-1.8l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.6-.9L14.8 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.6.9l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0-.1 1.8l-2 1.6 2 3.4 2.4-1c.5.4 1 .7 1.6.9L10.8 21h4l.4-2.7c.6-.2 1.1-.5 1.6-.9l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5Z" />
+            </svg>
+          </NavIcon>
+          Settings
         </NavLink>
+        {user.is_admin && (
+          <NavLink
+            to="/admin/providers"
+            className={linkClass}
+            onClick={() => setMobileOpen(false)}
+          >
+            {({ isActive }) => (
+              <>
+                <NavIcon active={isActive}>
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                    <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Zm0 4.2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 8c2.2 0 4.2 1 5.5 2.6A9.6 9.6 0 0 1 12 20.8a9.6 9.6 0 0 1-5.5-4A7 7 0 0 1 12 14.2Z" />
+                  </svg>
+                </NavIcon>
+                Model Providers
+              </>
+            )}
+          </NavLink>
+        )}
         <a
           href="mailto:support@interviewcopilot.local"
           className={linkClass({ isActive: false })}

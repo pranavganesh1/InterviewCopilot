@@ -6,7 +6,7 @@ export default function ByokSection() {
   if (featureDisabled) return null;
 
   return (
-    <section data-testid="byok-section" className="space-y-3">
+    <section id="api-keys" data-testid="byok-section" className="space-y-3">
       <div>
         <h2 className="text-sm font-semibold text-stone-800">
           Bring your own key (BYOK)
