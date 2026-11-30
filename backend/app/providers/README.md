@@ -31,6 +31,10 @@ Import from `app.providers` only:
   `get_effective_credential(provider, user_id, db=None) -> ResolvedCredential | None`
   (DB-only precedence: enabled user row → enabled global row → `None`; env fallback
   is the caller's job; `db` optional so a two-argument call opens its own session).
+  Scoped variants for fallthrough logging: `get_user_credential(provider, user_id, db=None)`
+  and `get_global_credential(provider, db=None)` return `ResolvedCredential | None`
+  *including disabled rows* (`enabled=False`, plaintext `api_key`, `model_alias`,
+  `source`); never log the returned object.
 
 API-route adapters (same storage semantics; accept string provider/user ids and
 raw api keys): `list_global(db)`, `get_global(db, provider)`,

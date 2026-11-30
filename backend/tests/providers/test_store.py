@@ -17,6 +17,8 @@ from app.providers import (
     delete_credential,
     get_credential,
     get_effective_credential,
+    get_global_credential,
+    get_user_credential,
     list_credentials,
     load_secret,
     upsert_credential,
@@ -283,3 +285,34 @@ async def test_effective_credential_returns_none_when_absent_or_all_disabled():
             db, credential=_credential("openrouter", "sk-or-v1-disabledabcd", enabled=False)
         )
     assert await get_effective_credential("openrouter", None) is None
+
+
+async def test_scoped_reads_expose_disabled_rows_for_fallthrough_logging():
+    user_id = await _make_user("scoped@example.com")
+    async with SessionFactory() as db:
+        await upsert_credential(
+            db,
+            user_id=user_id,
+            credential=_credential(
+                "groq", "gsk_disabled1234", model_alias="groq/own", enabled=False
+            ),
+        )
+        await upsert_credential(
+            db, credential=_credential("groq", "gsk_global5678wxyz", enabled=True)
+        )
+
+    user_row = await get_user_credential("groq", user_id)
+    assert user_row is not None
+    assert user_row.enabled is False
+    assert user_row.api_key == "gsk_disabled1234"
+    assert user_row.model_alias == "groq/own"
+    assert user_row.source == CredentialSource.USER
+
+    global_row = await get_global_credential("groq")
+    assert global_row is not None
+    assert global_row.enabled is True
+    assert global_row.api_key == "gsk_global5678wxyz"
+    assert global_row.source == CredentialSource.GLOBAL
+
+    assert await get_user_credential("gemini", user_id) is None
+    assert await get_global_credential("gemini") is None

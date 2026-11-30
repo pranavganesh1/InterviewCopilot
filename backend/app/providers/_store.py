@@ -279,3 +279,57 @@ async def delete_for_user(
     return await delete_credential(
         db, user_id=_as_user_id(user_id), provider=_as_provider(provider)
     )
+
+
+# --- Scoped reads for resolution/fallback logging ---------------------------
+# Unlike get_effective_credential, these return disabled rows too (with
+# enabled=False) so callers can log a fallthrough reason. Plaintext api_key is
+# for in-memory use only — never log the returned object.
+
+
+async def _scoped_resolved(
+    db: AsyncSession, *, user_id: uuid.UUID | None, provider: ProviderId, source: CredentialSource
+) -> ResolvedCredential | None:
+    masked = await get_credential(db, user_id=user_id, provider=provider)
+    if masked is None:
+        return None
+    api_key = await load_secret(db, user_id=user_id, provider=provider)
+    if api_key is None:
+        return None
+    return ResolvedCredential(
+        provider=provider,
+        api_key=api_key,
+        model_alias=masked.model_alias,
+        source=source,
+        enabled=masked.enabled,
+    )
+
+
+async def get_user_credential(
+    provider: ProviderId | str,
+    user_id: uuid.UUID | str,
+    db: AsyncSession | None = None,
+) -> ResolvedCredential | None:
+    """One user's row (even if disabled), or None. Optional session reuse."""
+    pid, uid = _as_provider(provider), _as_user_id(user_id)
+    if db is not None:
+        return await _scoped_resolved(db, user_id=uid, provider=pid, source=CredentialSource.USER)
+    async with SessionFactory() as session:
+        return await _scoped_resolved(
+            session, user_id=uid, provider=pid, source=CredentialSource.USER
+        )
+
+
+async def get_global_credential(
+    provider: ProviderId | str, db: AsyncSession | None = None
+) -> ResolvedCredential | None:
+    """The global row (even if disabled), or None. Optional session reuse."""
+    pid = _as_provider(provider)
+    if db is not None:
+        return await _scoped_resolved(
+            db, user_id=None, provider=pid, source=CredentialSource.GLOBAL
+        )
+    async with SessionFactory() as session:
+        return await _scoped_resolved(
+            session, user_id=None, provider=pid, source=CredentialSource.GLOBAL
+        )
