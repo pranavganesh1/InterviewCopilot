@@ -16,4 +16,6 @@
 - [x] Task 10: Bearer auth
 - [x] Task 11: Idempotency, session state, pagination, notifications
 - [x] Task 12: OpenAPI snapshot
-- [ ] Task 13: Close-out
+- [x] Task 13: Close-out
+
+Plan 0 done

@@ -20,4 +20,10 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    // Vite otherwise copies server.proxy. Playwright serves this preview and
+    // mocks /api. An unmocked call that reaches the live API returns 401,
+    // and the client then clears the signed-in user.
+    proxy: {},
+  },
 });

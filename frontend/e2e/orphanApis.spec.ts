@@ -39,6 +39,11 @@ async function mockShell(
   await page.route("**/api/v1/me/open-sessions", (route) =>
     route.fulfill({ json: [] }),
   );
+  // Vite preview proxies /api to the live API. An unmocked 401 retries
+  // /auth/refresh and then notifyAuthFailure(), which signs the shell out.
+  await page.route("**/api/v1/me/career-intelligence", (route) =>
+    route.fulfill({ json: {} }),
+  );
 }
 
 test("Confirm goals posts /onboarding/goals/confirm and refreshes state", async ({

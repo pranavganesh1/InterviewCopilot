@@ -253,7 +253,7 @@
 
 ### Task 13: Plan 0 close-out
 
-- [ ] Full backend suite green; `ruff check` clean; `npm run build && npm run lint` clean; `npx playwright test` green.
-- [ ] `docker compose -f infra/docker-compose.yml up -d --build` → `curl -s localhost:8000/readyz` shows `qdrant: ok`; `curl -s localhost:8000/metrics | head` shows metrics.
-- [ ] READMEs present for `flags, cache, retrieval, analytics, notifications, gateway/mock`. Update `.env.example`.
-- [ ] Append "Plan 0 done" to `docs/superpowers/PROGRESS.md`. Commit `docs: plan 0 progress`.
+- [x] Full backend suite green; `ruff check` clean; `npm run build && npm run lint` clean; `npx playwright test` green.
+- [x] `docker compose -f infra/docker-compose.yml up -d --build` → `curl -s localhost:8000/readyz` shows `qdrant: ok`; `curl -s localhost:8000/metrics | head` shows metrics.
+- [x] READMEs present for `flags, cache, retrieval, analytics, notifications, gateway/mock`. Update `.env.example`.
+- [x] Append "Plan 0 done" to `docs/superpowers/PROGRESS.md`. Commit `docs: plan 0 progress`.
