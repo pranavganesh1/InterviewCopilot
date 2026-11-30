@@ -378,13 +378,6 @@ async def vault_readiness(
             mongo_db=mongo_db,
             refresh=refresh,
         )
-    except PermissionError as exc:
-        if str(exc) == "rate_limited":
-            raise HTTPException(
-                status_code=429,
-                detail="Please wait a moment before running another readiness check.",
-            ) from None
-        raise
     except LLMGatewayError as exc:
         raise HTTPException(
             status_code=503,

@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import time
 from typing import Any, Literal
 
 import httpx
@@ -33,8 +32,6 @@ _MAX_ITEM_CHARS = 1200
 _MAX_CLAIMS_PER_ITEM = 3
 _MAX_QUESTIONS = 3
 _CACHE_COLLECTION = "readiness_cache"
-_RATE_WINDOW_S = 20.0
-_rate_hits: dict[str, float] = {}
 _memory_cache: dict[tuple[str, str], dict] = {}
 
 _DENY_RE = re.compile(
@@ -650,21 +647,6 @@ async def _llm_enrich(
         return None
 
 
-def check_rate_limit(user_id: str) -> bool:
-    """Return True if the call is allowed."""
-    now = time.monotonic()
-    last = _rate_hits.get(user_id, 0.0)
-    if now - last < _RATE_WINDOW_S:
-        return False
-    _rate_hits[user_id] = now
-    # Opportunistic cleanup.
-    if len(_rate_hits) > 5000:
-        stale = [k for k, ts in _rate_hits.items() if now - ts > 600]
-        for k in stale:
-            _rate_hits.pop(k, None)
-    return True
-
-
 async def _cache_get(mongo_db: object | None, user_id: str, content_hash: str) -> dict | None:
     mem = _memory_cache.get((user_id, content_hash))
     if isinstance(mem, dict):
@@ -750,9 +732,6 @@ async def run_readiness(
             result.content_hash = content_hash
             result.disclaimer = DISCLAIMER
             return result
-
-    if not dry and not check_rate_limit(user_id):
-        raise PermissionError("rate_limited")
 
     drafts_map = {str(item.id): draft_claims_for_item(item) for item in scoped}
     llm_by_item: dict[str, list[_LlmClaim]] = {}
