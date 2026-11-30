@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 30
     google_client_id: str = ""
     google_client_secret: str = ""
+    google_mobile_client_ids: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/v1/auth/google/callback"
     frontend_url: str = "http://localhost:5173"
 

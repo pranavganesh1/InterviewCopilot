@@ -26,10 +26,27 @@ def create_access_token(user_id: str, ttl_seconds: int | None = None) -> str:
     return _create_token(user_id, "access", ttl)
 
 
-def create_refresh_token(user_id: str, ttl_seconds: int | None = None) -> str:
+def create_refresh_token(
+    user_id: str,
+    ttl_seconds: int | None = None,
+    jti: str | None = None,
+    family_id: str | None = None,
+) -> str:
+    """Cookie callers omit jti. Mobile refresh tokens carry jti and fam."""
     settings = get_settings()
     ttl = ttl_seconds or settings.refresh_token_ttl_days * 24 * 3600
-    return _create_token(user_id, "refresh", ttl)
+    now = datetime.now(UTC)
+    payload = {
+        "sub": user_id,
+        "type": "refresh",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=ttl)).timestamp()),
+    }
+    if jti is not None:
+        payload["jti"] = jti
+    if family_id is not None:
+        payload["fam"] = family_id
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def decode_token(token: str, expected_type: str) -> str:

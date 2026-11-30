@@ -8,11 +8,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.security import IC_ACCESS_COOKIE, decode_token
 from app.db.sqlalchemy import get_db
+from app.flags import Flag, is_enabled
 from app.models.user import User
 
 
+def _access_token(request: Request) -> str | None:
+    """Bearer wins when the flag is on. Otherwise only the cookie is read."""
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer ") and is_enabled(Flag.BEARER_AUTH):
+        bearer = header.split(" ", 1)[1].strip()
+        if bearer:
+            return bearer
+    return request.cookies.get(IC_ACCESS_COOKIE)
+
+
 async def get_current_user(request: Request, db: AsyncSession = Depends(get_db)) -> User:
-    token = request.cookies.get(IC_ACCESS_COOKIE)
+    token = _access_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:

@@ -16,6 +16,13 @@ from app.core.security import (
 from app.db.sqlalchemy import get_db
 from app.models.user import User
 from app.services import profile_service
+from app.services.token_service import (
+    RefreshReuseError,
+    TokenPair,
+    issue_pair,
+    rotate,
+    verify_google_id_token,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -103,6 +110,36 @@ async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
         response, create_access_token(str(user.id)), create_refresh_token(str(user.id))
     )
     return response
+
+
+class GoogleIdTokenIn(BaseModel):
+    id_token: str
+
+
+class RefreshTokenIn(BaseModel):
+    refresh_token: str
+
+
+@router.post("/token/google", response_model=TokenPair)
+async def exchange_google_id_token(
+    body: GoogleIdTokenIn, db: AsyncSession = Depends(get_db)
+) -> TokenPair:
+    try:
+        claims = await verify_google_id_token(body.id_token)
+    except Exception:
+        raise HTTPException(status_code=401, detail="invalid_id_token") from None
+    user = await _upsert_user(db, claims)
+    return await issue_pair(db, user.id)
+
+
+@router.post("/token/refresh", response_model=TokenPair)
+async def refresh_bearer(body: RefreshTokenIn, db: AsyncSession = Depends(get_db)) -> TokenPair:
+    try:
+        return await rotate(db, body.refresh_token)
+    except RefreshReuseError:
+        raise HTTPException(status_code=401, detail="refresh_reuse_detected") from None
+    except Exception:
+        raise HTTPException(status_code=401, detail="invalid_refresh_token") from None
 
 
 @router.post("/refresh")
