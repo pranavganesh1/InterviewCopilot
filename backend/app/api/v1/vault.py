@@ -30,6 +30,7 @@ from app.services.vault_service import (
     suggest_keep_side,
     update_item,
 )
+from app.uploads import UploadError, read_upload_limited
 
 log = get_logger(__name__)
 
@@ -146,7 +147,7 @@ async def remove_item(
 
 
 def _resume_http_error(exc: Exception, *, request_id: str, user_id: str):
-    if isinstance(exc, ResumeUploadError):
+    if isinstance(exc, (ResumeUploadError, UploadError)):
         raise HTTPException(
             status_code=exc.status,
             detail={"message": exc.message, "code": exc.code},
@@ -196,9 +197,9 @@ async def upload_resume(
     db: AsyncSession = Depends(get_db),
 ):
     request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
-    data = await file.read()
     s3 = get_s3_client()
     try:
+        data = await read_upload_limited(file)
         result = await process_resume(
             db,
             s3,
