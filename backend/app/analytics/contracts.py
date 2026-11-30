@@ -27,6 +27,7 @@ class EventName(StrEnum):
     incident_resolved = "incident_resolved"
     prompt_profile_used = "prompt_profile_used"
     integrity_signal = "integrity_signal"
+    phase_result = "phase_result"
 
 
 class AnalyticsEvent(BaseModel):

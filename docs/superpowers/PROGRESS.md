@@ -19,3 +19,16 @@
 - [x] Task 13: Close-out
 
 Plan 0 done
+
+## Plan 1
+
+- [x] Task 1: Resilience phase runner
+- [ ] Task 2: RC-S1 atomic answer submission
+- [ ] Task 3: RC-M1 coach context per conversation
+- [ ] Task 4: Incidents store and admin API
+- [ ] Task 5: Apply run_phase and deterministic fallbacks
+- [ ] Task 6: Healer worker
+- [ ] Task 7: RC-P1 coach reply guard
+- [ ] Task 8: RC-P2 unique fallback questions
+- [ ] Task 9: Admin incidents UI and turn retry UX
+- [ ] Task 10: Close-out

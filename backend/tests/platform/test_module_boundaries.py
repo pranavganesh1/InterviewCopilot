@@ -22,6 +22,7 @@ NEW_MODULES = [
     "app/retrieval",
     "app/analytics",
     "app/notifications",
+    "app/resilience",
 ]
 
 

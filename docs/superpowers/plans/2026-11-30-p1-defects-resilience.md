@@ -50,8 +50,8 @@
   - Emits `analytics.emit("phase_result", phase=..., ladder_level=..., attempts=...)` (add `phase_result` to `EventName`).
 - Sleep via injectable `sleeper` (module attr) so tests don't wait.
 
-- [ ] **Step 1: Failing tests:** `test_success_first_try_direct`, `test_retry_then_success_level_retry`, `test_non_retryable_goes_to_fallback_immediately`, `test_model_fallback_increments_model_index`, `test_repair_mode_after_model_fallback`, `test_deterministic_fallback_when_all_fail`, `test_raises_when_no_fallback`, `test_budget_respected` (fake clock; with total 8 s and retry_after 30 s → no sleep beyond budget), `test_classify_maps_known_errors` (parametrized), `test_env_override_policy`.
-- [ ] **Step 2:** FAIL → implement → PASS → full suite → commit `feat(resilience): phase runner with escalation ladder and policies`.
+- [x] **Step 1: Failing tests:** `test_success_first_try_direct`, `test_retry_then_success_level_retry`, `test_non_retryable_goes_to_fallback_immediately`, `test_model_fallback_increments_model_index`, `test_repair_mode_after_model_fallback`, `test_deterministic_fallback_when_all_fail`, `test_raises_when_no_fallback`, `test_budget_respected` (fake clock; with total 8 s and retry_after 30 s → no sleep beyond budget), `test_classify_maps_known_errors` (parametrized), `test_env_override_policy`.
+- [x] **Step 2:** FAIL → implement → PASS → full suite → commit `feat(resilience): phase runner with escalation ladder and policies`.
 
 ### Task 2: RC-S1 — atomic answer + decide + persist, with session lock
 
