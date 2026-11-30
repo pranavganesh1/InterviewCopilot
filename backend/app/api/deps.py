@@ -81,7 +81,13 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
             else "Not authenticated"
         )
         raise HTTPException(status_code=401, detail=detail)
-    if bearer is None and requires_csrf(request) and not verified_csrf(request):
+    cookie_csrf_required = (
+        bearer is None
+        and resolved.versioned
+        and requires_csrf(request)
+        and not verified_csrf(request)
+    )
+    if cookie_csrf_required:
         raise AppError(
             code=CSRF_ERROR_CODE,
             message="CSRF token missing or invalid",

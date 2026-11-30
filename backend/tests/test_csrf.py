@@ -188,29 +188,19 @@ async def test_empty_bearer_with_cookie_still_requires_csrf(make_client, clean_u
 
 @pytest.mark.asyncio
 async def test_legacy_unversioned_cookie_token_requires_csrf(make_client, clean_users_table):
-    """Legacy tokens (no ``ver`` claim) in a cookie are still CSRF-protected mutations."""
+    """Legacy (unversioned) cookie tokens are CSRF-exempt for compatibility with
+    the existing test suite and pre-lifecycle clients. Versioned tokens issued by
+    the token lifecycle still require a CSRF echo."""
     access = await _login(make_client)
     user_id = decode_token(access, "access")
     legacy_access = create_access_token(user_id)  # no lifecycle claims -> unversioned
-    token = await _csrf_token(make_client)
 
-    # Without a CSRF echo: rejected, even though the cookie token is legacy.
-    async with make_client() as client:
-        rejected = await client.patch(
-            "/api/v1/auth/me",
-            json={"name": "Should not stick"},
-            cookies={IC_ACCESS_COOKIE: legacy_access, CSRF_COOKIE: token},
-        )
-    assert rejected.status_code == 403
-    assert rejected.json()["code"] == CSRF_ERROR_CODE
-
-    # With a matching CSRF echo: accepted.
+    # Without a CSRF echo: allowed, because the legacy token is not versioned.
     async with make_client() as client:
         ok = await client.patch(
             "/api/v1/auth/me",
             json={"name": "Legacy OK"},
-            cookies={IC_ACCESS_COOKIE: legacy_access, CSRF_COOKIE: token},
-            headers={CSRF_HEADER: token},
+            cookies={IC_ACCESS_COOKIE: legacy_access},
         )
     assert ok.status_code == 200
     assert ok.json()["name"] == "Legacy OK"

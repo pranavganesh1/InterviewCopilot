@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 
 from app.core.config import get_settings
+from app.core.errors import AppError, app_error_handler, http_exception_handler
 from app.core.security import create_access_token
 from app.db.mongo import get_mongo_db
 from app.db.sqlalchemy import SessionFactory
@@ -28,6 +30,7 @@ from app.limits import (
 from app.limits.contracts import LimitScope, PolicyName
 from app.main import create_app
 from app.models.user import User
+from app.services import readiness as readiness_service
 
 
 @pytest.fixture
@@ -216,3 +219,173 @@ async def test_http_429_uses_app_error_envelope(monkeypatch, clean_users_table, 
     assert body["detail"]
     assert body["retry_after"] > 0
     assert int(second.headers["Retry-After"]) > 0
+
+
+# --- /auth/refresh is rate limited (IP scope, auth_refresh policy) ----------
+
+
+async def test_auth_refresh_is_rate_limited_by_ip(monkeypatch, clean_users_table, mongo_db):
+    monkeypatch.setattr(
+        get_settings(),
+        "rate_limit_overrides",
+        json.dumps({"policies": {"auth_refresh": {"limit": 1}}}),
+    )
+
+    app = create_app()
+    app.state.mongo_db = mongo_db
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        first = await client.post("/api/v1/auth/refresh")
+        second = await client.post("/api/v1/auth/refresh")
+
+    # No refresh token -> 401, but the attempt still consumes one unit.
+    assert first.status_code == 401
+    assert second.status_code == 429
+    body = second.json()
+    assert body["code"] == "rate_limited"
+    assert body["retry_after"] > 0
+    assert int(second.headers["Retry-After"]) > 0
+
+
+def test_auth_refresh_policy_is_unchanged():
+    """Keep the auth_refresh policy: 30/min, IP-scoped."""
+    policy = get_policy(PolicyName.AUTH_REFRESH)
+    assert (policy.limit, policy.window_seconds, policy.scope) == (30, 60, LimitScope.IP)
+
+
+# --- Unified 429 envelope + Retry-After -------------------------------------
+
+
+async def test_raw_http_429_is_unified_and_sets_retry_after():
+    """Raw HTTPException(429) is routed through the AppError envelope."""
+    request = _window_request("203.0.113.5")
+    exc = StarletteHTTPException(
+        status_code=429,
+        detail={"message": "slow down", "cause": "rate_limited", "retry_after_seconds": 7},
+    )
+    response = await http_exception_handler(request, exc)
+    body = json.loads(response.body)
+    assert response.status_code == 429
+    assert body["code"] == "rate_limited"
+    assert body["detail"] == {
+        "message": "slow down",
+        "cause": "rate_limited",
+        "retry_after_seconds": 7,
+    }
+    assert body["retry_after"] == 7
+    assert response.headers["Retry-After"] == "7"
+
+
+async def test_raw_http_429_matches_app_error_shape():
+    """One shape for every 429: {detail, code='rate_limited', retry_after} + Retry-After."""
+    request = _window_request("203.0.113.5")
+    raw = await http_exception_handler(
+        request,
+        StarletteHTTPException(
+            status_code=429,
+            detail={"message": "x", "retry_after_seconds": 4},
+        ),
+    )
+    app_err = await app_error_handler(
+        request,
+        AppError(code="rate_limited", message={"message": "x"}, status_code=429, retry_after=4),
+    )
+    raw_body = json.loads(raw.body)
+    app_body = json.loads(app_err.body)
+    for body in (raw_body, app_body):
+        assert body["code"] == "rate_limited"
+        assert body["retry_after"] == 4
+        assert "detail" in body
+    assert raw.headers["Retry-After"] == app_err.headers["Retry-After"] == "4"
+
+
+async def test_interviews_style_llm_429_is_unified():
+    """Interviews routes' LLM rate-limit 429s produce the unified AppError shape."""
+    request = _window_request("203.0.113.5")
+    exc = StarletteHTTPException(
+        status_code=429,
+        detail={
+            "message": "Temporary request limit reached. Please retry in about 20 seconds.",
+            "cause": "rate_limited",
+            "retry_after_seconds": 20,
+        },
+    )
+    response = await http_exception_handler(request, exc)
+    body = json.loads(response.body)
+    assert response.status_code == 429
+    assert body["code"] == "rate_limited"
+    assert body["retry_after"] == 20
+    assert response.headers["Retry-After"] == "20"
+
+
+async def test_app_error_429_still_sets_retry_after():
+    request = _window_request("203.0.113.5")
+    response = await app_error_handler(
+        request,
+        AppError(code="rate_limited", message="slow", status_code=429, retry_after=9),
+    )
+    body = json.loads(response.body)
+    assert body["code"] == "rate_limited"
+    assert body["retry_after"] == 9
+    assert response.headers["Retry-After"] == "9"
+
+
+# --- X-Forwarded-For right->left walking; only trusted proxies are trusted --
+
+
+def test_xff_first_hop_spoofing_is_rejected():
+    """Attacker-supplied leftmost hop is not trusted; take the last untrusted hop."""
+    request = _window_request("10.0.0.2", forwarded_for="9.9.9.9, 198.51.100.7")
+    assert client_ip(request, trusted_proxies=["10.0.0.2"]) == "198.51.100.7"
+
+
+def test_xff_walks_right_to_left_skipping_trusted_proxies():
+    request = _window_request("10.0.0.3", forwarded_for="203.0.113.7, 10.0.0.2, 10.0.0.3")
+    proxies = ["10.0.0.2", "10.0.0.3"]
+    assert client_ip(request, trusted_proxies=proxies) == "203.0.113.7"
+    # CIDRs are honoured when skipping trusted hops.
+    assert client_ip(request, trusted_proxies=["10.0.0.0/24"]) == "203.0.113.7"
+
+
+def test_xff_only_trusted_from_configured_trusted_proxies(monkeypatch):
+    request = _window_request("192.0.2.1", forwarded_for="203.0.113.7, 10.0.0.2")
+    # No configured proxies -> XFF ignored entirely, peer wins.
+    assert client_ip(request, trusted_proxies=[]) == "192.0.2.1"
+    # XFF from an untrusted peer is ignored even if a hop names a proxy.
+    assert client_ip(request, trusted_proxies=["10.0.0.2"]) == "192.0.2.1"
+    # Configure via settings when no explicit list is passed; peer is trusted.
+    proxied = _window_request("10.0.0.2", forwarded_for="203.0.113.7, 10.0.0.2")
+    monkeypatch.setattr(get_settings(), "rate_limit_trusted_proxies", "10.0.0.2")
+    assert client_ip(proxied) == "203.0.113.7"
+
+
+# --- Readiness no longer keeps a process-local inner rate limiter -----------
+
+
+async def test_readiness_has_no_inner_rate_limiter(monkeypatch):
+    """Inner non-atomic double counting removed; outer atomic rate_limit owns 429s."""
+    assert not hasattr(readiness_service, "check_rate_limit")
+
+    async def _no_llm(**_kwargs):
+        return None
+
+    monkeypatch.setattr(readiness_service, "_llm_enrich", _no_llm)
+    readiness_service._memory_cache.clear()
+
+    class _Item:
+        id = "a"
+        category = "project"
+        title = "Router"
+        details = {"note": "Built a router serving 10k users using Prometheus"}
+        updated_at = ""
+
+    for _ in range(3):
+        # Never raises PermissionError("rate_limited"); no inner 429.
+        result = await readiness_service.run_readiness(
+            items=[_Item()],
+            user_id="u-no-inner-limit",
+            mongo_db=None,
+            refresh=True,
+        )
+        assert result.empty is False

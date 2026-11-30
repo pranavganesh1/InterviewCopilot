@@ -95,7 +95,15 @@ def client_ip(
     *,
     trusted_proxies: Iterable[Proxy] | None = None,
 ) -> str:
-    """Return the socket peer, or the first forwarded hop only behind a proxy."""
+    """Resolve the caller IP without trusting spoofable forwarded headers.
+
+    ``X-Forwarded-For`` is honoured only when the direct socket peer is a
+    configured trusted proxy. The header is then walked right->left, skipping
+    any hop that is itself a trusted proxy; the last untrusted hop (the
+    address appended by the closest trusted proxy) wins. A client cannot
+    spoof its IP by injecting a fake leftmost hop. When no trusted proxy is
+    configured, the socket peer is always used.
+    """
     proxies = parse_trusted_proxies(
         get_settings().rate_limit_trusted_proxies
         if trusted_proxies is None
@@ -106,10 +114,17 @@ def client_ip(
     if not _is_trusted(peer, proxies):
         return peer
     forwarded = request.headers.get("x-forwarded-for", "")
-    for part in forwarded.split(",")[:1]:
+    # Walk right->left (nearest hop first); skip trusted proxies; take the
+    # last untrusted hop. Fall back to the trusted peer if nothing qualifies.
+    for part in reversed(forwarded.split(",")):
         candidate = part.strip()[:128]
-        if candidate and all(ch.isalnum() or ch in ".:-_" for ch in candidate):
-            return candidate
+        if not candidate:
+            continue
+        if not all(ch.isalnum() or ch in ".:-_" for ch in candidate):
+            continue
+        if _is_trusted(candidate, proxies):
+            continue
+        return candidate
     return peer
 
 

@@ -57,12 +57,14 @@ class AppError(Exception):
         status_code: int = 500,
         retry_after: int | None = None,
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.code = code
         self.message = message
         self.status_code = status_code
         self.retry_after = retry_after
         self.details = details or {}
+        self.headers = headers or {}
         super().__init__(message)
 
 
@@ -132,9 +134,28 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
         detail=exc.message,
         code=exc.code,
         status_code=exc.status_code,
+        headers=exc.headers,
         retry_after=exc.retry_after,
         details=exc.details,
     )
+
+
+def _retry_after_seconds(detail: Any) -> int | None:
+    """Pull ``retry_after_seconds`` from a structured error detail, if present."""
+    if not isinstance(detail, dict):
+        return None
+    value = detail.get("retry_after_seconds")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        seconds = value
+    elif isinstance(value, float):
+        seconds = int(value)
+    elif isinstance(value, str) and value.strip().isdigit():
+        seconds = int(value.strip())
+    else:
+        return None
+    return seconds if seconds >= 0 else None
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -145,13 +166,29 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
         if isinstance(nested_code, str)
         else _CODE_BY_STATUS.get(exc.status_code, f"http_{exc.status_code}")
     )
+    headers = dict(exc.headers or {})
+    # Every 429 — whether raised as AppError or a raw HTTPException — shares
+    # one shape {detail, code='rate_limited', retry_after} + Retry-After.
+    # Raw 429s are routed through the same AppError envelope; Retry-After is
+    # taken from detail.retry_after_seconds when present.
+    if exc.status_code == 429:
+        return await app_error_handler(
+            request,
+            AppError(
+                code="rate_limited",
+                message=detail,  # type: ignore[arg-type]
+                status_code=429,
+                retry_after=_retry_after_seconds(detail),
+                headers=headers,
+            ),
+        )
     _log_failure(request, code, exc.status_code)
     return _response(
         request,
         detail=detail,
         code=code,
         status_code=exc.status_code,
-        headers=dict(exc.headers or {}),
+        headers=headers,
     )
 
 

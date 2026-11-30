@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import IC_ACCESS_COOKIE, IC_REFRESH_COOKIE
 from app.db.sqlalchemy import get_db
+from app.limits import LimitScope, PolicyName, rate_limit
 from app.models.user import User
 from app.security.contracts import InvalidRefreshToken, RefreshTokenReuse
 from app.security.csrf import new_csrf_token, set_csrf_cookie
@@ -116,7 +117,10 @@ async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
     return response
 
 
-@router.post("/refresh")
+@router.post(
+    "/refresh",
+    dependencies=[Depends(rate_limit(PolicyName.AUTH_REFRESH, scope=LimitScope.IP))],
+)
 async def refresh(request: Request, db: AsyncSession = Depends(get_db)):
     token = request.cookies.get(IC_REFRESH_COOKIE)
     if not token:
