@@ -1171,12 +1171,50 @@ def _should_use_array_concept_bank(payload: dict, area: str) -> bool:
     return _payload_is_programming(payload) and bool(_ARRAY_TOPIC_CUE.search(text))
 
 
+_PROBE_FRAMES = (
+    "Walk me through a time you used {area} in a real project — what broke?",
+    "What trade-off in {area} do you accept, and what do you give up?",
+    "How would you explain {area} to a teammate who has never used it?",
+    "Where does {area} fail first when the input is unexpected?",
+    "What would you measure to know {area} is working?",
+    "Tell me about a bug you hit that came from {area}.",
+    "How do you decide when {area} is the wrong tool?",
+    "What assumption about {area} have you seen people get wrong?",
+    "How would you test a change that touches {area}?",
+    "What is one edge case in {area} you always check?",
+    "How does {area} change the design of the rest of the system?",
+    "If you had to teach {area} in five minutes, which example would you use?",
+)
+
+
+def _unused_question(candidate: str, asked: list[str]) -> bool:
+    text = (candidate or "").strip()
+    if not text:
+        return False
+    if is_duplicate_question(text, asked):
+        return False
+    from app.agents.question_dedupe import fingerprint_tuple
+
+    fingerprint = " ".join(fingerprint_tuple(text))
+    return fingerprint not in asked
+
+
+def _bank_text(entry: dict, *, area: str | None) -> str:
+    question = str(entry.get("question") or "").strip()
+    if not question:
+        return ""
+    entry_area = str(entry.get("area") or entry.get("topic") or "").strip()
+    if area and entry_area and entry_area.lower() != area.lower():
+        return ""
+    return question
+
+
 def _fallback_unique_question(
     payload: dict, preferred_area: str | None = None
 ) -> tuple[str, str] | None:
-    """Build a non-duplicate question without another LLM call, or None if exhausted."""
+    """Unused bank question, then a probe frame. None only when every frame is used."""
     asked = _known_questions(payload)
-    remaining = list(payload.get("remaining_areas") or [])
+    remaining = [str(item).strip() for item in (payload.get("remaining_areas") or []) if item]
     covered = list(payload.get("covered_areas") or [])
     area = (
         (preferred_area or "").strip()
@@ -1185,67 +1223,33 @@ def _fallback_unique_question(
         or (covered[-1] if covered else "")
         or "this track"
     )
-    n = len(asked) + 1
-    programming = _payload_is_programming(payload)
-    candidates: list[str] = []
+    bank = [entry for entry in (payload.get("question_bank") or []) if isinstance(entry, dict)]
+    candidates: list[tuple[str, str]] = []
 
-    # M9: unused validated bank questions come FIRST.
-    for entry in payload.get("question_bank") or []:
-        q = (entry.get("question") or "").strip()
-        if q and not any(is_duplicate_question(q, [a]) for a in asked):
-            candidates.append(q)
-
-    # Arrays/DSA concept bank — never keyed off empty remaining_areas alone.
+    for entry in bank:
+        question = _bank_text(entry, area=area)
+        if question:
+            candidates.append((question, area))
+    for other in remaining:
+        if other.lower() == area.lower():
+            continue
+        for entry in bank:
+            question = _bank_text(entry, area=other)
+            if question:
+                candidates.append((question, other))
     if _should_use_array_concept_bank(payload, area):
-        start = (n - 1) % len(_ARRAY_CONCEPT_BANK)
+        start = len(asked) % len(_ARRAY_CONCEPT_BANK)
         for offset in range(len(_ARRAY_CONCEPT_BANK)):
             _label, question = _ARRAY_CONCEPT_BANK[(start + offset) % len(_ARRAY_CONCEPT_BANK)]
-            candidates.append(question)
+            candidates.append((question, area))
+    start = len(asked) % len(_PROBE_FRAMES)
+    for offset in range(len(_PROBE_FRAMES)):
+        frame = _PROBE_FRAMES[(start + offset) % len(_PROBE_FRAMES)].format(area=area)
+        candidates.append((frame, area))
 
-    # Distinct topic label per turn so soft-similarity does not collapse templates.
-    topic = f"{area} — interview focus {n}"
-    stems = _fallback_stems_for_payload(payload)
-    stem = stems[(n - 1) % len(stems)]
-    candidates.append(stem.format(topic=topic))
-    for extra in remaining[:5]:
-        candidates.append(
-            f"How does {extra} connect to {topic}, and when would you pick one over the other?"
-        )
-        if programming:
-            candidates.append(
-                f"Solve a short problem that requires {extra} after you already used {topic}."
-            )
-        else:
-            candidates.append(
-                f"How would you apply {extra} in a concrete situation that also involves {topic}?"
-            )
-    if programming:
-        candidates.append(
-            f"Introduce a new concept under {topic} that was not covered in prior questions, "
-            "and ask for an algorithm or explanation with complexity."
-        )
-    else:
-        candidates.append(
-            f"Introduce a new aspect of {topic} that was not covered in prior questions, "
-            "and ask for a concrete explanation with an example."
-        )
-    for q in candidates:
-        if not is_duplicate_question(q, asked):
-            return q, area
-    # Absolute last resort: keep salting until soft-similarity also clears.
-    for salt in range(0, 80):
-        if programming:
-            guaranteed = (
-                f"Turn {n} unique-{salt} ({area}): invent a new {area} coding prompt "
-                f"numbered {n}.{salt}, then outline the approach with time and space complexity."
-            )
-        else:
-            guaranteed = (
-                f"Turn {n} unique-{salt} ({area}): ask a fresh question about {area} "
-                f"numbered {n}.{salt} that was not covered earlier, with a concrete example."
-            )
-        if not is_duplicate_question(guaranteed, asked):
-            return guaranteed, area
+    for question, used_area in candidates:
+        if _unused_question(question, asked):
+            return question, used_area
     return None
 
 

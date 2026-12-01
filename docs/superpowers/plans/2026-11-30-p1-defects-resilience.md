@@ -171,8 +171,8 @@
 
 **Rules:** final fallback order: (a) unused brief seed/bank question in the current area, (b) unused one in any remaining area, (c) deterministic **template generator** that composes a new question from area name + a rotating list of 12 generic probe frames (e.g. "Walk me through a time you used {area} in a real project — what broke?"), checked against `question_dedupe` fingerprints, (d) only then `complete`. Never return a question whose fingerprint is in `asked_questions`.
 
-- [ ] **Step 1: Failing tests:** `test_adversarial_asked_list_never_repeats` (asked list contains every bank question and every repair output → returns template question not in asked), `test_template_frames_rotate_without_repeat` (call 12× with growing asked list → 12 distinct), `test_completes_only_when_all_frames_used`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `fix(interview): guarantee unique fallback questions (RC-P2)`.
+- [x] **Step 1: Failing tests:** `test_adversarial_asked_list_never_repeats` (asked list contains every bank question and every repair output → returns template question not in asked), `test_template_frames_rotate_without_repeat` (call 12× with growing asked list → 12 distinct), `test_completes_only_when_all_frames_used`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `fix(interview): guarantee unique fallback questions (RC-P2)`.
 
 ### Task 9: Admin UI — warning banner + Incidents page; candidate "taking a moment" state
 
