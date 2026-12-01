@@ -16,9 +16,20 @@ _ANALYTICS_SUBJECT = "analytics.events"
 
 
 async def run_healer(stop: asyncio.Event) -> None:
-    """Placeholder until Plan 1 fills the healer. Wakes only to shut down."""
-    log.info("healer_placeholder", module="workers")
-    await stop.wait()
+    """Retry stuck briefs, reports, and unevaluated answers until shutdown."""
+    from app.resilience.healer import heal_once
+
+    interval = max(1, int(get_settings().healer_interval_s))
+    log.info("healer_started", module="workers", interval_s=interval)
+    while not stop.is_set():
+        try:
+            await heal_once()
+        except Exception as exc:
+            log.warning("healer_pass_failed", module="workers", error=exc.__class__.__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+        except TimeoutError:
+            continue
 
 
 async def run_analytics_consumer(nc, stop: asyncio.Event) -> None:

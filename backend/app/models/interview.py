@@ -25,6 +25,7 @@ class InterviewSession(Base):
     question_plan: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    heal_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class SessionTurn(Base):

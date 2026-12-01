@@ -249,16 +249,12 @@ async def run_catch_up() -> None:
 
 
 async def _periodic_catch_up(interval_seconds: int) -> None:
-    """Background loop: heal lost NATS jobs without racing fresh completions.
+    """Retired. The healer loop is the only periodic recovery pass."""
+    from app.resilience.healer import heal_once
 
-    Also authors briefs for tracks still in 'authoring' (heals any missed
-    NATS dispatch at track-creation time).
-    """
     while True:
         try:
-            async with SessionFactory() as db:
-                await author_pending_tracks(db)
-            await catch_up_once(min_age_seconds=120)
+            await heal_once()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -267,11 +263,8 @@ async def _periodic_catch_up(interval_seconds: int) -> None:
 
 
 def maybe_start_catch_up_task() -> asyncio.Task | None:
-    """Start the periodic catch-up task, or None when interval is 0 (disabled)."""
-    interval = get_settings().feedback_catch_up_interval_seconds
-    if interval <= 0:
-        return None
-    return asyncio.create_task(_periodic_catch_up(interval))
+    """Periodic recovery lives on the healer role. This stays off."""
+    return None
 
 
 async def process_authoring_event(data: bytes) -> dict:

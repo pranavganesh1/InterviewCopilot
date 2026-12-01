@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     eval_min_answer_chars: int = 12
     # Background catch-up for completed sessions missing a report (0 = disabled).
     feedback_catch_up_interval_seconds: int = 300
+    healer_interval_s: int = 60
+    healer_max_attempts: int = 5
 
     # S3-compatible object storage (SeaweedFS)
     s3_endpoint_url: str = "http://localhost:9000"

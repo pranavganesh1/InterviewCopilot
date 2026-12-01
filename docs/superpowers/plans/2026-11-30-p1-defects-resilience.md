@@ -146,8 +146,8 @@
   5. Every successful heal calls `incidents.resolve_matching`.
 - `HEALER_INTERVAL_S`, `HEALER_MAX_ATTEMPTS` (5) settings.
 
-- [ ] **Step 1: Failing tests:** `test_heals_stuck_brief`, `test_brief_marked_failed_after_max_attempts`, `test_heals_missing_report`, `test_heals_unevaluated_legacy_turn`, `test_skips_when_lock_held`, `test_heal_resolves_incident`, `test_existing_feedback_worker_tests_pass`.
-- [ ] **Step 2:** FAIL → implement → migrate → PASS → commit `feat(resilience): background healer for stuck work`.
+- [x] **Step 1: Failing tests:** `test_heals_stuck_brief`, `test_brief_marked_failed_after_max_attempts`, `test_heals_missing_report`, `test_heals_unevaluated_legacy_turn`, `test_skips_when_lock_held`, `test_heal_resolves_incident`, `test_existing_feedback_worker_tests_pass`.
+- [x] **Step 2:** FAIL → implement → migrate → PASS → commit `feat(resilience): background healer for stuck work`.
 
 ### Task 7: RC-P1 — coach LLM replies always pass the deterministic action validator
 
