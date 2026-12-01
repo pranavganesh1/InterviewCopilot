@@ -30,5 +30,5 @@ Plan 0 done
 - [x] Task 6: Healer worker
 - [x] Task 7: RC-P1 coach reply guard
 - [x] Task 8: RC-P2 unique fallback questions
-- [ ] Task 9: Admin incidents UI and turn retry UX
+- [x] Task 9: Admin incidents UI and turn retry UX
 - [ ] Task 10: Close-out

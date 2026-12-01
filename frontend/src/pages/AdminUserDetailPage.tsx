@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { IncidentBanner } from "../features/admin-incidents";
 import { api, type AdminUserDetail } from "../lib/api";
 
 export default function AdminUserDetailPage() {
@@ -10,13 +11,25 @@ export default function AdminUserDetailPage() {
     queryFn: () => api<AdminUserDetail>(`/admin/users/${userId}`),
   });
 
-  if (data.isLoading) return <p className="text-stone-500">Loading…</p>;
+  if (data.isLoading)
+    return (
+      <div className="space-y-6">
+        <IncidentBanner />
+        <p className="text-stone-500">Loading…</p>
+      </div>
+    );
   if (data.error instanceof Error)
-    return <p className="text-red-600">{data.error.message}</p>;
+    return (
+      <div className="space-y-6">
+        <IncidentBanner />
+        <p className="text-red-600">{data.error.message}</p>
+      </div>
+    );
 
   const d = data.data!;
   return (
     <div className="space-y-6">
+      <IncidentBanner />
       <div>
         <Link to="/admin/users" className="text-sm text-accent hover:underline">
           ← All users

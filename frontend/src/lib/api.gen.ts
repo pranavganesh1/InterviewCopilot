@@ -1303,6 +1303,10 @@ export interface components {
             module: string;
             /** Phase */
             phase: string;
+            /** Recent Entities */
+            recent_entities?: {
+                [key: string]: string;
+            }[];
             /** Sample Error */
             sample_error: string;
             /**

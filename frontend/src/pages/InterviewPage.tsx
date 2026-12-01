@@ -13,6 +13,7 @@ import {
   type TurnResult,
 } from "../lib/api";
 import { requestLeave, setLeaveGuard } from "../lib/leaveGuard";
+import { isTurnRetryable, withTurnRetry } from "../lib/turnRetry";
 import { isCodeFriendly, resolveKind } from "../lib/questionKind";
 
 const DEFAULT_MAX_TURNS = 15;
@@ -47,6 +48,7 @@ export default function InterviewPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [answer, setAnswer] = useState("");
+  const [takingMoment, setTakingMoment] = useState(false);
   const [codeDirty, setCodeDirty] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -85,11 +87,16 @@ export default function InterviewPage() {
 
   const submit = useMutation({
     mutationFn: (payload: { answer: string; turnIndex: number }) =>
-      api<TurnResult>(`/sessions/${sessionId}/turns`, {
-        method: "POST",
-        body: JSON.stringify({ answer: payload.answer }),
-      }),
+      withTurnRetry(
+        () =>
+          api<TurnResult>(`/sessions/${sessionId}/turns`, {
+            method: "POST",
+            body: JSON.stringify({ answer: payload.answer }),
+          }),
+        () => setTakingMoment(true),
+      ),
     onSuccess: (d, vars) => {
+      setTakingMoment(false);
       setLastEvaluation({
         turnIndex: vars.turnIndex,
         evaluation: d.evaluation,
@@ -105,6 +112,7 @@ export default function InterviewPage() {
       );
       void session.refetch();
     },
+    onError: () => setTakingMoment(false),
   });
 
   useEffect(() => {
@@ -611,9 +619,11 @@ export default function InterviewPage() {
                 className="rounded-lg border border-dashed border-line bg-page px-4 py-3 text-sm text-ink-soft"
                 data-testid="interview-evaluating"
               >
-                {stillEvaluating
-                  ? "Still evaluating… this can take a moment."
-                  : "Evaluating your answer… please wait."}
+                {takingMoment
+                  ? "Taking a moment…"
+                  : stillEvaluating
+                    ? "Still evaluating… this can take a moment."
+                    : "Evaluating your answer… please wait."}
               </div>
             )}
 
@@ -784,7 +794,17 @@ export default function InterviewPage() {
               </div>
             )}
 
-            {submit.isError && (
+            {submit.isError && isTurnRetryable(submit.error) && (
+              <button
+                type="button"
+                className="shrink-0 text-sm font-medium text-accent hover:underline"
+                data-testid="turn-retry"
+                onClick={sendText}
+              >
+                Please try again
+              </button>
+            )}
+            {submit.isError && !isTurnRetryable(submit.error) && (
               <p className="shrink-0 text-sm text-red-600">
                 {submit.error instanceof Error
                   ? submit.error.message

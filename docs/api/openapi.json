@@ -464,6 +464,16 @@
             "title": "Phase",
             "type": "string"
           },
+          "recent_entities": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Recent Entities",
+            "type": "array"
+          },
           "sample_error": {
             "title": "Sample Error",
             "type": "string"

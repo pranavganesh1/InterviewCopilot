@@ -65,11 +65,19 @@ export async function api<T>(
 
   if (!res.ok) {
     let detail: unknown = res.statusText;
+    let body: Record<string, unknown> | null = null;
     try {
-      const body = await res.json();
+      body = (await res.json()) as Record<string, unknown>;
       detail = body.detail ?? detail;
     } catch {
       /* keep statusText */
+    }
+    if (typeof detail === "string") {
+      const retryAfter = body?.retry_after;
+      throw new ApiError(res.status, detail, {
+        code: detail,
+        retryAfterSeconds: typeof retryAfter === "number" ? retryAfter : undefined,
+      });
     }
     if (detail && typeof detail === "object") {
       const record = detail as {

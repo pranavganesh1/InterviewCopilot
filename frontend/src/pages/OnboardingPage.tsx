@@ -20,6 +20,7 @@ import ResumeVaultManager from "../components/ResumeVaultManager";
 import { syncSummary } from "../lib/resumeSync";
 import StartInterviewModal from "../components/StartInterviewModal";
 import { VaultSidebar } from "../components/VaultSidebar";
+import { isTurnRetryable, withTurnRetry } from "../lib/turnRetry";
 
 const NEAR_BOTTOM_PX = 120;
 const TEXTAREA_MAX_LINES = 5;
@@ -304,6 +305,7 @@ export default function OnboardingPage() {
   >([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [stillThinking, setStillThinking] = useState(false);
+  const [takingMoment, setTakingMoment] = useState(false);
   const [pendingUser, setPendingUser] = useState<{
     content: string;
     status: "sending" | "failed";
@@ -390,12 +392,17 @@ export default function OnboardingPage() {
       message: string;
       messageId: string;
     }) =>
-      api<ChatResult>("/onboarding/chat", {
-        method: "POST",
-        body: JSON.stringify({ message, message_id: messageId }),
-        signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-      }),
+      withTurnRetry(
+        () =>
+          api<ChatResult>("/onboarding/chat", {
+            method: "POST",
+            body: JSON.stringify({ message, message_id: messageId }),
+            signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+          }),
+        () => setTakingMoment(true),
+      ),
     onSuccess: (data) => {
+      setTakingMoment(false);
       setFailedMessage(null);
       setPendingUser(null);
       setStillThinking(false);
@@ -446,7 +453,16 @@ export default function OnboardingPage() {
       requestAnimationFrame(() => textareaRef.current?.focus());
     },
     onError: (err, vars) => {
+      setTakingMoment(false);
       const failedText = vars.message;
+      if (isTurnRetryable(err)) {
+        setFailedMessage(failedText);
+        setPendingUser({ content: failedText, status: "failed" });
+        setStillThinking(false);
+        setErrorBanner("Please try again");
+        setInput(failedText);
+        return;
+      }
       const copy = coachErrorCopy(err);
       // Client abort: the backend may still have finished under message_id —
       // refresh state before showing Not delivered.
@@ -1472,6 +1488,14 @@ export default function OnboardingPage() {
                         {m.role === "pending" ? (
                           <div>
                             <TypingIndicator />
+                            {takingMoment && chat.isPending && (
+                              <p
+                                className="mt-1.5 text-[11px] text-ink-soft"
+                                data-testid="taking-a-moment"
+                              >
+                                Taking a moment…
+                              </p>
+                            )}
                             {stillThinking && chat.isPending && (
                               <p
                                 className="mt-1.5 text-[11px] text-ink-soft"

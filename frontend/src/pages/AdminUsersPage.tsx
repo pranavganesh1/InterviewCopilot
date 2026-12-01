@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { IncidentBanner } from "../features/admin-incidents";
 import { api, type AdminUserRow } from "../lib/api";
 
 export default function AdminUsersPage() {
@@ -8,12 +9,24 @@ export default function AdminUsersPage() {
     queryFn: () => api<AdminUserRow[]>("/admin/users"),
   });
 
-  if (users.isLoading) return <p className="text-stone-500">Loading users…</p>;
+  if (users.isLoading)
+    return (
+      <div className="space-y-4">
+        <IncidentBanner />
+        <p className="text-stone-500">Loading users…</p>
+      </div>
+    );
   if (users.error instanceof Error)
-    return <p className="text-red-600">{users.error.message}</p>;
+    return (
+      <div className="space-y-4">
+        <IncidentBanner />
+        <p className="text-red-600">{users.error.message}</p>
+      </div>
+    );
 
   return (
     <div className="space-y-4">
+      <IncidentBanner />
       <div>
         <h1 className="text-xl font-semibold">Admin · Users</h1>
         <p className="text-sm text-stone-500">

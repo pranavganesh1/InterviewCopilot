@@ -183,9 +183,9 @@
 
 **Requirements:** banner polls `/api/v1/admin/incidents/summary` every 60 s (TanStack Query `refetchInterval`), hidden when `open+exhausted == 0`, amber for open, red if any exhausted; links to `/admin/incidents`. Incidents page: table (module, phase, cause, count, first/last seen, status, sample error, recent entity ids), filter by status/module. Read-only. Match the existing admin page styling (copy class patterns from `AdminOverviewPage.tsx`). Types come from `src/lib/api.gen.ts` (re-run `npm run gen:api` after exporting OpenAPI).
 
-- [ ] **Step 1:** Write Playwright specs (mock API with `page.route`, as existing specs do): `banner hidden with zero incidents`, `banner shows count and links`, `incidents page lists and filters`, `interview shows taking-a-moment then recovers on second response`, `answer text preserved after retry failure`.
-- [ ] **Step 2:** Run → FAIL. Implement → `npm run build && npm run lint && npx playwright test` → PASS.
-- [ ] **Step 3:** Update OpenAPI snapshot + `api.gen.ts`. Commit `feat(admin): incident banner and incidents page; resilient turn retry UX`.
+- [x] **Step 1:** Write Playwright specs (mock API with `page.route`, as existing specs do): `banner hidden with zero incidents`, `banner shows count and links`, `incidents page lists and filters`, `interview shows taking-a-moment then recovers on second response`, `answer text preserved after retry failure`.
+- [x] **Step 2:** Run → FAIL. Implement → `npm run build && npm run lint && npx playwright test` → PASS.
+- [x] **Step 3:** Update OpenAPI snapshot + `api.gen.ts`. Commit `feat(admin): incident banner and incidents page; resilient turn retry UX`.
 
 ### Task 10: Plan 1 close-out
 

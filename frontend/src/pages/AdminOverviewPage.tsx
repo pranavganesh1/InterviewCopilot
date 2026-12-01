@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { IncidentBanner } from "../features/admin-incidents";
 import { api, type AdminOverview } from "../lib/api";
 
 function Stat({ label, value }: { label: string; value: string | number }) {
@@ -19,13 +20,25 @@ export default function AdminOverviewPage() {
     queryFn: () => api<AdminOverview>("/admin/overview"),
   });
 
-  if (data.isLoading) return <p className="text-stone-500">Loading analytics…</p>;
+  if (data.isLoading)
+    return (
+      <div className="space-y-6">
+        <IncidentBanner />
+        <p className="text-stone-500">Loading analytics…</p>
+      </div>
+    );
   if (data.error instanceof Error)
-    return <p className="text-red-600">{data.error.message}</p>;
+    return (
+      <div className="space-y-6">
+        <IncidentBanner />
+        <p className="text-red-600">{data.error.message}</p>
+      </div>
+    );
 
   const d = data.data!;
   return (
     <div className="space-y-6">
+      <IncidentBanner />
       <div>
         <h1 className="text-xl font-semibold">Admin · Overview</h1>
         <p className="text-sm text-stone-500">

@@ -18,6 +18,7 @@ class Incident(BaseModel):
     module: str
     cause: str
     entity_ids: dict[str, str] = Field(default_factory=dict)
+    recent_entities: list[dict[str, str]] = Field(default_factory=list)
     sample_error: str
     count: int
     attempts: int
