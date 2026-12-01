@@ -31,4 +31,6 @@ Plan 0 done
 - [x] Task 7: RC-P1 coach reply guard
 - [x] Task 8: RC-P2 unique fallback questions
 - [x] Task 9: Admin incidents UI and turn retry UX
-- [ ] Task 10: Close-out
+- [x] Task 10: Close-out
+
+Plan 1 done

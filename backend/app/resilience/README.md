@@ -2,7 +2,7 @@
 
 ## Owns
 
-Per-phase retry policy, error classification, and the escalation ladder (`run_phase`).
+Per-phase retry policy, error classification, and the escalation ladder (`run_phase`). Incident storage is `app.resilience.incidents`. The background healer is `app.resilience.healer`.
 
 ## Public API
 

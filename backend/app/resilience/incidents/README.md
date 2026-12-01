@@ -14,7 +14,7 @@ Open failure incidents. Repeated failures with the same phase, module, cause, an
 
 ## Outputs
 
-`summary` returns `{open, exhausted, by_module}`. `resolve_matching` returns how many rows it closed. A new row emits `incident_opened`. A close emits `incident_resolved`.
+`summary` returns `{open, exhausted, by_module}`. `list_incidents` returns `Incident` rows, including `recent_entities` (the last 20 entity maps). `resolve_matching` returns how many rows it closed. A new row emits `incident_opened`. A close emits `incident_resolved`. Admin reads them at `GET /api/v1/admin/incidents` and `GET /api/v1/admin/incidents/summary`.
 
 ## Storage
 

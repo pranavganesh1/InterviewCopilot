@@ -2,7 +2,7 @@
 
 ## Owns
 
-One pass that retries work left behind: briefs still authoring, completed sessions with no report, and answered turns that never received an evaluation.
+One pass that retries work left behind: briefs still authoring, completed sessions with no report, answered turns that never received an evaluation, and a Qdrant collection check when retrieval is enabled.
 
 ## Public API
 

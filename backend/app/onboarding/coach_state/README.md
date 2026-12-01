@@ -6,7 +6,7 @@ The coach's memory for one onboarding conversation: topic, lock, asked questions
 
 ## Public API
 
-`get`, `set_context`, `merge`, `delete_for_conversation`, `delete_for_user`, `migrate_legacy`.
+`get`, `set_context`, `merge`, `delete_for_conversation`, `delete_for_user`, `migrate_legacy`, `guard_coach_reply`.
 
 ## Inputs
 
@@ -27,3 +27,4 @@ Mongo collection `coach_contexts`, unique on `(user_id, conversation_id)`. `migr
 | A new chat still shows the previous topic | `start_new_conversation` did not call `set_context` for the new id |
 | Switching chats shows an empty coach | the old id has no `coach_contexts` row; migration may not have run |
 | Duplicate key on write | two writes raced before the unique index existed |
+| The coach repeats itself or asks about a locked topic | `guard_coach_reply` reason in the `coach_reply_guard` log |

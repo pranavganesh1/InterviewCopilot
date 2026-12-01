@@ -23,8 +23,8 @@ Formal **policy** for IDK / partial / excellent / completion is **sound** in iso
 | RC-C1 | High | **Fixed** — skip LLM on empty/IDK/short |
 | RC-B2 | High | **Fixed** — discuss/talk-about intent in `subject_shift` |
 | RC-F1 | High | **Fixed** — prefer saved turn coverage |
-| RC-S1 | High | **Open** — answer committed before `_decide` |
-| RC-M1 | Medium | **Open** — coach Mongo is `user_id`-scoped |
+| RC-S1 | High | **Fixed** (`68da9b3`) — answer and evaluation commit together; a matching resubmit replays the evaluated turn |
+| RC-M1 | Medium | **Fixed** (`24efe54`) — coach context is stored per conversation |
 | RC-T1 | Medium | Closed — engine/assistance tests present on disk |
 
 **Readiness verdict: FUNCTIONALLY WORKING** — Scenarios A–J decision paths pass under isolated mocks after P0/P1 fixes; remaining limits are session atomicity, coach scoping, and lack of live browser/provider evidence (not HUMAN-INTERVIEW READY).
@@ -174,8 +174,10 @@ Browser / real-account E2E: **NOT TESTED** (safety constraint).
 | RC-C1 | High | IDK turn | Skip LLM | **Was:** LLM then overlay → **Fixed** | Guards ran after LLM | `interviewer.py` guarded_skip_llm | Latency/cost | Synthesize guarded TurnDecision before LLM | `test_scenario_c_live_path_skips_llm_on_idk` |
 | RC-B2 | High | “I want to discuss HR.” | advance/change_topic | **Was:** follow_up → **Fixed** | subject_shift miss | `onboarding.py` `_message_signals` | Stale follow-ups | Intent phrases for discuss/talk-about | harness B |
 | RC-F1 | High | LLM excellent vs saved good | Prefer saved | **Was:** excellent → **Fixed** | `row or saved` order | `feedback_report_builder.py` | Inflated scores | Prefer saved coverage | harness J |
-| RC-S1 | High | concurrent / mid-flight failure after answer commit | Atomic decide+persist or safe rollback | Answer stored with null eval until retry | Early `db.commit()` before `_decide` | `interview_service.submit_answer` ~863–880 | Stuck/partial turns under errors | Defer commit until eval written **or** keep retry (already partial); full atomicity needs careful txn design | existing retry + interview tests |
-| RC-M1 | Medium | Two coach chats same user | Per-interview isolation | Shared `coach_context` | Keyed by `user_id` only | `conversation_store.get_coach_context` | Cross-talk between prep threads | Scope coach_context by conversation/session id (larger change; not done in this pass) | mongo isolation tests |
+| RC-S1 | High | concurrent / mid-flight failure after answer commit | Atomic decide+persist or safe rollback | **Fixed** (`68da9b3`) | Early `db.commit()` before `_decide` | `interview_service.submit_answer` | Stuck/partial turns under errors | Answer and evaluation commit in one transaction; a same-text resubmit replays the evaluated turn | `tests/interview/test_submit_atomic.py` |
+| RC-M1 | Medium | Two coach chats same user | Per-conversation isolation | **Fixed** (`24efe54`) | Keyed by `user_id` only | `conversation_store.get_coach_context` | Cross-talk between prep threads | `coach_contexts` is unique on `(user_id, conversation_id)` | `tests/onboarding/test_coach_state.py` |
+| RC-P1 | Medium | LLM coach reply ignores the action policy | Reply follows the decided action | **Fixed** (`3b60f75`) | LLM text was returned as-is | `onboarding_service` LLM branch | Repeated or off-topic coach questions | `guard_coach_reply` replaces empty, repeated, locked-topic, and policy replies | `tests/onboarding/test_reply_guard.py` |
+| RC-P2 | Medium | Repair exhaustion repeats a question | A new question, or complete | **Fixed** (`7ed0d87`) | Salted fallbacks could still collide | `_fallback_unique_question` | Duplicate interview questions | Unused bank question, then 12 probe frames, then complete | `tests/interview/test_unique_after_exhaustion.py` |
 
 ---
 
@@ -183,8 +185,8 @@ Browser / real-account E2E: **NOT TESTED** (safety constraint).
 
 | ID | Severity | Hypothesis | Why probable |
 |---|---|---|---|
-| RC-P1 | Medium | Live coach still loops when LLM path bypasses deterministic action renderer | Deterministic path covered; LLM `run_onboarding_turn` can still ignore action unless service forces reply |
-| RC-P2 | Medium | Formal question duplicates under repair exhaustion | force_unique / least_recent reuse path exists; not fully simulated with adversarial asked lists |
+| RC-P1 | Medium | Confirmed and **Fixed** (`3b60f75`). See §11. | The LLM branch now runs `guard_coach_reply` |
+| RC-P2 | Medium | Confirmed and **Fixed** (`7ed0d87`). See §11. | Fallback frames are checked against asked fingerprints |
 | RC-P3 | Low | Frontend shows coach copy as “interview” | Product framing; architecture split confirmed |
 
 ---
@@ -211,8 +213,8 @@ Browser / real-account E2E: **NOT TESTED** (safety constraint).
 1. **RC-C1:** In `run_interviewer_turn`, if empty/IDK/too_short, synthesize guarded `TurnDecision` (follow_up / simplified Q) and **skip** `structured_completion`.
 2. **RC-B2:** Broaden `subject_shift` to include discuss / talk-about intent patterns; keep lock+context gating in `decide_conversational_action`.
 3. **RC-F1:** In `enrich_assessments_with_turns`, prefer `t.evaluation_coverage` when set.
-4. **RC-S1:** Out of scope for silent WT fix without careful txn review — document; retry path remains.
-5. **RC-M1:** Defer (schema/conversation scoping).
+4. **RC-S1:** **Fixed** (`68da9b3`). Answer and evaluation commit together.
+5. **RC-M1:** **Fixed** (`24efe54`). Coach context is per conversation.
 
 ---
 
@@ -247,11 +249,9 @@ backend/.venv/Scripts/python.exe -m pytest \
 
 ## 17. Remaining Risks
 
-- Coach LLM path may still diverge from deterministic action policy.
-- Answer-before-decide race (RC-S1) not fully eliminated.
-- Coach `user_id` scope (RC-M1).
-- No live browser / multi-provider outage evidence.
-- Behavioral multi-turn *content* quality beyond type coercion not live-LLM-tested.
+- RC-S1, RC-M1, RC-P1, and RC-P2 are fixed. See §11.
+- No live multi-provider outage evidence beyond the mocked Playwright suite.
+- Behavioral multi-turn content quality beyond type coercion is not live-LLM-tested.
 
 ---
 
@@ -259,7 +259,7 @@ backend/.venv/Scripts/python.exe -m pytest \
 
 ### **FUNCTIONALLY WORKING**
 
-Rationale: Isolated Scenarios A–J decision behaviour passes after P0/P1 fixes. Not HUMAN-INTERVIEW READY: RC-S1/RC-M1 remain, and live multi-turn LLM/browser evidence was intentionally skipped under safety constraints.
+Rationale: Isolated Scenarios A–J decision behaviour passes after P0/P1 fixes. RC-S1, RC-M1, RC-P1, and RC-P2 are fixed (§11). Live multi-provider outage evidence was not collected.
 
 ---
 
