@@ -488,6 +488,9 @@ async def chat(
 
         # 7) Normal LLM turn (single structured call).
         else:
+            decided_action = decide_conversational_action(
+                message, coach_context=coach_ctx, mode=mode
+            )
             resume_options = build_resume_goal_options(summary)
             graph = build_onboarding_graph(turn_runner=run_onboarding_turn)
             t_llm = time.monotonic()
@@ -537,6 +540,15 @@ async def chat(
                 entity={"module": "onboarding"},
             )
             turn = outcome.value["turn"]
+            from app.onboarding.coach_state import guard_coach_reply
+
+            guarded, _reason = guard_coach_reply(
+                turn.get("reply") or "",
+                action=decided_action,
+                coach_ctx=coach_ctx,
+                last_assistant=str(coach_ctx.get("last_assistant_question") or ""),
+            )
+            turn["reply"] = guarded
             log.info(
                 "onboarding_chat_timing",
                 stage=(

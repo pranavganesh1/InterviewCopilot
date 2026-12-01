@@ -28,7 +28,7 @@ Plan 0 done
 - [x] Task 4: Incidents store and admin API
 - [x] Task 5: Apply run_phase and deterministic fallbacks
 - [x] Task 6: Healer worker
-- [ ] Task 7: RC-P1 coach reply guard
+- [x] Task 7: RC-P1 coach reply guard
 - [ ] Task 8: RC-P2 unique fallback questions
 - [ ] Task 9: Admin incidents UI and turn retry UX
 - [ ] Task 10: Close-out

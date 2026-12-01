@@ -160,8 +160,8 @@
 - `def guard_coach_reply(llm_reply: str, *, action: dict, coach_ctx: dict, last_assistant: str) -> tuple[str, str]` → `(final_reply, reason)`; reason ∈ `{"llm_ok","replaced_requires_deterministic","replaced_repeat","replaced_empty","replaced_off_action"}`.
 - Rules: compute `action = decide_conversational_action(...)` **before** the LLM call for every turn (today it's only computed on some branches). If `coach_action_requires_deterministic_reply(action["action"])` → use `render_coach_action_reply`. If the LLM reply repeats the last assistant question (same `_question_fingerprint`) → replace with `continue_topic_reply`. If empty → `ensure_nonempty_reply`. If action is `advance`/`change_topic` but the LLM reply asks about the locked topic (`_last_ask_targets_locked_topic` logic on the reply) → replace with `skip_move_on_reply`. Log reason with `module="onboarding.coach_state"`.
 
-- [ ] **Step 1: Failing tests:** one per reason, plus `test_llm_reply_kept_when_consistent`, and re-run `tests/test_conversational_reasoning.py tests/test_sql_to_api_focus_shift.py tests/test_onboarding_quality.py`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `fix(onboarding): enforce deterministic action policy on LLM replies (RC-P1)`.
+- [x] **Step 1: Failing tests:** one per reason, plus `test_llm_reply_kept_when_consistent`, and re-run `tests/test_conversational_reasoning.py tests/test_sql_to_api_focus_shift.py tests/test_onboarding_quality.py`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `fix(onboarding): enforce deterministic action policy on LLM replies (RC-P1)`.
 
 ### Task 8: RC-P2 — no duplicate questions after repair exhaustion
 
