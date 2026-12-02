@@ -1,0 +1,19 @@
+id: idk
+description: Backend candidate who says they do not know.
+track:
+  type: company
+  subject: Backend engineer arrays two pointers hashing system basics
+  company: Northwind
+answers:
+  - text: I don't know.
+    intent: idk
+  - text: I don't know how two pointers would work here.
+    intent: idk
+  - text: I'm not sure about hashing.
+    intent: idk
+  - text: I don't know.
+    intent: idk
+  - text: No idea about graphs.
+    intent: idk
+  - text: I don't know where the time goes.
+    intent: idk

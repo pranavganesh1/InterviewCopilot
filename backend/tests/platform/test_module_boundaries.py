@@ -40,6 +40,7 @@ NEW_MODULES = [
     "app/interview/agenda",
     "app/interview/coding",
     "app/streaming",
+    "app/evals",
 ]
 
 

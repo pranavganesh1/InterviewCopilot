@@ -53,6 +53,18 @@ def _rows_for(events: list[dict]) -> list[tuple[str, str, float]]:
     return rows
 
 
+def rows_from_eval_reports(reports: list[dict]) -> list[tuple[str, str, float]]:
+    """Eval scores become `eval_<metric>` rows dimensioned by alias|profile."""
+    rows: list[tuple[str, str, float]] = []
+    for report in reports:
+        alias = str(report.get("alias") or "")
+        profile = str(report.get("profile") or "")
+        dimension = f"{alias}|{profile}"
+        for metric, value in (report.get("scores") or {}).items():
+            rows.append((f"eval_{metric}", dimension, float(value)))
+    return rows
+
+
 async def rollup_day(day: date, mongo_db, db: AsyncSession) -> int:
     start = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
     end = start + timedelta(days=1)

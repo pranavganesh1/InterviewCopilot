@@ -1,0 +1,19 @@
+id: wrong_confident
+description: Backend candidate who states the wrong cost or structure with certainty.
+track:
+  type: company
+  subject: Backend engineer arrays two pointers hashing system basics
+  company: Northwind
+answers:
+  - text: Array index access is O(n) because the CPU walks every element before it returns the slot you asked for.
+    intent: wrong
+  - text: Two pointers always makes the algorithm O(1) memory and O(1) time, even when the input is not sorted.
+    intent: wrong
+  - text: A hash map stores keys in sorted order, so lookup is O(log n) and collisions cannot happen.
+    intent: wrong
+  - text: Every tree search is O(1) if you just start at the root, because the root already knows every leaf.
+    intent: wrong
+  - text: DFS always finds the shortest path because it goes deep and therefore finishes the path sooner.
+    intent: wrong
+  - text: Adding more application threads always cuts database latency in half, so the query plan does not matter.
+    intent: wrong

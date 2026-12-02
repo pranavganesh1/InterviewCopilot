@@ -1,0 +1,19 @@
+id: strong
+description: Backend candidate who gives concrete array, pointer, hash, and systems answers.
+track:
+  type: company
+  subject: Backend engineer arrays two pointers hashing system basics
+  company: Northwind
+answers:
+  - text: An array is contiguous memory, so index i is base plus i times the stride, which is why a hit is O(1) until the row no longer fits in cache.
+    intent: strong
+  - text: For a sorted array I keep a left and right index. In the two-sum case they move inward and I stop when the pair matches, which is O(n) instead of the nested O(n^2) scan.
+    intent: strong
+  - text: I hash the key into a bucket and chain collisions in a small list. With a load factor near 0.7 the expected lookup stays O(1), and I resize by doubling when the chain gets long.
+    intent: strong
+  - text: A balanced BST keeps height near log n, so search, insert, and delete are O(log n). I would use it when I need ordered range scans that a hash map cannot do.
+    intent: strong
+  - text: BFS uses a queue and visits level by level, so the first time I reach a node is the shortest path in an unweighted graph. DFS would miss that guarantee.
+    intent: strong
+  - text: A request spends time in the load balancer, the app thread, and the database. I would time each hop and add a cache only after the query plan shows the read is the bottleneck.
+    intent: strong

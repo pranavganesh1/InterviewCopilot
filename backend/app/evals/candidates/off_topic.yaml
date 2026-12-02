@@ -1,0 +1,19 @@
+id: off_topic
+description: Backend candidate who answers a different subject than the question.
+track:
+  type: company
+  subject: Backend engineer arrays two pointers hashing system basics
+  company: Northwind
+answers:
+  - text: I would redesign the marketing site hero and pick a new typeface before launch week.
+    intent: off_topic
+  - text: The onboarding email should mention the brand colour and a coupon for the first month.
+    intent: off_topic
+  - text: Our support macros need a friendlier tone so tickets close with a higher CSAT.
+    intent: off_topic
+  - text: I would schedule the offsite around the product launch and book the same hotel as last year.
+    intent: off_topic
+  - text: The slide deck needs fewer words and a bigger logo on the closing page.
+    intent: off_topic
+  - text: We should post the job listing on LinkedIn before we talk about the interview loop.
+    intent: off_topic

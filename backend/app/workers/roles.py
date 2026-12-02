@@ -1,6 +1,7 @@
 """Which loops a worker process runs. An unknown role runs every loop."""
 
 import logging
+import os
 from enum import StrEnum
 
 from app.core.logging import get_logger
@@ -14,6 +15,7 @@ class WorkerRole(StrEnum):
     AUTHORING = "authoring"
     HEALER = "healer"
     ANALYTICS = "analytics"
+    EVALS = "evals"
     ALL = "all"
 
 
@@ -22,6 +24,7 @@ _TASKS: dict[WorkerRole, list[str]] = {
     WorkerRole.AUTHORING: ["authoring_consumer", "graph_backfill_consumer"],
     WorkerRole.HEALER: ["healer"],
     WorkerRole.ANALYTICS: ["analytics_consumer", "analytics_rollup"],
+    WorkerRole.EVALS: ["evals"],
 }
 
 
@@ -38,6 +41,9 @@ def resolve_role(raw: str | None) -> WorkerRole:
 
 
 def tasks_for_role(role: WorkerRole) -> list[str]:
+    nightly = os.environ.get("EVALS_NIGHTLY", "").strip().lower() == "true"
+    if role is WorkerRole.EVALS:
+        return list(_TASKS[WorkerRole.EVALS]) if nightly else []
     if role is WorkerRole.ALL:
         names: list[str] = []
         for member in (
@@ -47,5 +53,7 @@ def tasks_for_role(role: WorkerRole) -> list[str]:
             WorkerRole.ANALYTICS,
         ):
             names.extend(_TASKS[member])
+        if nightly:
+            names.extend(_TASKS[WorkerRole.EVALS])
         return names
     return list(_TASKS[role])

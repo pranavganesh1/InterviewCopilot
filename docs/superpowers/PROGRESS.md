@@ -82,3 +82,4 @@ Plan 4 done
 ## Plan 5
 
 - [x] Task 1 SSE streaming for interview turns and onboarding chat
+- [x] Task 2 scripted-candidate quality checks

@@ -1,6 +1,5 @@
 """Explorative turn engine."""
 
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -185,8 +184,8 @@ async def test_engine_idk_short_circuit_no_llm(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_engine_llm_down_uses_stall_seed_and_incident(monkeypatch):
-    os.environ["RESILIENCE_INTERVIEW_TURN_MAX_ATTEMPTS"] = "1"
-    os.environ["RESILIENCE_INTERVIEW_TURN_BASE_DELAY_S"] = "0"
+    monkeypatch.setenv("RESILIENCE_INTERVIEW_TURN_MAX_ATTEMPTS", "1")
+    monkeypatch.setenv("RESILIENCE_INTERVIEW_TURN_BASE_DELAY_S", "0")
     opened = []
 
     async def boom(**kwargs):

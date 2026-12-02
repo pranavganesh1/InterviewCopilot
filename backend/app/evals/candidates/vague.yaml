@@ -1,0 +1,19 @@
+id: vague
+description: Backend candidate who stays abstract on arrays, pointers, hashing, and systems.
+track:
+  type: company
+  subject: Backend engineer arrays two pointers hashing system basics
+  company: Northwind
+answers:
+  - text: Arrays are just a way to store things in order and you can get to them.
+    intent: vague
+  - text: Two pointers is a technique people use when they want to go through a list faster.
+    intent: vague
+  - text: Hashing is about putting keys somewhere so lookup is quicker I think.
+    intent: vague
+  - text: A tree is a structure with branches and you search it by going down.
+    intent: vague
+  - text: Graphs are nodes and connections and you walk them until you find the thing.
+    intent: vague
+  - text: Systems are about servers and requests and making sure they do not fall over.
+    intent: vague

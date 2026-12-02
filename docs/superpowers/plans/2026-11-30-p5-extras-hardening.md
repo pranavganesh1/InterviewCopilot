@@ -57,7 +57,7 @@
 - `class EvalReport(BaseModel): alias; profile; candidate; scores: dict[str,float]; errors: list[str]`. Unknown profile/alias → report with `errors` and zero scores; others continue.
 - Admin page section (Task 7) shows latest eval results.
 
-- [ ] Steps: failing tests (`test_scoring_functions` with hand-built runs, `test_run_eval_with_mock_completes`, `test_unknown_profile_reported_as_error`, `test_cli_writes_json` via subprocess with `LLM_MODE=mock`) → implement → PASS → commit `feat(evals): scripted-candidate quality checks per model and profile`.
+- [x] Steps: failing tests (`test_scoring_functions` with hand-built runs, `test_run_eval_with_mock_completes`, `test_unknown_profile_reported_as_error`, `test_cli_writes_json` via subprocess with `LLM_MODE=mock`) → implement → PASS → commit `feat(evals): scripted-candidate quality checks per model and profile`.
 
 ### Task 3: Answer-pattern coaching
 

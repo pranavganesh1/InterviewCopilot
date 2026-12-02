@@ -2,7 +2,7 @@
 
 from app.analytics._consumer import consume_batch, ensure_analytics_collection
 from app.analytics._emit import emit
-from app.analytics._rollup import rollup_day
+from app.analytics._rollup import rollup_day, rows_from_eval_reports
 from app.analytics.contracts import AnalyticsEvent, EventName
 
 __all__ = [
@@ -12,4 +12,5 @@ __all__ = [
     "emit",
     "ensure_analytics_collection",
     "rollup_day",
+    "rows_from_eval_reports",
 ]

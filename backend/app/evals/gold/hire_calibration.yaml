@@ -1,0 +1,65 @@
+sessions:
+  - id: all-met
+    expected: strong_hire
+    is_flat: false
+    nodes: &six
+      - {id: arrays, name: Arrays, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+      - {id: two-pointers, name: Two pointers, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+      - {id: hash-maps, name: Hash maps, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+      - {id: trees, name: Trees, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+      - {id: graphs, name: Graphs, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+      - {id: system-basics, name: System basics, area: Backend, bar_depth: 2, weight: 1, origin: authored}
+    states: &met
+      arrays: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      two-pointers: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      hash-maps: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      trees: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      graphs: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      system-basics: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+  - id: mixed-hire
+    expected: hire
+    is_flat: false
+    nodes: *six
+    states:
+      arrays: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      two-pointers: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      hash-maps: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      trees: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      graphs: {depth_estimate: 1.2, confidence: 0.6, attempts: 2}
+      system-basics: {depth_estimate: 1.2, confidence: 0.6, attempts: 2}
+  - id: all-partial
+    expected: lean_no
+    is_flat: false
+    nodes: *six
+    states:
+      arrays: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+      two-pointers: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+      hash-maps: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+      trees: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+      graphs: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+      system-basics: {depth_estimate: 1.0, confidence: 0.6, attempts: 1}
+  - id: all-miss
+    expected: no_hire
+    is_flat: false
+    nodes: *six
+    states:
+      arrays: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+      two-pointers: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+      hash-maps: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+      trees: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+      graphs: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+      system-basics: {depth_estimate: 0.2, confidence: 0.2, attempts: 1}
+  - id: flat-track
+    expected: insufficient_evidence
+    is_flat: true
+    nodes:
+      - {id: arrays, name: Arrays, area: Backend, bar_depth: 2, weight: 1, origin: flat}
+    states:
+      arrays: {depth_estimate: 3, confidence: 0.9, attempts: 2}
+  - id: thin-coverage
+    expected: insufficient_evidence
+    is_flat: false
+    nodes: *six
+    states:
+      arrays: {depth_estimate: 3, confidence: 0.8, attempts: 2}
+      two-pointers: {depth_estimate: 3, confidence: 0.8, attempts: 2}
