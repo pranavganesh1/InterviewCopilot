@@ -640,6 +640,7 @@ erDiagram
   session. Deleting a user removes the dependent rows; archiving a track hides it without deleting
   its briefs, sessions, or reports.
 - Session turns are ordered by `turn_index`, which is assigned per session.
+- Explorative sessions add `interview_sessions.engine`, `concept_state`, `agenda`, and `hire_signal`. `concept_nodes` stores the track graph. `session_metrics` and `user_concept_mastery` are admin-only rollups written when an explorative session completes. `hire_signal` never appears on candidate JSON.
 
 ### 8.3 MongoDB collections
 
@@ -971,6 +972,8 @@ sequenceDiagram
     API-->>UI: turn payload
 ```
 
+New sessions with the explorative interviewer flag on skip this legacy interviewer call. The turn engine evaluates the answer, updates per-concept confidence, chooses a move, and persists that state in the same transaction. Sessions whose `concept_state` is null stay on the loop above.
+
 **The turn contract.** One request returns:
 
 - the evaluation of the answer just given (coverage, strengths, gaps, detail),
@@ -1076,6 +1079,16 @@ answer, and the report can distinguish unaided performance from assisted perform
 A persona changes **tone, probe angle, and mild slot ordering** — never scoring, rubric, question
 count, or dedupe rules. This is enforced by keeping personas as prompt/metadata inputs rather than
 policy branches.
+
+### 11.8 Concept graph, confidence and hire signal
+
+The session state machine in §11.3 is unchanged: a session is still `in_progress`, then `completed` or `aborted`. What changes is how the next question is chosen.
+
+1. Track authoring writes a concept graph (or a flat fallback) onto the brief and into `concept_nodes`.
+2. Session start builds a soft agenda from bar depth, weak concepts, and revision due dates. The opening question is the seed for the opening concept. No model call.
+3. Each answer updates confidence in code. Vague answers stay shallow. Three turns on one concept force a neighbour. A wrap is refused while required concepts are still uncovered and at least 20% of the time remains.
+4. Completion computes a code-only hire signal for admins, writes `session_metrics`, and blends mastery (`0.6` session + `0.4` previous).
+5. Guided completed sessions can show a concept-confidence summary. Strict sessions and candidates never receive the verdict.
 
 ---
 

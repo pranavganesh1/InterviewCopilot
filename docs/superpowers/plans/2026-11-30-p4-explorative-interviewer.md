@@ -276,6 +276,6 @@
 
 ### Task 16: Plan 4 close-out
 
-- [ ] All checks green (INDEX rule 11). End-to-end smoke in mock mode: `LLM_MODE=mock`, create a company track → brief + concept graph ready → start strict session → 5 turns → complete → admin insight shows path and verdict; guided session shows summary. Script it as `backend/scripts/explorative_smoke.py` (uses ASGI client) and run it.
-- [ ] Update `docs/HLD DOC.md` §11 (new turn loop diagram, state machine unchanged, new §11.8 "Concept graph, confidence and hire signal") and §8 data model.
-- [ ] READMEs for all new modules. "Plan 4 done" in PROGRESS.md; commit `docs: plan 4 progress`.
+- [x] All checks green (INDEX rule 11). End-to-end smoke in mock mode: `LLM_MODE=mock`, create a company track → brief + concept graph ready → start strict session → 5 turns → complete → admin insight shows path and verdict; guided session shows summary. Script it as `backend/scripts/explorative_smoke.py` (uses ASGI client) and run it.
+- [x] Update `docs/HLD DOC.md` §11 (new turn loop diagram, state machine unchanged, new §11.8 "Concept graph, confidence and hire signal") and §8 data model.
+- [x] READMEs for all new modules. "Plan 4 done" in PROGRESS.md; commit `docs: plan 4 progress`.
