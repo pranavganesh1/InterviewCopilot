@@ -34,6 +34,8 @@ NEW_MODULES = [
     "app/onboarding/deep_dive",
     "app/interview/concept_graph",
     "app/interview/concept_graph/core",
+    "app/interview/confidence",
+    "app/interview/hire_signal",
 ]
 
 

@@ -106,8 +106,8 @@
   ```
 - `def apply_updates(states: dict[str, ConceptConfidence], updates: list[ConceptUpdate], **kw) -> dict[str, ConceptConfidence]` (unknown concept ids create fresh states).
 
-- [ ] **Step 1: Failing tests** (exact numbers): `test_first_evidenced_depth3` (depth_estimate 3.0, confidence ≈ 1-e^(-1/1.5) = 0.4866 ± 1e-3), `test_vague_caps_depth_and_low_weight` (vague depth 3 → estimate 1.0, confidence ≈ 0.2343), `test_three_vague_answers_stay_low` (confidence < 0.6, depth ≤ 1), `test_unquoted_weight`, `test_quote_not_in_answer_counts_as_unquoted`, `test_assisted_halves_weight`, `test_contradiction_penalty`, `test_confidence_capped_095`, `test_evidence_list_keeps_last_6`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(confidence): pure per-concept confidence model`.
+- [x] **Step 1: Failing tests** (exact numbers): `test_first_evidenced_depth3` (depth_estimate 3.0, confidence ≈ 1-e^(-1/1.5) = 0.4866 ± 1e-3), `test_vague_caps_depth_and_low_weight` (vague depth 3 → estimate 1.0, confidence ≈ 0.2343), `test_three_vague_answers_stay_low` (confidence < 0.6, depth ≤ 1), `test_unquoted_weight`, `test_quote_not_in_answer_counts_as_unquoted`, `test_assisted_halves_weight`, `test_contradiction_penalty`, `test_confidence_capped_095`, `test_evidence_list_keeps_last_6`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(confidence): pure per-concept confidence model`.
 
 ### Task 5: `interview/hire_signal` (pure)
 

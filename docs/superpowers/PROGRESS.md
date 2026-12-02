@@ -63,3 +63,4 @@ Plan 3 done
 - [x] Task 1 concept graph contracts and pure core
 - [x] Task 2 concept graph authoring, rows, and vectors
 - [x] Task 3 background backfill and vector reindex
+- [x] Task 4 per-concept confidence model
