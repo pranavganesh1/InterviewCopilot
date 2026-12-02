@@ -61,3 +61,5 @@ Plan 3 done
 ## Plan 4 — Explorative interviewer
 
 - [x] Task 1 concept graph contracts and pure core
+- [x] Task 2 concept graph authoring, rows, and vectors
+- [x] Task 3 background backfill and vector reindex

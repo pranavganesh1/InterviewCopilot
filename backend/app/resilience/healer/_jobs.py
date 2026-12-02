@@ -212,6 +212,9 @@ async def heal_once(now: datetime | None = None) -> HealReport:
             await _heal_reports(db, moment, report)
             await _heal_evals(db, moment, report)
             await _heal_vectors(db, report)
+            from app.interview.concept_graph import BACKFILL_PER_TICK, enqueue_backfill
+
+            await enqueue_backfill(db, batch=BACKFILL_PER_TICK)
     except Exception as exc:
         log.warning("healer_pass_failed", module="resilience.healer", error=type(exc).__name__)
     log.info(

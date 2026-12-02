@@ -64,8 +64,8 @@
 
 **Authoring prompt requirements (put in the template):** 10–20 nodes covering the brief's question areas; edges capture natural interviewer jumps (e.g. arrays → two pointers → sliding window); `bar_depth` reflects **what this company/role actually requires** — use company + JD + role seniority from the track; topics clearly beyond the bar get `bar_depth 0` or `1` (e.g. a company that only needs two pointers: sliding window `bar_depth 1`); 2–3 seed questions per node personalised with the candidate snapshot where natural; `weight` 2–3 for core competencies. For `topic` tracks without company: bar from the brief's difficulty/seniority (`foundational` → 1–2, `advanced` → 2–3).
 
-- [ ] **Step 1: Failing tests** (mock LLM): `test_authoring_stores_graph_in_brief_and_rows`, `test_authoring_failure_stores_flat_graph_and_incident`, `test_company_bar_respected_in_payload` (assert the LLM payload contains company, jd excerpt ≤ 1,500 chars, seniority), `test_load_graph_prefers_brief_then_flat`, `test_index_graph_vectors_called` (fake store), `test_existing_track_tests_green` (`tests/test_tracks.py tests/test_question_bank.py tests/test_domain_profile.py`).
-- [ ] **Step 2:** FAIL → implement → migrate → PASS → commit `feat(track-creator): author concept graph with company bar and seeds`.
+- [x] **Step 1: Failing tests** (mock LLM): `test_authoring_stores_graph_in_brief_and_rows`, `test_authoring_failure_stores_flat_graph_and_incident`, `test_company_bar_respected_in_payload` (assert the LLM payload contains company, jd excerpt ≤ 1,500 chars, seniority), `test_load_graph_prefers_brief_then_flat`, `test_index_graph_vectors_called` (fake store), `test_existing_track_tests_green` (`tests/test_tracks.py tests/test_question_bank.py tests/test_domain_profile.py`).
+- [x] **Step 2:** FAIL → implement → migrate → PASS → commit `feat(track-creator): author concept graph with company bar and seeds`.
 
 ### Task 3: Backfill existing tracks + concept reindex job
 
@@ -77,8 +77,8 @@
 
 **Rules:** `backfill_one` only authors the concept graph (not a whole new brief) via `author_concept_graph` with the existing brief; writes a new `interview_briefs` version only if the brief content schema requires it (prefer updating `content["concept_graph"]` in place on the latest brief row with a JSONB merge). Idempotent: `graph_status == "ready"` → `skipped`.
 
-- [ ] **Step 1: Failing tests:** `test_enqueue_marks_queued_and_publishes`, `test_backfill_one_sets_ready`, `test_backfill_one_idempotent`, `test_backfill_failure_sets_failed_after_max_heals`, `test_archived_tracks_not_backfilled`, `test_reindex_all_pages`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(concept-graph): background backfill and vector reindex`.
+- [x] **Step 1: Failing tests:** `test_enqueue_marks_queued_and_publishes`, `test_backfill_one_sets_ready`, `test_backfill_one_idempotent`, `test_backfill_failure_sets_failed_after_max_heals`, `test_archived_tracks_not_backfilled`, `test_reindex_all_pages`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(concept-graph): background backfill and vector reindex`.
 
 ### Task 4: `interview/confidence` (pure)
 

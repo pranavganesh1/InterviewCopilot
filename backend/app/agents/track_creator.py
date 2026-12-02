@@ -118,6 +118,7 @@ class InterviewBriefContent(BaseModel):
     question_bank: list[BankQuestion] = Field(default_factory=list)
     domain_profile: DomainProfileIn | None = None
     clarification_message: str = ""
+    concept_graph: dict | None = None
 
 
 class TrackCreatorState(TypedDict, total=False):

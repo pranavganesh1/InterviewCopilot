@@ -1,3 +1,4 @@
+import contextlib
 import uuid
 from datetime import UTC, datetime
 
@@ -158,11 +159,20 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
         await db.rollback()
         raise
 
+    from app.interview.concept_graph import author_concept_graph, index_graph_vectors, save_graph
+
+    graph = await author_concept_graph(content, track, prep_context)
+    content = {**content, "concept_graph": graph.model_dump(mode="json", by_alias=True)}
     brief = InterviewBrief(track_id=track.id, version=1, content=content)
     db.add(brief)
+    await db.flush()
+    await save_graph(db, track.id, brief.id, graph)
     track.brief_status = "ready"
+    track.graph_status = "ready"
     await db.commit()
     await db.refresh(brief)
+    with contextlib.suppress(Exception):
+        await index_graph_vectors(track.id, graph)
     return {"brief": _brief_dict(brief)}
 
 

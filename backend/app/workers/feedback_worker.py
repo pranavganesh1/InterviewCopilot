@@ -295,6 +295,50 @@ async def process_authoring_event(data: bytes) -> dict:
         return result or {"skipped": True}
 
 
+async def process_graph_backfill_event(data: bytes) -> str:
+    event = json.loads(data)
+    track_id = event.get("track_id")
+    if not track_id:
+        raise PermanentFeedbackError("graph backfill missing track_id")
+    async with SessionFactory() as db:
+        from app.interview.concept_graph import backfill_one
+
+        return await backfill_one(db, uuid.UUID(track_id))
+
+
+async def run_graph_backfill_consumer(nc, stop: asyncio.Event | None = None) -> None:
+    """Author concept graphs for tracks that predate the graph."""
+    js = nc.jetstream()
+    with suppress(Exception):
+        await js.add_stream(
+            StreamConfig(
+                name=events.GRAPH_BACKFILL_STREAM,
+                subjects=[events.GRAPH_BACKFILL_SUBJECT],
+            )
+        )
+    sub = await js.pull_subscribe(events.GRAPH_BACKFILL_SUBJECT, durable="graph-backfill")
+    log.info("graph_backfill_listening", subject=events.GRAPH_BACKFILL_SUBJECT)
+    while stop is None or not stop.is_set():
+        try:
+            msgs = await sub.fetch(batch=1, timeout=5)
+        except TimeoutError:
+            continue
+        except Exception as exc:
+            log.warning("graph_backfill_fetch_error", error=str(exc))
+            await asyncio.sleep(1)
+            continue
+        for msg in msgs:
+            try:
+                await process_graph_backfill_event(msg.data)
+                await msg.ack()
+            except Exception as exc:
+                log.error("graph_backfill_error", error=str(exc)[:200])
+                await msg.nak(delay=30)
+            from app.interview.concept_graph import BACKFILL_SPACING_S
+
+            await asyncio.sleep(BACKFILL_SPACING_S)
+
+
 async def run_authoring_consumer(nc, stop: asyncio.Event | None = None) -> None:
     """Subscribe to track-authoring.jobs and process brief authoring requests."""
     js = nc.jetstream()
@@ -469,6 +513,8 @@ async def run_worker() -> None:
             tasks.append(catch_up_task)
     if "authoring_consumer" in names:
         tasks.append(asyncio.create_task(run_authoring_consumer(nc, stop)))
+    if "graph_backfill_consumer" in names:
+        tasks.append(asyncio.create_task(run_graph_backfill_consumer(nc, stop)))
     if "healer" in names:
         tasks.append(asyncio.create_task(run_healer(stop)))
     if "analytics_consumer" in names:

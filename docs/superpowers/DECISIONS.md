@@ -22,3 +22,4 @@
 - [P2 T5] The untrusted-data rule is prepended to every prompt template and the default snapshots were regenerated, because Task 5 requires the line in every template and Task 3 snapshots must match the rendered text.
 - [P2 T7] `--mock` runs the smoke against the in-process API. Brief authoring and feedback are invoked directly, because those jobs normally wait on NATS consumers that are not part of the ASGI app.
 - [P3 T1] `prompt_state` only receives Mongo, so the latest resume id is stored beside the dismissal. `set_latest_resume` clears the dismissal when the id changes. Major categories are `project` and `internship`, plus `experience` and `work`.
+- [P4 T3] Graph backfill uses its own JetStream stream `GRAPH_BACKFILL` on subject `tracks.graph_backfill`. The existing `AUTHORING` stream is already bound to `track-authoring.jobs`, and JetStream will not add a second subject without an update that can fail on a live stream.

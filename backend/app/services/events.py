@@ -15,6 +15,8 @@ FEEDBACK_STREAM = "FEEDBACK"
 FEEDBACK_SUBJECT = "feedback.jobs"
 AUTHORING_STREAM = "AUTHORING"
 AUTHORING_SUBJECT = "track-authoring.jobs"
+GRAPH_BACKFILL_SUBJECT = "tracks.graph_backfill"
+GRAPH_BACKFILL_STREAM = "GRAPH_BACKFILL"
 
 # Fail fast when NATS is down (Docker not started) instead of hanging.
 _NATS_CONNECT_TIMEOUT_S = 5
@@ -49,6 +51,24 @@ async def publish_track_authoring_job(track_id, user_id) -> None:
         body=json.dumps(event).encode(),
         log_event="track_authoring_published",
         fail_event="track_authoring_publish_failed",
+        fields={"track_id": event["track_id"]},
+    )
+
+
+async def publish_graph_backfill(track_id) -> None:
+    """Queue concept-graph authoring for one existing track."""
+    event = {
+        "event_id": str(uuid.uuid4()),
+        "event_type": "tracks.graph_backfill",
+        "track_id": str(track_id),
+        "occurred_at": datetime.now(UTC).isoformat(),
+    }
+    await _publish_job(
+        subject=GRAPH_BACKFILL_SUBJECT,
+        stream=GRAPH_BACKFILL_STREAM,
+        body=json.dumps(event).encode(),
+        log_event="graph_backfill_published",
+        fail_event="graph_backfill_publish_failed",
         fields={"track_id": event["track_id"]},
     )
 

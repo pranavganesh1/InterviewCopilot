@@ -19,7 +19,7 @@ class WorkerRole(StrEnum):
 
 _TASKS: dict[WorkerRole, list[str]] = {
     WorkerRole.FEEDBACK: ["feedback_consumer", "feedback_catch_up"],
-    WorkerRole.AUTHORING: ["authoring_consumer"],
+    WorkerRole.AUTHORING: ["authoring_consumer", "graph_backfill_consumer"],
     WorkerRole.HEALER: ["healer"],
     WorkerRole.ANALYTICS: ["analytics_consumer", "analytics_rollup"],
 }

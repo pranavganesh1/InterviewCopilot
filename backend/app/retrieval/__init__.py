@@ -84,6 +84,59 @@ async def delete_where(collection: str, filters: dict) -> None:
     await _guarded(store.delete_where(collection, filters))
 
 
+async def reindex_all(page_size: int = 200) -> int:
+    """Page concept nodes and vault items back into the vector store."""
+    from sqlalchemy import select
+
+    from app.db.sqlalchemy import SessionFactory
+    from app.models.concept import ConceptNodeRow
+    from app.models.vault import VaultItem
+
+    stored = 0
+    async with SessionFactory() as db:
+        for model in (ConceptNodeRow, VaultItem):
+            offset = 0
+            while True:
+                rows = (
+                    (await db.execute(select(model).offset(offset).limit(page_size)))
+                    .scalars()
+                    .all()
+                )
+                if not rows:
+                    break
+                docs = [_reindex_doc(row) for row in rows]
+                await upsert(docs)
+                stored += len(docs)
+                if len(rows) < page_size:
+                    break
+                offset += page_size
+    return stored
+
+
+def _reindex_doc(row):
+    from app.retrieval.contracts import VectorDoc
+
+    if hasattr(row, "node_id"):
+        return VectorDoc(
+            id=f"{row.track_id}:{row.node_id}",
+            collection="concepts",
+            text=row.name,
+            payload={
+                "track_id": str(row.track_id),
+                "node_id": row.node_id,
+                "key": row.key,
+                "area": row.area,
+                "bar_depth": row.bar_depth,
+            },
+        )
+    return VectorDoc(
+        id=str(row.id),
+        collection="vault_items",
+        text=row.title,
+        payload={"user_id": str(row.user_id)},
+    )
+
+
 async def ensure_collections() -> None:
     store = await get_store()
     await _guarded(store.ensure_collections())
