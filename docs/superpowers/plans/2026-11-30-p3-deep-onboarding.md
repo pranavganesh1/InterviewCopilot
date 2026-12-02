@@ -83,8 +83,8 @@
 - After commit: `upsert_vault_vectors` (failures → resilience incident, never raise).
 - Answers longer than 2,000 chars are truncated **only** in the LLM payload.
 
-- [ ] **Step 1: Failing tests:** `test_apply_sets_facet`, `test_apply_appends_existing_facet_and_dedupes`, `test_apply_creates_achievement_item`, `test_apply_ignores_foreign_item_id`, `test_apply_caps_length`, `test_vectors_upserted_after_apply` (fake store), `test_qdrant_down_does_not_fail_apply`.
-- [ ] **Step 2:** FAIL → implement → PASS → `npm run build` → commit `feat(deep-dive): persist enrichments to vault and vector index`.
+- [x] **Step 1: Failing tests:** `test_apply_sets_facet`, `test_apply_appends_existing_facet_and_dedupes`, `test_apply_creates_achievement_item`, `test_apply_ignores_foreign_item_id`, `test_apply_caps_length`, `test_vectors_upserted_after_apply` (fake store), `test_qdrant_down_does_not_fail_apply`.
+- [x] **Step 2:** FAIL → implement → PASS → `npm run build` → commit `feat(deep-dive): persist enrichments to vault and vector index`.
 
 ### Task 4: Lifecycle — start, skip, resume-upload trigger, status API
 

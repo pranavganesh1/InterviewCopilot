@@ -1,5 +1,6 @@
 """Resume deep-dive. Other modules import only from this package."""
 
+from app.onboarding.deep_dive._apply import apply_reply
 from app.onboarding.deep_dive._plan import build_plan, next_question_target
 from app.onboarding.deep_dive._store import (
     get_active,
@@ -32,6 +33,7 @@ __all__ = [
     "FACET_QUESTION_TEMPLATES",
     "Facet",
     "NewAchievement",
+    "apply_reply",
     "build_plan",
     "get_active",
     "handle_message",

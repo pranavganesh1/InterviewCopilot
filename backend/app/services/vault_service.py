@@ -90,6 +90,33 @@ async def create_items(
     return rows
 
 
+async def upsert_vault_vectors(db: AsyncSession, user_id, item_ids: list[str]) -> None:
+    """Embed title, category, and detail text for the caller's items."""
+    from app.retrieval import upsert
+    from app.retrieval.contracts import VectorDoc
+
+    if not item_ids:
+        return
+    wanted = {str(item_id) for item_id in item_ids}
+    rows = await list_items(db, user_id)
+    docs: list[VectorDoc] = []
+    for item in rows:
+        if str(item.id) not in wanted:
+            continue
+        details = item.details or {}
+        values = [str(value) for value in details.values() if str(value).strip()]
+        docs.append(
+            VectorDoc(
+                id=str(item.id),
+                collection="vault_items",
+                text=" ".join([item.title, item.category, *values])[:4000],
+                payload={"user_id": str(user_id), "category": item.category},
+            )
+        )
+    if docs:
+        await upsert(docs)
+
+
 async def list_items(db: AsyncSession, user_id) -> list[VaultItem]:
     result = await db.execute(
         select(VaultItem).where(VaultItem.user_id == user_id).order_by(VaultItem.created_at)

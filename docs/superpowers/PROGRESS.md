@@ -50,3 +50,4 @@ Plan 2 done
 ## Plan 3
 - [x] Task 1: Plan builder and run store
 - [x] Task 2: Deterministic deep-dive turn with LLM extraction
+- [x] Task 3: Persist enrichments to vault and vector index
