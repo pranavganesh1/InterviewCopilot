@@ -111,6 +111,11 @@ def select_entries(
     if profile.user_id is None:  # system call: admin order, admin keys only
         return _walk(admin_order, {}, admin_keys, use_admin_keys=True)
 
+    if not profile.is_admin:
+        # ``local`` points the server at a URL of the user's choosing (SSRF): only an
+        # admin's own credential may do that. A non-admin's stored local credential is
+        # never used, whatever got into the database.
+        user_keys = {name: key for name, key in user_keys.items() if name != _LOCAL}
     access = decide_access(profile, free_onboarding=free_onboarding)
     use_admin = access.may_use_admin_keys or (
         purpose == "onboarding" and access.onboarding_uses_admin_keys

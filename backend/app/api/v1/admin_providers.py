@@ -22,6 +22,8 @@ from app.db.sqlalchemy import get_db
 from app.llm_access import (
     SYSTEM,
     AdminOrderView,
+    configurable_providers,
+    get_access,
     get_admin_order_view,
     requeue_needs_key,
     save_admin_order,
@@ -66,7 +68,10 @@ async def list_global_credentials(
     backend: Any = Depends(_common.get_provider_backend),
 ):
     creds = await backend.list_credentials(db, user_id=None)
-    return {"credentials": [_common.credential_out(c) for c in creds]}
+    return {
+        "credentials": [_common.credential_out(c) for c in creds],
+        "configurable_providers": [p.value for p in configurable_providers(is_admin=True)],
+    }
 
 
 @router.put("/{provider}", response_model=_common.CredentialOut)
@@ -134,6 +139,14 @@ async def upsert_user_credential(
 ):
     await _require_known_user(db, user_id)
     provider_id = _common.validate_provider(backend, provider)
+    if provider_id.value not in {
+        p.value for p in configurable_providers(is_admin=(await get_access(user_id)).is_admin)
+    }:
+        raise AppError(
+            code="provider_admin_only",
+            message="This provider can only be configured on an admin account.",
+            status_code=422,
+        )
     credential = await _common.build_credential(backend, db, provider_id, body, user_id)
     cred = await backend.upsert_credential(db, credential=credential, user_id=user_id)
     _common.audit("provider_key_upserted", provider=provider, scope="user_override")

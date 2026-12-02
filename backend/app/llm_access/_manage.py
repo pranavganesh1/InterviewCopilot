@@ -53,6 +53,13 @@ log = structlog.get_logger(module="llm_access")
 MAX_ORDER_ENTRIES = 10
 
 
+def configurable_providers(*, is_admin: bool) -> list[ProviderId]:
+    """Providers a caller may save credentials for. ``local`` (a server at a URL of the
+    caller's choosing) is admin-only: a user-chosen URL would make the backend fetch
+    arbitrary internal addresses."""
+    return [p for p in ProviderId if p is not ProviderId.LOCAL or is_admin]
+
+
 async def get_user_order_view(user_id: UUID) -> OrderView:
     """The user's order and the decided facts the profile page renders."""
     async with SessionFactory() as db:
@@ -63,7 +70,7 @@ async def get_user_order_view(user_id: UUID) -> OrderView:
     can_use_admin = profile.is_admin or profile.is_paid
     selectable = [
         provider
-        for provider in ProviderId
+        for provider in configurable_providers(is_admin=profile.is_admin)
         if can_use_admin or _usable(provider.value, own_keys.get(provider.value))
     ]
     usable = select_entries(
@@ -87,6 +94,13 @@ async def get_user_order_view(user_id: UUID) -> OrderView:
 async def save_user_order(user_id: UUID, entries: list[OrderEntry]) -> OrderView:
     """Replace the user's order, resume their stalled jobs, and return the new view."""
     _check_entries(entries)
+    allowed = set((await get_user_order_view(user_id)).selectable_providers)
+    if any(entry.provider not in allowed for entry in entries):
+        raise AppError(
+            code="provider_not_selectable",
+            message="Add a key for that provider before using it in your model order.",
+            status_code=422,
+        )
     await save_order(user_id, entries)
     await requeue_needs_key(user_id)
     return await get_user_order_view(user_id)

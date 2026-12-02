@@ -214,8 +214,10 @@ def test_entry_without_key_skipped():
 
 
 def test_local_entry_needs_base_url_not_key():
+    admin = AccessProfile(user_id=UID, is_admin=True)  # only admins may point at a URL
     material = KeyMaterial(api_key=None, base_url="http://h:11434/v1")
     out = _select(
+        admin,
         user_order=[OrderEntry(provider="local", model="llama3.1:8b")],
         user_keys={"local": material},
     )
@@ -226,6 +228,7 @@ def test_local_entry_needs_base_url_not_key():
     # No base URL -> unusable, even with a key.
     assert (
         _select(
+            admin,
             user_order=[OrderEntry(provider="local", model="m")],
             user_keys={"local": KeyMaterial(api_key="k", base_url=None)},
         )
@@ -324,5 +327,16 @@ def test_default_order_never_uses_admin_keys_and_respects_an_explicit_order():
 def test_local_key_without_a_base_url_is_not_a_default_route():
     out = _select(user_keys={"local": KeyMaterial(api_key="k", base_url=None)})
     assert out == []
-    out = _select(user_keys={"local": KeyMaterial(base_url="http://h/v1")})
+    admin = AccessProfile(user_id=UID, is_admin=True)
+    out = _select(admin, user_keys={"local": KeyMaterial(base_url="http://h/v1")})
     assert (out[0].litellm_model, out[0].api_base) == ("openai/llama3.1:8b", "http://h/v1")
+
+
+def test_a_non_admins_local_credential_is_ignored_but_an_admins_is_used():
+    local = {"local": KeyMaterial(base_url="http://h/v1")}
+    order = [OrderEntry(provider="local", model="m")]
+    assert _select(user_order=order, user_keys=local) == []
+    assert _select(user_keys=local) == []  # nor as an implicit default route
+    admin = AccessProfile(user_id=UID, is_admin=True)
+    out = _select(admin, user_order=order, user_keys=local)
+    assert (out[0].litellm_model, out[0].api_base) == ("openai/m", "http://h/v1")

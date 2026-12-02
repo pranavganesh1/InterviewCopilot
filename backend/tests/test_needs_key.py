@@ -418,27 +418,29 @@ async def test_a_users_rejected_key_opens_no_admin_incident():
     from app.gateway.llm import LLMCause, LLMGatewayError
     from app.resilience.incidents import list_incidents, record
 
-    before = len(await list_incidents(module="needs_key_test_user"))
+    tag = uuid.uuid4().hex[:8]
+    module = f"needs_key_test_{tag}"
+    before = len(await list_incidents(module=module))
     user_error = LLMGatewayError("HTTP 401", cause=LLMCause.auth_failed, key_source="user")
     admin_error = LLMGatewayError("HTTP 401", cause=LLMCause.auth_failed, key_source="admin")
     await record(
         "BRIEF_AUTHORING",
-        "needs_key_test_user",
+        module,
         "auth",
         entity=None,
         error=user_error,
         exhausted=True,
     )
-    assert len(await list_incidents(module="needs_key_test_user")) == before
+    assert len(await list_incidents(module=module)) == before
     await record(
         "BRIEF_AUTHORING",
-        "needs_key_test_user",
+        module,
         "auth",
         entity=None,
         error=admin_error,
         exhausted=True,
     )
-    assert len(await list_incidents(module="needs_key_test_user")) == before + 1
+    assert len(await list_incidents(module=module)) == before + 1
 
 
 async def test_gateway_marks_whose_key_failed(monkeypatch):

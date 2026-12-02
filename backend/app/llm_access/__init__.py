@@ -14,6 +14,7 @@ from ._load import (
 )
 from ._manage import (
     MAX_ORDER_ENTRIES,
+    configurable_providers,
     get_admin_order_view,
     get_free_onboarding,
     get_user_order_view,
@@ -48,6 +49,7 @@ from .contracts import (
 )
 
 __all__ = [
+    "configurable_providers",
     "update_user_access",
     "set_free_onboarding",
     "save_user_order",

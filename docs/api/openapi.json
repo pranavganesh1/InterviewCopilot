@@ -351,6 +351,14 @@
       },
       "CredentialListOut": {
         "properties": {
+          "configurable_providers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Configurable Providers",
+            "type": "array"
+          },
           "credentials": {
             "items": {
               "$ref": "#/components/schemas/CredentialOut"

@@ -132,15 +132,14 @@ async def test_disabled_credential_is_ignored():
 
 
 async def test_keyless_local_provider_resolves_with_base_url():
-    uid = await _user()
-    async with SessionFactory() as db:
+    async with SessionFactory() as db:  # the admin's global local server
         await upsert_credential(
             db,
             credential=ProviderCredential(provider="local", base_url="http://h:11434/v1"),
-            user_id=uid,
+            user_id=None,
         )
-    await save_order(uid, [OrderEntry(provider="local", model="llama3.1:8b")])
-    chain = await resolve_chain(uid)
+    await save_order(None, [OrderEntry(provider="local", model="llama3.1:8b")])
+    chain = await resolve_chain(SYSTEM)
     assert chain[0].litellm_model == "openai/llama3.1:8b"
     assert chain[0].api_base == "http://h:11434/v1"
     assert chain[0].api_key is None

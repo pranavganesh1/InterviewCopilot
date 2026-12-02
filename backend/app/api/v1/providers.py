@@ -26,6 +26,8 @@ from app.core.logging import get_logger
 from app.db.sqlalchemy import get_db
 from app.llm_access import (
     OrderView,
+    configurable_providers,
+    get_access,
     get_user_order_view,
     requeue_needs_key,
     resolve_single,
@@ -74,6 +76,8 @@ class CredentialOut(BaseModel):
 
 class CredentialListOut(BaseModel):
     credentials: list[CredentialOut]
+    # Decided by the backend: the providers this caller may save a credential for.
+    configurable_providers: list[str] = []
 
 
 class CredentialUpsertIn(BaseModel):
@@ -337,6 +341,12 @@ async def run_probe(
             raise AppError(
                 code="credential_not_found", message="Credential not found", status_code=404
             )
+        if not base_url.lower().startswith(("http://", "https://")):
+            raise AppError(
+                code="invalid_base_url",
+                message="A base URL starting with http:// or https:// is required",
+                status_code=422,
+            )
         return await probe(provider=provider, api_key=key, base_url=base_url)
     if body.api_key:
         key = validate_key(backend, provider_id, body.api_key)
@@ -363,6 +373,18 @@ def connection_result(provider: str, result: Any) -> TestResultOut:
     )
 
 
+async def _require_configurable(user: User, provider_id: Any) -> None:
+    """Refuse a provider this user may not configure (``local`` is admin-only)."""
+    access = await get_access(user.id)
+    allowed = configurable_providers(is_admin=access.is_admin)
+    if str(getattr(provider_id, "value", provider_id)) not in {p.value for p in allowed}:
+        raise AppError(
+            code="provider_admin_only",
+            message="This provider can only be configured by an admin.",
+            status_code=403,
+        )
+
+
 @router.get("/me", response_model=CredentialListOut)
 async def list_my_credentials(
     user: User = Depends(get_current_user),
@@ -370,7 +392,13 @@ async def list_my_credentials(
     backend: Any = Depends(get_provider_backend),
 ):
     creds = await backend.list_credentials(db, user_id=user.id)
-    return {"credentials": [credential_out(c) for c in creds]}
+    access = await get_access(user.id)
+    return {
+        "credentials": [credential_out(c) for c in creds],
+        "configurable_providers": [
+            p.value for p in configurable_providers(is_admin=access.is_admin)
+        ],
+    }
 
 
 @router.get("/me/order", response_model=OrderView)
@@ -431,6 +459,7 @@ async def upsert_my_credential(
     backend: Any = Depends(get_provider_backend),
 ):
     provider_id = validate_provider(backend, provider)
+    await _require_configurable(user, provider_id)
     credential = await build_credential(backend, db, provider_id, body, user.id)
     cred = await backend.upsert_credential(db, credential=credential, user_id=user.id)
     audit("provider_key_upserted", provider=provider, scope="user", enabled=body.enabled)
@@ -466,6 +495,7 @@ async def test_my_credential(
     probe: Any = Depends(get_connection_probe),
 ):
     provider_id = validate_provider(backend, provider)
+    await _require_configurable(user, provider_id)
     result = await run_probe(backend, db, probe, provider, provider_id, body, user.id)
     response = connection_result(provider, result)
     audit("provider_connection_tested", provider=provider, scope="user", ok=response.ok)

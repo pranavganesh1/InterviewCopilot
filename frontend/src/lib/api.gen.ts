@@ -1788,6 +1788,11 @@ export interface components {
         };
         /** CredentialListOut */
         CredentialListOut: {
+            /**
+             * Configurable Providers
+             * @default []
+             */
+            configurable_providers: string[];
             /** Credentials */
             credentials: components["schemas"]["CredentialOut"][];
         };
