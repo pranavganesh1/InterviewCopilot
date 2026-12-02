@@ -43,6 +43,8 @@ NEW_MODULES = [
     "app/evals",
     "app/interview/answer_patterns",
     "app/interview/answer_patterns/detectors",
+    "app/interview/revision",
+    "app/interview/revision/scheduler",
 ]
 
 

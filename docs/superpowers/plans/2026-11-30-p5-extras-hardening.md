@@ -80,7 +80,7 @@
 
 **Interfaces (pure scheduler):** `INTERVALS_DAYS = (1, 3, 7, 14)`; `def next_review(confidence: float, depth: float, step: int, now: datetime) -> tuple[datetime | None, int]` — if `confidence < 0.6 or depth < 1.5` → schedule at `INTERVALS_DAYS[min(step, 3)]` and `step+1`; if the concept is now strong (`confidence ≥ 0.7 and depth ≥ 2`) and it was due → clear (`None`, step 0); add `revision_step int default 0` column to `user_concept_mastery` (migration). Service: `due_concepts(db, user_id, now) -> list[DueConcept]`; injection rule: a due key goes to a track whose graph contains the same `concept_key` (prefer the track it came from if active; skip archived; else skip).
 
-- [ ] Steps: failing tests (`test_intervals_progression`, `test_strong_clears_schedule`, `test_due_injected_as_revision_entries`, `test_archived_track_skipped`, `test_dashboard_card`) → implement → migrate → PASS → notification `revision_due` (no-op backend) → commit `feat(revision): spaced revision of weak concepts`.
+- [x] Steps: failing tests (`test_intervals_progression`, `test_strong_clears_schedule`, `test_due_injected_as_revision_entries`, `test_archived_track_skipped`, `test_dashboard_card`) → implement → migrate → PASS → notification `revision_due` (no-op backend) → commit `feat(revision): spaced revision of weak concepts`.
 
 ### Task 5: Data deletion cascade
 

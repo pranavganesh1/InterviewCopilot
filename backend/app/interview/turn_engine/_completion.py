@@ -1,6 +1,7 @@
 """Hire signal, metrics and mastery when an explorative session completes."""
 
 import contextlib
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
@@ -140,6 +141,8 @@ async def _roll_mastery(
     db, session, graph: ConceptGraph, states: dict[str, ConceptConfidence]
 ) -> None:
     by_id = {node.id: node for node in graph.nodes}
+    now = datetime.now(UTC)
+    scheduled: list[str] = []
     for concept_id, state in states.items():
         if state.attempts <= 0:
             continue
@@ -149,24 +152,44 @@ async def _roll_mastery(
         key = concept_key(node.name)
         row = await db.get(UserConceptMastery, (session.user_id, key))
         if row is None:
-            db.add(
-                UserConceptMastery(
-                    user_id=session.user_id,
-                    concept_key=key,
-                    track_id=session.track_id,
-                    depth_estimate=state.depth_estimate,
-                    confidence=state.confidence,
-                    sessions=1,
-                    last_session_id=session.id,
-                )
+            row = UserConceptMastery(
+                user_id=session.user_id,
+                concept_key=key,
+                track_id=session.track_id,
+                depth_estimate=state.depth_estimate,
+                confidence=state.confidence,
+                sessions=1,
+                last_session_id=session.id,
+                revision_step=0,
             )
-            continue
-        row.depth_estimate = 0.6 * state.depth_estimate + 0.4 * row.depth_estimate
-        row.confidence = 0.6 * state.confidence + 0.4 * row.confidence
-        row.sessions += 1
-        row.last_session_id = session.id
-        row.track_id = session.track_id
+            db.add(row)
+        else:
+            row.depth_estimate = 0.6 * state.depth_estimate + 0.4 * row.depth_estimate
+            row.confidence = 0.6 * state.confidence + 0.4 * row.confidence
+            row.sessions += 1
+            row.last_session_id = session.id
+            row.track_id = session.track_id
+        _schedule(row, now, scheduled)
     await db.flush()
+    from app.interview.revision import notify_revision_due
+
+    await notify_revision_due(session.user_id, scheduled)
+
+
+def _schedule(row, now: datetime, scheduled: list[str]) -> None:
+    from app.interview.revision import next_review
+
+    confidence = float(row.confidence or 0)
+    depth = float(row.depth_estimate or 0)
+    due, step = next_review(confidence, depth, int(row.revision_step or 0), now)
+    if confidence >= 0.7 and depth >= 2:
+        row.next_review_at = None
+        row.revision_step = 0
+        return
+    if confidence < 0.6 or depth < 1.5:
+        row.next_review_at = due
+        row.revision_step = step
+        scheduled.append(row.concept_key)
 
 
 def _percentile(values: list[int], pct: int) -> int | None:

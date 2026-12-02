@@ -39,6 +39,17 @@ async def get_progression(
     return result
 
 
+@router.get("/me/revision-due")
+async def revision_due(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.interview.revision import due_concepts
+
+    items = await due_concepts(db, user.id)
+    return [item.model_dump(mode="json") for item in items]
+
+
 @router.get("/me/assessments")
 async def list_my_assessments(
     user: User = Depends(get_current_user),
