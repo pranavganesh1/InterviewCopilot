@@ -67,10 +67,12 @@ test("dashboard lists tracks from the API", async ({ page }) => {
     }),
   );
   await page.goto("/");
+  const card = page.locator("article").filter({ hasText: "Backend Engineer Intern" });
   await expect(
-    page.getByRole("button", { name: "Backend Engineer Intern" }),
+    card.getByRole("button", { name: "Backend Engineer Intern" }),
   ).toBeVisible();
   await expect(page.getByText(/Interview prep focused on the/i)).toBeVisible();
+  await expect(card.getByText(/Questions|concepts/)).toHaveCount(0);
 });
 
 test("track detail shows the question bank (M9)", async ({ page }) => {
