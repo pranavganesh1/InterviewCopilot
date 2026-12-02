@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.analytics import emit
+from app import analytics
 from app.interview.concept_graph import ConceptGraph, ConceptNode, concept_key, load_graph
 from app.interview.confidence import ConceptConfidence
 from app.interview.hire_signal import compute
@@ -39,7 +39,7 @@ async def on_session_completed(db, session, *, mongo_db) -> None:
                 error=exc,
                 exhausted=True,
             )
-    emit(
+    analytics.emit(
         "session_completed",
         user_id=str(session.user_id),
         session_id=str(session.id),

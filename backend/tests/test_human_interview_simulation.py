@@ -174,37 +174,57 @@ def test_scenario_b_topic_change_and_short_replies():
 
 @pytest.mark.asyncio
 async def test_scenario_c_live_path_skips_llm_on_idk(monkeypatch):
-    """RC-C1 fix: empty/IDK/short answers skip structured_completion."""
-    from app.agents import interviewer as iv
+    """RC-C1 fix: empty/IDK/short answers in strict mode skip structured_completion."""
+    from types import SimpleNamespace
+
+    from app.interview.agenda import Agenda, AgendaEntry
+    from app.interview.concept_graph import ConceptGraph, ConceptNode
+    from app.interview.turn_engine import ExplorativeDecision, run_explorative_turn
 
     calls: list[str] = []
 
     async def _fake_sc(**kwargs):
         calls.append("llm")
-        return _td(
+        return ExplorativeDecision(
             decision="next_area",
             evaluation={"coverage": "good", "strengths": ["fabricated"], "gaps": []},
             next_question="Would you like to switch to another skill?",
             question_area="Other",
+            move="switch",
+            target_concept="os",
         )
 
-    monkeypatch.setattr(iv, "structured_completion", _fake_sc)
-    out = await iv.run_interviewer_turn(
-        payload={
-            "mode": "strict",
-            "last_answer": "I don't know.",
-            "current_area": "DBMS",
-            "remaining_areas": ["OS"],
-            "turns_in_current_area": 1,
-            "questions_remaining": 8,
-            "asked_questions": ["What is a B+ tree?"],
-        }
+    nodes = [
+        ConceptNode(id="dbms", name="DBMS", area="DBMS", bar_depth=2, weight=1),
+        ConceptNode(id="os", name="OS", area="OS", bar_depth=2, weight=1),
+        ConceptNode(id="n2", name="N2", area="N2", bar_depth=2, weight=1),
+        ConceptNode(id="n3", name="N3", area="N3", bar_depth=2, weight=1),
+        ConceptNode(id="n4", name="N4", area="N4", bar_depth=2, weight=1),
+        ConceptNode(id="n5", name="N5", area="N5", bar_depth=2, weight=1),
+    ]
+    graph = ConceptGraph(nodes=nodes, edges=[])
+    agenda = Agenda(
+        entries=[AgendaEntry(concept_id="os", reason="bar", priority=2)],
+        time_budget_min=60,
+        opening_concept_id="dbms",
+        created_from="graph",
     )
-    assert calls == [], "IDK must not invoke the LLM"
-    assert "idk_answer" in (out.evaluator_checks or [])
-    assert out.evaluation.coverage == "none"
-    assert out.decision == "follow_up"
-    assert "switch to another skill" not in (out.next_question or "").lower()
+
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", _fake_sc)
+    out = await run_explorative_turn(
+        session=SimpleNamespace(id="s", user_id="u"),
+        graph=graph,
+        states={},
+        agenda=agenda,
+        turns=[{"concept_id": "dbms", "question": "What is a B+ tree?"}],
+        last_answer="I don't know.",
+        meta={"current_id": "dbms", "time_left_ratio": 0.8, "mode": "strict"},
+        mongo_db=None,
+    )
+    assert calls == [], "IDK in strict mode must not invoke the LLM"
+    assert out.decision.evaluation.coverage == "none"
+    assert out.decision.decision == "follow_up"
+    assert "switch to another skill" not in (out.decision.next_question or "").lower()
 
 
 def test_scenario_c_idk_policy_strict_and_guided():

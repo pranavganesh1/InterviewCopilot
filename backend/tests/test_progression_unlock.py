@@ -11,7 +11,6 @@ from app.agents.feedback_agent import (
     FeedbackReportContent,
     QuestionEvidence,
 )
-from app.agents.interviewer import TurnDecision
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
@@ -199,16 +198,6 @@ async def test_admin_can_start_guided_when_locked(monkeypatch, clean_users_table
     monkeypatch.setenv("ADMIN_EMAILS", admin_email)
     get_settings.cache_clear()
     try:
-        async def fake_turn(*args, **kwargs):
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
-                decision="next_area",
-                next_question="Walk through hash collisions.",
-                question_area="Hashmaps",
-            )
-
-        monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
-
         admin, admin_track = await _create_track_and_user(email=admin_email)
         student, student_track = await _create_track_and_user()
 

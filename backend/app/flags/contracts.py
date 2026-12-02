@@ -4,7 +4,6 @@ from enum import StrEnum
 
 
 class Flag(StrEnum):
-    EXPLORATIVE_INTERVIEWER = "explorative_interviewer"
     DEEP_DIVE = "deep_dive"
     STREAMING = "streaming"
     QDRANT_RETRIEVAL = "qdrant_retrieval"

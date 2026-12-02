@@ -979,7 +979,7 @@ sequenceDiagram
     API-->>UI: turn payload
 ```
 
-New sessions with the explorative interviewer flag on skip this legacy interviewer call. The turn engine evaluates the answer, updates per-concept confidence, chooses a move, and persists that state in the same transaction. Sessions whose `concept_state` is null stay on the loop above.
+All interview sessions run on the adaptive turn engine (`app/interview/turn_engine`). On start, `start_explorative` generates the opening question per session (falling back to a concept seed on failure or timeout); on each answer, `decide_explorative` evaluates the answer, updates per-concept confidence, chooses a move (including `coach` in guided mode), prevents cross-session repeats, and persists that state in the same transaction.
 
 **The turn contract.** One request returns:
 

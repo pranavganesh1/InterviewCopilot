@@ -1,9 +1,7 @@
 import re
-import time
-from typing import ClassVar, Literal, TypedDict
+from typing import ClassVar, Literal
 from uuid import UUID
 
-from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.agents.question_dedupe import (
@@ -26,18 +24,15 @@ from app.agents.question_quality import (
     strict_praise_violation,
     strip_strict_praise,
 )
-from app.agents.session_pool import least_recent_text, pick_pool_question
+from app.agents.session_pool import pick_pool_question
 from app.agents.user_identity import coerce_user_id
 from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.gateway.llm import llm_model_used
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
 from app.llm_access import LlmNotConfigured
 
 log = get_logger(__name__)
-
-_MAX_REPAIR_ATTEMPTS = 1  # initial call + 1 repair max (force_unique afterward)
 
 PERSONA_BLOCK = """
 Persona (human interviewer):
@@ -339,13 +334,6 @@ class TurnDecision(BaseModel):
         if self.decision != "complete" and not self.question_area.strip():
             raise ValueError("question_area is required unless decision is complete")
         return self
-
-
-class InterviewerState(TypedDict, total=False):
-    payload: dict
-    decision: dict
-    mongo_db: object  # AsyncIOMotorDatabase | None — avoid hard motor dep in TypedDict
-    user_id: UUID | None
 
 
 # Kept for older imports/tests.
@@ -833,35 +821,6 @@ def _known_questions(payload: dict) -> list[str]:
     asked = [q for q in payload.get("asked_questions") or [] if q]
     prior = [q for q in payload.get("prior_track_questions") or [] if q]
     return asked + [q for q in prior if q not in asked]
-
-
-def _prompt_payload(payload: dict) -> dict:
-    """Cap track history before it is sent to the model. Selection still sees it all."""
-    history = [str(q) for q in payload.get("prior_track_questions") or [] if q]
-    areas = [str(area) for area in payload.get("prior_areas") or [] if area]
-    visible = {key: value for key, value in payload.items() if key != "prior_fingerprints"}
-    transcript = list(visible.get("transcript") or [])
-    if len(transcript) > 6:
-        visible["transcript"] = transcript[-6:]
-    bank = list(visible.get("question_bank") or [])
-    if len(bank) > 12:
-        visible["question_bank"] = bank[:12]
-    brief = visible.get("brief")
-    if isinstance(brief, dict):
-        brief = dict(brief)
-        brief_bank = list(brief.get("question_bank") or [])
-        if len(brief_bank) > 12:
-            brief["question_bank"] = brief_bank[:12]
-        visible["brief"] = brief
-    from app.llm.safety import wrap_untrusted
-
-    if visible.get("last_answer"):
-        visible["last_answer"] = wrap_untrusted("answer", str(visible["last_answer"]))
-    return {
-        **visible,
-        "prior_areas": areas[-12:],
-        "prior_track_questions": [q[:140] for q in history[-20:]],
-    }
 
 
 def _known_fingerprints(payload: dict) -> set[tuple[str, ...]]:
@@ -1479,228 +1438,3 @@ async def evaluate_answer_with_meta(
         return _safe_eval_fallback(ev, issues2), checks
     checks.append("repaired")
     return ev, checks
-
-
-async def run_interviewer_turn(
-    *,
-    payload: dict,
-    meta: dict | None = None,
-    mongo_db: object = None,  # AsyncIOMotorDatabase | None
-    user_id: UUID | None = None,
-) -> TurnDecision:
-    """Evaluate candidate answer and generate next question in a single LLM call.
-
-    Avoids sequential 2-call latency overhead while enforcing deterministic guards
-    for empty, idk, or too-short answers.
-    """
-    meta = {**(meta or {}), "agent": "interviewer"}
-    caller_user_id = user_id or coerce_user_id(
-        (meta or {}).get("user_id") or (payload.get("meta") or {}).get("user_id")
-    )
-    mode = payload.get("mode") or "strict"
-    if mode not in ("strict", "guided"):
-        mode = "strict"
-    routed = {**payload, "mode": mode}
-    system = system_prompt_for_mode(mode, payload.get("persona_id"))
-
-    raw_answer = payload.get("last_answer")
-    text_answer = "" if raw_answer is None else str(raw_answer).strip()
-    is_idk = bool(text_answer and _IDK_RE.match(text_answer))
-    min_chars = int(get_settings().eval_min_answer_chars)
-    is_too_short = bool(text_answer and len(text_answer) < min_chars)
-
-    is_code = bool(text_answer and _looks_like_code_answer(payload, text_answer))
-    if is_code:
-        system = f"{system}\n{CODING_STATIC_REVIEW_RULES}"
-    # Project defense: append rules from payload (built in probe.defense_system_rules).
-    defense_extra = (payload.get("defense_instruction") or "").strip()
-    if payload.get("defense_mode") and defense_extra:
-        system = f"{system}\n{defense_extra}"
-
-    def _apply_eval_guards(d: TurnDecision) -> TurnDecision:
-        if not text_answer:
-            return d.model_copy(
-                update={
-                    "evaluation": _empty_evaluation(),
-                    "evaluator_checks": ["empty_answer"],
-                    "rubric_version": RUBRIC_VERSION,
-                }
-            )
-        if is_idk:
-            ev, checks = _guarded_none_evaluation(check="idk_answer")
-            return d.model_copy(
-                update={
-                    "evaluation": ev,
-                    "evaluator_checks": checks,
-                    "rubric_version": RUBRIC_VERSION,
-                }
-            )
-        if is_too_short:
-            ev, checks = _guarded_brief_evaluation(check="too_short_answer")
-            return d.model_copy(
-                update={
-                    "evaluation": ev,
-                    "evaluator_checks": checks,
-                    "rubric_version": RUBRIC_VERSION,
-                }
-            )
-        return d.model_copy(update={"rubric_version": RUBRIC_VERSION})
-
-    turn_started = time.monotonic()
-    # Cheap guards first: do not spend an LLM call on empty / IDK / too-short answers,
-    # except on the opening turn where the LLM is needed to author the first question.
-    is_opening_turn = (
-        payload.get("questions_asked") == 0
-        and not payload.get("current_area")
-        and not payload.get("last_question")
-    ) or (
-        raw_answer is None
-        and not payload.get("current_area")
-        and not payload.get("last_question")
-        and not payload.get("transcript")
-    )
-    if not is_opening_turn and (not text_answer or is_idk or is_too_short):
-        area = (
-            payload.get("current_area") or payload.get("question_area") or "General"
-        ).strip() or "General"
-        if not text_answer:
-            ev, checks = _empty_evaluation(), ["empty_answer"]
-        elif is_idk:
-            ev, checks = _guarded_none_evaluation(check="idk_answer")
-        else:
-            ev, checks = _guarded_brief_evaluation(check="too_short_answer")
-        decision = TurnDecision(
-            evaluation=ev,
-            decision="follow_up",
-            next_question=_simplified_follow_up_question(area, mode=mode),
-            question_area=area,
-            question_type="conceptual",
-            evaluator_checks=checks,
-            rubric_version=RUBRIC_VERSION,
-        )
-        decision = apply_local_policy(decision, routed)
-        log.info(
-            "interviewer_turn_timing",
-            stage="guarded_skip_llm",
-            elapsed_ms=int((time.monotonic() - turn_started) * 1000),
-        )
-        return decision
-
-    from app.resilience import Phase, run_phase
-    from app.resilience.fallbacks import interview_turn_fallback
-
-    async def _attempt(ctx):
-        return await structured_completion(
-            system=system,
-            user_payload=_prompt_payload(routed),
-            schema=TurnDecision,
-            meta=meta,
-            mongo_db=mongo_db,
-            max_tokens=800,
-            max_attempts=1,
-            repair_attempts=1,
-            timeout_s=22.0,
-            ctx=ctx,
-            user_id=caller_user_id,
-        )
-
-    async def _fallback():
-        return interview_turn_fallback(routed)
-
-    phase = Phase.INTERVIEW_OPENING if is_opening_turn else Phase.INTERVIEW_TURN
-    outcome = await run_phase(
-        phase,
-        _attempt,
-        fallback=_fallback,
-        entity={"module": "interview"},
-    )
-    if outcome.ladder_level == "deterministic_fallback":
-        log.info(
-            "interviewer_turn_timing",
-            stage="deterministic_fallback",
-            elapsed_ms=int((time.monotonic() - turn_started) * 1000),
-        )
-        return outcome.value
-    decision = _apply_eval_guards(outcome.value)
-    decision = apply_local_policy(decision, routed)
-    violation = decision_violation(decision, routed)
-    if violation is None:
-        log.info(
-            "interviewer_turn_timing",
-            stage="ok",
-            elapsed_ms=int((time.monotonic() - turn_started) * 1000),
-        )
-        return decision
-
-    for attempt in range(1, _MAX_REPAIR_ATTEMPTS + 1):
-        repair_payload = {
-            **routed,
-            "repair_note": (
-                f"Your previous decision was rejected (attempt {attempt}): {violation}. "
-                "Choose a DIFFERENT next_question that is not identical, a paraphrase, "
-                "or the same learning objective as any asked_questions entry. Cover a "
-                "genuinely new concept (new algorithm, complexity angle, or technique). "
-                "Prefer remaining_areas. Return valid JSON only."
-            ),
-        }
-        decision = await structured_completion(
-            system=system,
-            user_payload=_prompt_payload(repair_payload),
-            schema=TurnDecision,
-            meta=meta,
-            mongo_db=mongo_db,
-            max_tokens=700,
-            max_attempts=1,
-            repair_attempts=1,
-            timeout_s=16.0,
-            user_id=caller_user_id,
-        )
-        decision = _apply_eval_guards(decision)
-        decision = apply_local_policy(decision, routed)
-        violation = decision_violation(decision, routed)
-        if violation is None:
-            log.info(
-                "interviewer_turn_timing",
-                stage="repaired",
-                elapsed_ms=int((time.monotonic() - turn_started) * 1000),
-            )
-            return decision
-
-    log.warning(
-        "interviewer_force_unique_after_repairs",
-        violation=violation,
-        asked=len(routed.get("asked_questions") or []),
-        elapsed_ms=int((time.monotonic() - turn_started) * 1000),
-    )
-    forced = force_unique_decision(decision, routed)
-    if forced.decision != "complete" and decision_violation(forced, routed):
-        reused = least_recent_text(
-            [q for q in routed.get("prior_track_questions") or [] if q],
-            [q for q in routed.get("asked_questions") or [] if q],
-        )
-        if reused:
-            return forced.model_copy(update={"decision": "next_area", "next_question": reused})
-        return forced.model_copy(update={"decision": "complete", "next_question": ""})
-    return forced
-
-
-def build_interviewer_graph(turn_runner=run_interviewer_turn):
-    async def evaluate(state: InterviewerState) -> dict:
-        decision = await turn_runner(
-            payload=state["payload"],
-            mongo_db=state.get("mongo_db"),
-            user_id=state.get("user_id"),
-        )
-        dumped = decision.model_dump()
-        # ContextVar set inside the gateway does not survive LangGraph's copy.
-        # Carry the alias out on the decision payload instead.
-        used = llm_model_used.get()
-        if used:
-            dumped["model"] = used
-        return {"decision": dumped}
-
-    graph = StateGraph(InterviewerState)
-    graph.add_node("evaluate", evaluate)
-    graph.add_edge(START, "evaluate")
-    graph.add_edge("evaluate", END)
-    return graph.compile()

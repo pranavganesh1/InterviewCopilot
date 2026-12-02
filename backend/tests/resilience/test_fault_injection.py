@@ -27,8 +27,6 @@ def _quiet(monkeypatch) -> None:
 
 
 async def _started_session(monkeypatch):
-    from app.agents.interviewer import TurnDecision
-
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"fault-{uuid.uuid4()}@example.com")
         session.add(user)
@@ -53,15 +51,20 @@ async def _started_session(monkeypatch):
         user_id = user.id
         track_id = track.id
 
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.turn_engine import ExplorativeDecision
+
     async def opening(*_args, **_kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
             decision="next_area",
             next_question="How would you implement a hashmap?",
             question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", opening)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", opening)
     token = create_access_token(str(user_id))
     app = create_app()
     async with httpx.AsyncClient(
@@ -72,16 +75,14 @@ async def _started_session(monkeypatch):
             cookies={"ic_access": token},
         )
     assert started.status_code == 201
-    from app.agents.interviewer import run_interviewer_turn
-
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", run_interviewer_turn)
     return token, started.json()["session"]["id"], app
 
 
 async def test_interview_turn_fails_once_recovers(monkeypatch, clean_users_table):
     _quiet(monkeypatch)
     token, sid, app = await _started_session(monkeypatch)
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.turn_engine import ExplorativeDecision
 
     calls = {"n": 0}
 
@@ -89,14 +90,16 @@ async def test_interview_turn_fails_once_recovers(monkeypatch, clean_users_table
         calls["n"] += 1
         if calls["n"] == 1:
             raise LLMGatewayError("fault-once", cause=LLMCause.timeout)
-        return TurnDecision(
-            evaluation={"coverage": "good", "strengths": ["clear"], "gaps": []},
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="good", strengths=["clear"], gaps=[]),
             decision="follow_up",
             next_question="What collision strategy would you pick for this hashmap?",
             question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
         )
 
-    monkeypatch.setattr("app.agents.interviewer.structured_completion", flaky)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", flaky)
     answer = "A hashmap hashes each key into a bucket and stores collisions in a chain."
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -120,7 +123,7 @@ async def test_interview_turn_always_fails_gets_deterministic_question_and_incid
     async def down(*_args, **_kwargs):
         raise LLMGatewayError("fault-interview-down", cause=LLMCause.timeout)
 
-    monkeypatch.setattr("app.agents.interviewer.structured_completion", down)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", down)
     answer = "A hashmap hashes each key into a bucket and stores collisions in a chain."
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -132,7 +135,7 @@ async def test_interview_turn_always_fails_gets_deterministic_question_and_incid
         )
     assert response.status_code == 200
     assert response.json()["turn"]["question"].strip()
-    rows = await list_incidents(module="interview")
+    rows = await list_incidents(module="turn_engine")
     assert any("fault-interview-down" in row.sample_error for row in rows)
 
 
@@ -295,12 +298,14 @@ async def test_interview_turn_without_a_model_is_a_409_not_a_fallback(
     token, sid, app = await _started_session(monkeypatch)
     from app.llm_access import LlmNotConfigured
 
-    incidents_before = len(await list_incidents(module="interview"))
+    incidents_before = len(await list_incidents(module="turn_engine"))
 
     async def none_configured(*_args, **_kwargs):
         raise LlmNotConfigured()
 
-    monkeypatch.setattr("app.agents.interviewer.structured_completion", none_configured)
+    monkeypatch.setattr(
+        "app.interview.turn_engine._engine.structured_completion", none_configured
+    )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
@@ -311,7 +316,7 @@ async def test_interview_turn_without_a_model_is_a_409_not_a_fallback(
         )
     assert response.status_code == 409
     assert response.json()["code"] == "llm_not_configured"
-    assert len(await list_incidents(module="interview")) == incidents_before
+    assert len(await list_incidents(module="turn_engine")) == incidents_before
 
 
 async def test_onboarding_without_a_model_is_a_409_not_a_rule_reply(monkeypatch, clean_users_table):

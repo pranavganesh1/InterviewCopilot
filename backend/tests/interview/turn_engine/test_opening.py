@@ -7,7 +7,6 @@ import pytest
 
 from app.agents.interviewer import AnswerEvaluation
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.agenda import Agenda, AgendaEntry
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.interview.turn_engine import ExplorativeDecision, run_explorative_turn, start_explorative
@@ -94,8 +93,7 @@ async def test_opening_question_comes_from_model(monkeypatch, clean_users_table)
         )
         await db.commit()
 
-        with override_for_tests(explorative_interviewer=True):
-            started = await svc.start_session(db, user, track.id, mode="strict")
+        started = await svc.start_session(db, user, track.id, mode="strict")
     assert started["turn"]["question"] == "Q-model"
 
 

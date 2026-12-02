@@ -13,7 +13,6 @@ import uuid
 from pathlib import Path
 
 os.environ.setdefault("LLM_MODE", "mock")
-os.environ["FLAG_EXPLORATIVE_INTERVIEWER"] = "true"
 os.environ["RESILIENCE_CONCEPT_GRAPH_AUTHORING_MAX_ATTEMPTS"] = "1"
 os.environ["RESILIENCE_CONCEPT_GRAPH_AUTHORING_BASE_DELAY_S"] = "0"
 

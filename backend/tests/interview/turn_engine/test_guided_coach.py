@@ -9,7 +9,6 @@ from sqlalchemy import select
 from app.agents.interviewer import AnswerEvaluation
 from app.core.config import get_settings
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.agenda import Agenda, AgendaEntry, guard_move
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.interview.confidence import ConceptConfidence
@@ -282,8 +281,7 @@ async def test_coach_turns_do_not_count_toward_turn_cap(monkeypatch, clean_users
     try:
         user, track = await _seed_guided_session()
         async with SessionFactory() as db:
-            with override_for_tests(explorative_interviewer=True):
-                started = await svc.start_session(db, user, track.id, mode="guided")
+            started = await svc.start_session(db, user, track.id, mode="guided")
             sid = uuid.UUID(started["session"]["id"])
             row = await db.get(InterviewSession, sid)
             row.engine = "explorative"
@@ -342,8 +340,7 @@ async def test_coach_turns_do_not_count_toward_turn_cap(monkeypatch, clean_users
 async def test_coach_turn_marked_assisted(monkeypatch, clean_users_table):
     user, track = await _seed_guided_session()
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            started = await svc.start_session(db, user, track.id, mode="guided")
+        started = await svc.start_session(db, user, track.id, mode="guided")
         sid = uuid.UUID(started["session"]["id"])
         row = await db.get(InterviewSession, sid)
         row.engine = "explorative"

@@ -2,8 +2,9 @@
 
 import uuid
 
-from app.agents.interviewer import TurnDecision
+from app.agents.interviewer import AnswerEvaluation
 from app.db.sqlalchemy import SessionFactory
+from app.interview.turn_engine import ExplorativeDecision
 from app.models.interview import InterviewSession
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
@@ -49,15 +50,17 @@ async def test_session_paths_emit_once(clean_users_table, monkeypatch):
         events.append(name)
 
     async def fake_turn(*_args, **_kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "partial", "strengths": ["ok"], "gaps": []},
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=["depth"]),
             decision="follow_up",
             next_question="How would you handle collisions?",
             question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
         )
 
     monkeypatch.setattr("app.analytics.emit", spy)
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     user_id, track_id = await _seed()
 
     async with SessionFactory() as db:

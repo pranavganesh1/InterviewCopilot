@@ -144,7 +144,8 @@ async def test_process_persists_report_when_agent_fails(monkeypatch, clean_users
 
 @pytest.mark.asyncio
 async def test_complete_publishes_existing_session_id(monkeypatch, clean_users_table):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.turn_engine import ExplorativeDecision
 
     published: list[dict] = []
 
@@ -158,27 +159,31 @@ async def test_complete_publishes_existing_session_id(monkeypatch, clean_users_t
         )
 
     async def fake_turn(*args, **kwargs):
-        payload = kwargs.get("payload") or (args[0] if args else {})
-        if not payload.get("transcript"):
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
+        payload = kwargs.get("user_payload") or {}
+        if payload.get("move_hint") == "opening":
+            return ExplorativeDecision(
+                evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
                 decision="next_area",
                 next_question="Q1?",
                 question_area="TCP",
+                move="deepen",
+                target_concept="tcp",
             )
-        return TurnDecision(
-            evaluation={
-                "coverage": "good",
-                "strengths": ["ok"],
-                "gaps": [],
-                "expected_answer_explanation": "detail",
-            },
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(
+                coverage="good",
+                strengths=["ok"],
+                gaps=[],
+                expected_answer_explanation="detail",
+            ),
             decision="follow_up",
             next_question="Q2?",
             question_area="TCP",
+            move="deepen",
+            target_concept="tcp",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     monkeypatch.setattr("app.services.interview_service.publish_feedback_job", fake_publish)
 
     async with SessionFactory() as db:

@@ -96,19 +96,7 @@ def test_domain_neutral_wording_for_non_programming():
 
 
 @pytest.mark.asyncio
-async def test_invalid_persona_returns_422(clean_users_table, monkeypatch):
-    from app.agents.interviewer import TurnDecision
-
-    async def fake_turn(*_a, **_k):
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
-            decision="next_area",
-            next_question="What is a cell?",
-            question_area="Biology",
-        )
-
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
-
+async def test_invalid_persona_returns_422(clean_users_table):
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"p-{uuid.uuid4()}@ex.com")
         session.add(user)
@@ -148,27 +136,29 @@ async def test_invalid_persona_returns_422(clean_users_table, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_persona_stored_returned_immutable_and_in_report(clean_users_table, monkeypatch):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation, TurnDecision
+    from app.interview.turn_engine import ExplorativeDecision
 
-    calls = {"n": 0}
+    async def fake_open(*_a, **_k):
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
+            decision="next_area",
+            next_question="What is a primary source?",
+            question_area="Sources",
+            move="deepen",
+            target_concept="sources",
+        )
 
-    async def fake_turn(*_a, **_k):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
-                decision="next_area",
-                next_question="What is a primary source?",
-                question_area="Sources",
-            )
+    async def fake_decide(*_a, **_k):
         return TurnDecision(
-            evaluation={"coverage": "good", "strengths": ["clear"], "gaps": []},
+            evaluation=AnswerEvaluation(coverage="good", strengths=["clear"], gaps=[]),
             decision="complete",
             next_question="",
             question_area="Sources",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_open)
+    monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_decide)
 
     async def _fail(**_k):
         raise RuntimeError("stub")
@@ -243,29 +233,33 @@ async def test_persona_stored_returned_immutable_and_in_report(clean_users_table
 
 @pytest.mark.asyncio
 async def test_scoring_identical_across_personas(clean_users_table, monkeypatch):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation, TurnDecision
+    from app.interview.turn_engine import ExplorativeDecision
 
     scores = []
     for persona in ("balanced", "architect", "academic"):
-        calls = {"n": 0}
+        async def fake_open(*_a, **_k):
+            return ExplorativeDecision(
+                evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
+                decision="next_area",
+                next_question="State Ohm's law.",
+                question_area="Ohm",
+                move="deepen",
+                target_concept="ohm",
+            )
 
-        async def fake_turn(*_a, _calls=calls, **_k):
-            _calls["n"] += 1
-            if _calls["n"] == 1:
-                return TurnDecision(
-                    evaluation={"coverage": "none", "strengths": [], "gaps": []},
-                    decision="next_area",
-                    next_question="State Ohm's law.",
-                    question_area="Ohm",
-                )
+        async def fake_decide(*_a, **_k):
             return TurnDecision(
-                evaluation={"coverage": "partial", "strengths": ["ok"], "gaps": ["depth"]},
+                evaluation=AnswerEvaluation(
+                    coverage="partial", strengths=["ok"], gaps=["depth"]
+                ),
                 decision="complete",
                 next_question="",
                 question_area="Ohm",
             )
 
-        monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+        monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_open)
+        monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_decide)
 
         async with SessionFactory() as session:
             user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"{persona}-{uuid.uuid4()}@ex.com")

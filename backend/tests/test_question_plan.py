@@ -1,12 +1,9 @@
 """Question plan builder + interview_service payload wiring."""
 
 import uuid
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
-from app.agents.interviewer import TurnDecision
 from app.agents.question_plan import build_question_plan, deterministic_question_plan
 
 BRIEF = {
@@ -112,122 +109,6 @@ async def test_build_skips_llm_by_default(monkeypatch):
     slots = await build_question_plan(BRIEF, 8)
     assert calls["n"] == 0
     assert len(slots) == 8
-
-
-def test_opening_from_bank_skips_llm():
-    from app.services.interview_service import _opening_from_question_bank
-
-    brief = {
-        "question_areas": [{"topic": "Arrays", "guidance": "basics"}],
-        "question_bank": [
-            {
-                "area": "Arrays",
-                "question": "Why is index-based random access O(1) in an array?",
-                "type": "conceptual",
-            }
-        ],
-    }
-    plan = deterministic_question_plan(brief, 3)
-    decision = _opening_from_question_bank(
-        brief, plan=plan, session_id="sess-1", mode="strict", history=[]
-    )
-    assert decision is not None
-    assert "array" in decision.next_question.lower()
-    assert decision.question_area
-    assert decision.evaluation.coverage == "none"
-
-
-@pytest.mark.asyncio
-async def test_decide_includes_plan_slot(monkeypatch):
-    from app.services import interview_service as svc
-
-    plan = deterministic_question_plan(BRIEF, 15)
-    session = SimpleNamespace(
-        id=uuid.uuid4(),
-        mode="strict",
-        question_plan=plan,
-    )
-    captured: dict = {}
-
-    async def fake_ainvoke(state):
-        captured["payload"] = state["payload"]
-        return {
-            "decision": TurnDecision.model_validate(
-                {
-                    "evaluation": {
-                        "coverage": "none",
-                        "strengths": [],
-                        "gaps": [],
-                    },
-                    "decision": "next_area",
-                    "next_question": "Explain array random access.",
-                    "question_area": "Array Basics",
-                }
-            ).model_dump()
-        }
-
-    monkeypatch.setattr(
-        svc,
-        "_graph",
-        lambda: SimpleNamespace(ainvoke=fake_ainvoke),
-    )
-    monkeypatch.setattr(svc, "_turns", AsyncMock(return_value=[]))
-
-    decision = await svc._decide(
-        db=SimpleNamespace(),
-        session=session,
-        brief_content=BRIEF,
-        last_answer=None,
-    )
-    assert decision.next_question
-    assert "question_plan_slot" in captured["payload"]
-    assert captured["payload"]["question_plan_slot"] == plan[0]
-    assert "Ask about this objective" in captured["payload"]["diversity_instruction"]
-
-
-@pytest.mark.asyncio
-async def test_decide_null_plan_behaves_as_today(monkeypatch):
-    from app.services import interview_service as svc
-
-    session = SimpleNamespace(
-        id=uuid.uuid4(),
-        mode="strict",
-        question_plan=None,
-    )
-    captured: dict = {}
-
-    async def fake_ainvoke(state):
-        captured["payload"] = state["payload"]
-        return {
-            "decision": TurnDecision.model_validate(
-                {
-                    "evaluation": {
-                        "coverage": "none",
-                        "strengths": [],
-                        "gaps": [],
-                    },
-                    "decision": "next_area",
-                    "next_question": "What is a hashmap?",
-                    "question_area": "Hash Maps",
-                }
-            ).model_dump()
-        }
-
-    monkeypatch.setattr(
-        svc,
-        "_graph",
-        lambda: SimpleNamespace(ainvoke=fake_ainvoke),
-    )
-    monkeypatch.setattr(svc, "_turns", AsyncMock(return_value=[]))
-
-    await svc._decide(
-        db=SimpleNamespace(),
-        session=session,
-        brief_content=BRIEF,
-        last_answer=None,
-    )
-    assert "question_plan_slot" not in captured["payload"]
-    assert "Ask about this objective" not in captured["payload"]["diversity_instruction"]
 
 
 @pytest.mark.asyncio

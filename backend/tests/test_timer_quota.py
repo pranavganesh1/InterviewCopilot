@@ -47,13 +47,6 @@ async def _seed(monkeypatch):
     async def fake_turn(*args, **kwargs):
         calls["n"] += 1
         llm_model_used.set("structured-json")
-        if calls["n"] == 1:
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
-                decision="next_area",
-                next_question="What is a deadline?",
-                question_area="Clocks",
-            )
         if calls.get("raise_once"):
             calls["raise_once"] = False
             raise LLMGatewayError("provider quota exhausted")
@@ -64,7 +57,7 @@ async def _seed(monkeypatch):
             question_area="Clocks",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_turn)
     return user, create_access_token(str(user.id)), track.id, calls
 
 

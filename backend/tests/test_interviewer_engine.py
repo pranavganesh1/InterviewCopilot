@@ -12,7 +12,6 @@ from app.agents.interviewer import (
     decision_violation,
     evaluate_answer,
     force_unique_decision,
-    run_interviewer_turn,
     system_prompt_for_mode,
 )
 
@@ -150,48 +149,6 @@ def test_distinct_question_allowed():
 
 
 @pytest.mark.asyncio
-async def test_run_interviewer_turn_repairs_then_forces_unique(monkeypatch):
-    from app.agents import interviewer as mod
-    from app.agents.question_dedupe import is_duplicate_question
-
-    calls: list[dict] = []
-
-    async def fake_structured(client=None, *, system, user_payload, schema, **_k):
-        calls.append(user_payload)
-        # Always return a duplicate question so repairs keep failing.
-        return TurnDecision.model_validate(
-            {
-                "evaluation": {"coverage": "none", "strengths": [], "gaps": []},
-                "decision": "next_area",
-                "next_question": "Same question",
-                "question_area": "Hashmaps",
-            }
-        )
-
-    monkeypatch.setattr(mod, "structured_completion", fake_structured)
-
-    decision = await mod.run_interviewer_turn(
-        payload={
-            "mode": "strict",
-            "last_answer": (
-                "A hashmap stores key-value pairs with average O(1) lookup "
-                "using a hash function into buckets."
-            ),
-            "asked_questions": ["Same question"],
-            "turns_in_current_area": 0,
-            "remaining_areas": ["Big-O"],
-            "covered_areas": ["Hashmaps"],
-            "questions_remaining": 10,
-        }
-    )
-    # Substantive answer → LLM turn + 1 repair, then force_unique.
-    assert len(calls) == 2
-    assert all(c.get("mode") == "strict" for c in calls)
-    assert not is_duplicate_question(decision.next_question, ["Same question"])
-    assert decision.next_question.strip()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "stub_coverage,expected",
     [
@@ -222,49 +179,6 @@ async def test_evaluate_answer_labels(monkeypatch, stub_coverage, expected):
         }
     )
     assert result.coverage == expected
-
-
-@pytest.mark.asyncio
-async def test_empty_answer_skips_evaluator(monkeypatch):
-    from app.agents import interviewer as mod
-
-    eval_calls = 0
-    q_calls = 0
-
-    async def fake_structured(client=None, *, system, user_payload, schema, **_k):
-        nonlocal eval_calls, q_calls
-        if schema is AnswerEvaluation:
-            eval_calls += 1
-            return AnswerEvaluation(coverage="none", strengths=[], gaps=[])
-        q_calls += 1
-        return TurnDecision.model_validate(
-            {
-                "evaluation": {"coverage": "none", "strengths": [], "gaps": []},
-                "decision": "next_area",
-                "next_question": "Explain hashmaps.",
-                "question_area": "Hashmaps",
-            }
-        )
-
-    monkeypatch.setattr(mod, "structured_completion", fake_structured)
-    decision = await run_interviewer_turn(
-        payload={
-            "mode": "strict",
-            "last_answer": None,
-            "current_area": "Hashmaps",
-            "asked_questions": [],
-            "turns_in_current_area": 0,
-            "remaining_areas": ["Trees"],
-            "questions_remaining": 10,
-        }
-    )
-    assert eval_calls == 0
-    assert q_calls == 0  # empty answer skips LLM entirely
-    assert isinstance(decision, TurnDecision)
-    assert decision.evaluation.coverage == "none"
-    assert "empty_answer" in (decision.evaluator_checks or [])
-    assert decision.next_question.strip()
-    assert "hashmaps" in decision.next_question.lower()
 
 
 def _assert_no_dsa_leak(question: str) -> None:

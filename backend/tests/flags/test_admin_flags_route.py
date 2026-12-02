@@ -47,5 +47,5 @@ async def test_admin_flags_route_lists_all(admin_env, clean_users_table):
     assert resp.status_code == 200
     body = resp.json()
     assert set(body) == {flag.value for flag in Flag}
-    assert len(body) == 8
+    assert len(body) == len(Flag)
     assert all(isinstance(value, bool) for value in body.values())

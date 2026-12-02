@@ -2,19 +2,19 @@
 
 ## Owns
 
-The explorative turn: evaluate, update confidence, choose a move, and write a trace.
+The adaptive turn engine (the sole interview engine): opening generation, answer evaluation, concept-confidence updates, guard-enforced moves (including guided `coach`), cross-session history dedupe, and trace writing.
 
 ## Public API
 
-`ensure_trace_indexes`, `TRACE_TTL_DAYS`. The turn functions arrive with the engine task.
+`start_explorative`, `decide_explorative`, `run_explorative_turn`, `build_payload`, `seed_question`, `on_session_completed`, `session_summary`, `ensure_trace_indexes`, `TRACE_TTL_DAYS`, `ExplorativeDecision`, `EngineResult`.
 
 ## Inputs
 
-A session, its graph, and the candidate's answer.
+A session, its concept graph (falling back to `flat_graph_from_brief` with a graph backfill queued), cross-session history, and the candidate's answer.
 
 ## Outputs
 
-A legacy `TurnDecision` plus the move and the updated concept state.
+A `TurnDecision` plus the move, target concept, and updated `concept_state`.
 
 ## Storage
 
@@ -26,3 +26,4 @@ A legacy `TurnDecision` plus the move and the updated concept state.
 |---|---|
 | Duplicate turn traces | the unique index |
 | A turn failed because Mongo was down | `write_trace` swallows the error |
+| Opening fell back to seed | `start_explorative` 12s timeout or `structured_completion` error |

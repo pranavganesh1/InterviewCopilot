@@ -17,7 +17,8 @@ from app.models.user import User
 
 
 async def _start(monkeypatch):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.turn_engine import ExplorativeDecision
 
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"atom-{uuid.uuid4()}@example.com")
@@ -46,14 +47,16 @@ async def _start(monkeypatch):
         track_id = track.id
 
     async def fake_turn(*args, **kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "partial", "strengths": ["ok"], "gaps": ["depth"]},
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=["depth"]),
             decision="follow_up",
             next_question="How would you handle collisions?",
             question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     token = create_access_token(str(user_id))
     app = create_app()
     transport = httpx.ASGITransport(app=app)

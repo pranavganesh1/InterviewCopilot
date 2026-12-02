@@ -1,12 +1,14 @@
 """Start and continue an explorative session. Legacy sessions never enter here."""
 
 import asyncio
+import contextlib
 from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.agents.interviewer import AnswerEvaluation, TurnDecision
+from app.agents.question_plan import opening_areas_to_avoid
 from app.interview.agenda import build_agenda
 from app.interview.concept_graph import ConceptGraph, ConceptNode, load_graph
 from app.interview.concept_graph.core import concept_key
@@ -108,7 +110,19 @@ async def start_explorative(
             edges=[],
             is_flat=True,
         )
+    if graph.is_flat:
+        with contextlib.suppress(Exception):
+            from app.services.events import publish_graph_backfill
+
+            await publish_graph_backfill(session.track_id)
     due = await _revision_due(db, user.id)
+    history = await track_history(
+        db, session.user_id, session.track_id, exclude_session_id=session.id
+    )
+    avoid_areas = opening_areas_to_avoid(
+        [node.area for node in graph.nodes if node.area],
+        [row["area"] for row in history if row.get("turn_index") == 1],
+    )
     agenda = build_agenda(
         graph,
         duration_minutes=int(session.duration_minutes or 60),
@@ -117,6 +131,7 @@ async def start_explorative(
         revision_due_keys=due,
         persona_id=persona_id,
         seed=str(session.id),
+        avoid_opening_areas=avoid_areas,
     )
     session.engine = "explorative"
     session.concept_state = {}
@@ -134,9 +149,6 @@ async def start_explorative(
         "skills": list(getattr(user, "skills", None) or [])[:12],
         "candidate_angle_notes": (brief_content or {}).get("candidate_angle_notes") or "",
     }
-    history = await track_history(
-        db, session.user_id, session.track_id, exclude_session_id=session.id
-    )
     prior_questions = [row["question"] for row in history if row.get("question")][-40:]
     try:
         result = await asyncio.wait_for(

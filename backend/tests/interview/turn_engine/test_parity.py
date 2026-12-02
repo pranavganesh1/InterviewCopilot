@@ -7,7 +7,6 @@ import pytest
 from app.agents.interviewer import AnswerEvaluation
 from app.core.config import get_settings
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.agenda import Agenda, AgendaEntry
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.interview.confidence import ConceptConfidence
@@ -258,8 +257,7 @@ async def test_turn_cap_applies_to_adaptive_engine(monkeypatch, clean_users_tabl
             )
             await db.commit()
 
-            with override_for_tests(explorative_interviewer=True):
-                started = await svc.start_session(db, user, track.id, mode="strict")
+            started = await svc.start_session(db, user, track.id, mode="strict")
             sid = uuid.UUID(started["session"]["id"])
 
             async def fake_turn(**kwargs):

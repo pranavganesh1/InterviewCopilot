@@ -15,7 +15,8 @@ from app.models.user import User
 
 
 async def _seed(monkeypatch, *, guided_state: str = "LOCKED"):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.turn_engine import ExplorativeDecision
 
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"mode-{uuid.uuid4()}@example.com")
@@ -47,16 +48,18 @@ async def _seed(monkeypatch, *, guided_state: str = "LOCKED"):
     captured: dict = {}
 
     async def fake_turn(*args, **kwargs):
-        payload = kwargs.get("payload") or (args[0] if args else {})
+        payload = kwargs.get("user_payload") or {}
         captured["payload"] = payload
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
             decision="next_area",
             next_question="Compare RR and SJF scheduling.",
             question_area="Scheduling",
+            move="deepen",
+            target_concept="scheduling",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     return user, create_access_token(str(user.id)), track.id, captured
 
 

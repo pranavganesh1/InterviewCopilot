@@ -9,7 +9,6 @@ import pytest
 
 from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.gateway.llm import chat_completion_stream
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.models.interview import InterviewSession, SessionTurn
@@ -75,8 +74,7 @@ async def _started():
         )
         await db.commit()
         owner = SimpleNamespace(id=user.id)
-        with override_for_tests(explorative_interviewer=True):
-            started = await svc.start_session(db, owner, track.id)
+        started = await svc.start_session(db, owner, track.id)
     return owner, started["session"]["id"], create_access_token(str(owner.id))
 
 

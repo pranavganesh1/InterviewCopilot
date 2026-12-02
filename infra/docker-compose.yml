@@ -194,7 +194,7 @@ services:
   migrate:
     build: ../backend
     restart: "no"
-    entrypoint: ["alembic", "upgrade", "head"]
+    entrypoint: ["sh", "-c", "alembic upgrade head && python -m scripts.finish_legacy_sessions"]
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
     depends_on:
