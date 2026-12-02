@@ -67,3 +67,4 @@ Plan 3 done
 - [x] Task 5 code-only hire signal
 - [x] Task 6 explorative session state, metrics, and mastery
 - [x] Task 7 soft agenda and wrap guards
+- [x] Task 8 explorative turn engine
