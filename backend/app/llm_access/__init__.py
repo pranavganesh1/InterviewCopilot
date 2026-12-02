@@ -14,6 +14,7 @@ from ._load import (
     set_paid,
 )
 from ._policy import decide_access, litellm_model, select_entries
+from ._requeue import requeue_needs_key
 from .contracts import (
     SYSTEM,
     AccessDecision,
@@ -55,6 +56,7 @@ __all__ = [
     "load_embedding_choice",
     "load_order",
     "require_owner",
+    "requeue_needs_key",
     "resolve_chain",
     "resolve_embedding",
     "save_order",

@@ -7,10 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.question_quality import subject_problem
 from app.agents.track_creator import build_track_creator_graph
+from app.core.logging import get_logger
+from app.llm_access import LlmNotConfigured
 from app.models.interview import InterviewSession
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
 from app.services.vault_service import vault_summary
+
+log = get_logger(__name__)
 
 
 async def run_track_creator_turn(**kwargs):
@@ -115,7 +119,10 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
     """Worker path: author the brief for an existing track.
 
     Marks brief_status ready. A failure leaves it authoring and raises so the
-    healer can retry. Returns {"brief": ...} or None if the track vanished.
+    healer can retry. An owner with no usable model is not a failure: the track
+    stops at ``needs_key`` (terminal for the healer) and
+    ``llm_access.requeue_needs_key`` resumes it when a key is saved. Returns
+    {"brief": ...}, {"needs_key": True}, or None if the track vanished.
     """
     track = await db.get(Track, track_id)
     if track is None:
@@ -150,6 +157,8 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
         )
     except Exception:  # noqa: BLE001 — authoring continues with vault only
         prep_context = None
+    from app.interview.concept_graph import author_concept_graph, index_graph_vectors, save_graph
+
     try:
         content = await build_track_creator_brief(
             objective=objective,
@@ -158,13 +167,19 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
             candidate_intelligence=prep_context,
             user_id=track.user_id,
         )
+        graph = await author_concept_graph(content, track, prep_context)
+    except LlmNotConfigured:
+        await db.rollback()
+        track = await db.get(Track, track_id)
+        if track is not None:
+            track.brief_status = "needs_key"
+            await db.commit()
+        log.info("brief_authoring_needs_key", track_id=str(track_id))
+        return {"needs_key": True}
     except Exception:
         await db.rollback()
         raise
 
-    from app.interview.concept_graph import author_concept_graph, index_graph_vectors, save_graph
-
-    graph = await author_concept_graph(content, track, prep_context)
     content = {**content, "concept_graph": graph.model_dump(mode="json", by_alias=True)}
     brief = InterviewBrief(track_id=track.id, version=1, content=content)
     db.add(brief)
@@ -284,6 +299,12 @@ async def _latest_brief(db: AsyncSession, track_id) -> InterviewBrief | None:
     return result.scalar_one_or_none()
 
 
+def _recovery(t: Track) -> str | None:
+    if t.brief_status == "needs_key" or t.graph_status == "needs_key":
+        return "add_key"
+    return "retry" if t.brief_status == "failed" else None
+
+
 def _track_dict(t: Track) -> dict:
     return {
         "id": str(t.id),
@@ -292,6 +313,9 @@ def _track_dict(t: Track) -> dict:
         "company": t.company,
         "status": t.status,
         "brief_status": t.brief_status,
+        "graph_status": t.graph_status,
+        # Decided here so clients only render it: what the user can do about a stalled track.
+        "recovery": _recovery(t),
         "archived": t.archived_at is not None,
         "archived_at": t.archived_at.isoformat() if t.archived_at else None,
         "created_at": t.created_at.isoformat(),

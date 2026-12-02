@@ -23,6 +23,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.sqlalchemy import get_db
+from app.llm_access import requeue_needs_key
 from app.models.user import User
 
 log = get_logger("providers")
@@ -276,6 +277,11 @@ async def upsert_my_credential(
     )
     cred = await backend.upsert_credential(db, credential=credential, user_id=user.id)
     audit("provider_key_upserted", provider=provider, scope="user", enabled=body.enabled)
+    # A new key may unblock jobs that stopped at needs_key (briefs, graphs, reports).
+    try:
+        await requeue_needs_key(user.id)
+    except Exception as exc:  # noqa: BLE001 — the key is saved; jobs resume on the next save
+        log.warning("needs_key_requeue_failed", error_class=type(exc).__name__)
     return credential_out(cred)
 
 

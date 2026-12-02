@@ -23,6 +23,9 @@ class FeedbackReport(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     content: Mapped[dict] = mapped_column(JSONB)
+    # ready: full report. needs_key: only the saved-evaluation base exists because the
+    # owner has no usable model; pending: re-queued after a key was saved.
+    status: Mapped[str] = mapped_column(String(16), default="ready", server_default="ready")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

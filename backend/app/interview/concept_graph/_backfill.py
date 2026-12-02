@@ -50,7 +50,7 @@ async def enqueue_backfill(db: AsyncSession, *, batch: int = 20) -> int:
 
 async def backfill_one(
     db: AsyncSession, track_id: uuid.UUID
-) -> Literal["done", "skipped", "failed"]:
+) -> Literal["done", "skipped", "failed", "needs_key"]:
     track = await db.get(Track, track_id)
     if track is None or track.archived_at is not None:
         return "skipped"
@@ -76,9 +76,16 @@ async def backfill_one(
         await db.commit()
         return "done"
     except LlmNotConfigured:
-        # Not a failed attempt: nothing was tried. Do not burn heal attempts.
+        # Not a failed attempt: nothing was tried, so no heal attempt is burned. The
+        # track waits at ``needs_key`` until a key is saved (llm_access.requeue_needs_key).
         await db.rollback()
-        raise
+        track = await db.get(Track, track_id)
+        if track is None:
+            return "failed"
+        track.graph_status = "needs_key"
+        await db.commit()
+        log.info("graph_backfill_needs_key", module="concept_graph", track_id=str(track_id))
+        return "needs_key"
     except Exception as exc:  # noqa: BLE001 — status records the failure
         await db.rollback()
         track = await db.get(Track, track_id)

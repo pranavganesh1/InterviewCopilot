@@ -8,6 +8,7 @@ from app.agents.feedback_agent import FeedbackReportContent, build_feedback_grap
 from app.agents.question_quality import practice_label_for
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.llm_access import LlmNotConfigured
 from app.models.feedback import FeedbackReport, ProgressionState
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
@@ -161,14 +162,23 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
         )
         return report
 
-    content = (
-        await run_phase(
-            Phase.FEEDBACK_REPORT,
-            _attempt,
-            fallback=_fallback,
-            entity={"module": "feedback"},
-        )
-    ).value
+    status = "ready"
+    try:
+        content = (
+            await run_phase(
+                Phase.FEEDBACK_REPORT,
+                _attempt,
+                fallback=_fallback,
+                entity={"module": "feedback"},
+            )
+        ).value
+    except LlmNotConfigured:
+        # The owner has no usable model: keep the report grounded in the saved
+        # evaluations and mark it so it is enriched when a key is saved.
+        status = "needs_key"
+        content = dict(saved)
+        content["source"] = "turn_evaluations_needs_key"
+        log.info("feedback_needs_key", session_id=str(session.id))
 
     content = enrich_assessments_with_turns(content, answered)
     label = practice_label_for(brief_content if isinstance(brief_content, dict) else {})
@@ -232,13 +242,19 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
             track_id=session.track_id,
             user_id=session.user_id,
             content=content,
+            status=status,
         )
         db.add(report)
     else:
         existing.content = content
+        existing.status = status
         report = existing
     await db.commit()
     await db.refresh(report)
+
+    if status == "needs_key":
+        # Progression waits for the real report, so it is never applied twice.
+        return {"report": _report_dict(report), "progression": None, "needs_key": True}
 
     progression = await apply_progression(db, session.track_id, content, session.mode)
     log.info(
@@ -435,5 +451,7 @@ def _report_dict(report: FeedbackReport) -> dict:
         "performance_level": performance_level_from_score(score),
         "questions_attempted": len(content.get("question_assessments") or []),
         "max_turns": get_settings().interview_max_turns,
+        # Decided here so clients only render it: ready | pending | needs_key.
+        "status": report.status,
         "created_at": report.created_at.isoformat(),
     }

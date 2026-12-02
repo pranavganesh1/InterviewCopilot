@@ -123,7 +123,8 @@ async def process_event(data: bytes, *, num_delivered: int = 1) -> dict:
         from app.notifications import Notification, notify
 
         sess = await db.get(InterviewSession, uuid.UUID(str(session_id)))
-        if sess is not None:
+        needs_key = isinstance(result, dict) and result.get("needs_key")
+        if sess is not None and not needs_key:
             await notify(
                 Notification(
                     user_id=str(sess.user_id),
@@ -283,6 +284,9 @@ async def process_authoring_event(data: bytes) -> dict:
             raise
         if result is None:
             log.warning("authoring_job_track_gone", track_id=track_id)
+        elif result.get("needs_key"):
+            # Terminal until the owner saves a key; ack, do not notify or retry.
+            log.info("authoring_job_needs_key", track_id=track_id)
         else:
             log.info("authoring_job_done", track_id=track_id)
             from app.notifications import Notification, notify
