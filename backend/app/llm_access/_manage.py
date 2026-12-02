@@ -8,6 +8,7 @@ admin account can never be restricted.
 from uuid import UUID
 
 import structlog
+from sqlalchemy import update
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -26,7 +27,6 @@ from ._load import (
     get_app_setting,
     save_order,
     set_app_setting,
-    set_onboarding_access,
 )
 from ._load import (
     set_paid as _set_paid,
@@ -187,10 +187,17 @@ async def update_user_access(
             message="Admin accounts cannot be restricted.",
             status_code=422,
         )
+    changes: dict = {}
     if onboarding_access is not None:
-        await set_onboarding_access(user_id, onboarding_access)
+        changes["onboarding_access"] = onboarding_access
     if is_paid is not None:
-        await set_paid(user_id, is_paid)
+        changes["is_paid"] = is_paid
+    if changes:
+        async with SessionFactory() as db:  # one statement: both fields or neither
+            await db.execute(update(User).where(User.id == user_id).values(**changes))
+            await db.commit()
+        if is_paid:
+            await requeue_needs_key(user_id)
     return await get_access(user_id)
 
 

@@ -48,6 +48,19 @@ def _coverage(answer: str) -> str:
     return "none"
 
 
+async def _key_source(user_id) -> str:
+    """Whose key a background call for this user would use now: ``user``, ``admin`` or
+    ``none`` (so an exhausted-heal incident says whether it is the user's problem)."""
+    from app.llm_access import LlmNotConfigured, resolve_chain
+
+    try:
+        return (await resolve_chain(user_id, purpose="background"))[0].source
+    except LlmNotConfigured:
+        return "none"
+    except Exception:  # noqa: BLE001 — a diagnostic only
+        return "unknown"
+
+
 async def _heal_briefs(db: AsyncSession, now: datetime, report: HealReport) -> None:
     name = "heal:brief"
     if not await _try_lock(db, name):
@@ -84,7 +97,9 @@ async def _heal_briefs(db: AsyncSession, now: datetime, report: HealReport) -> N
                     "track_creator",
                     "exhausted",
                     entity={"track_id": str(track.id)},
-                    error=RuntimeError("heal_attempts_exhausted"),
+                    error=RuntimeError(
+                        f"heal_attempts_exhausted key_source={await _key_source(track.user_id)}"
+                    ),
                     exhausted=True,
                 )
                 continue
@@ -133,7 +148,9 @@ async def _heal_reports(db: AsyncSession, now: datetime, report: HealReport) -> 
                     "feedback",
                     "exhausted",
                     entity={"session_id": str(session.id)},
-                    error=RuntimeError("heal_attempts_exhausted"),
+                    error=RuntimeError(
+                        f"heal_attempts_exhausted key_source={await _key_source(session.user_id)}"
+                    ),
                     exhausted=True,
                 )
                 continue

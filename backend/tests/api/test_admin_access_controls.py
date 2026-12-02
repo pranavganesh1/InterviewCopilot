@@ -247,3 +247,37 @@ async def test_free_onboarding_switch_requeues_without_error(admin_env):
         "PUT", "/admin/settings/llm", admin, json={"free_onboarding_enabled": True}
     )
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"is_paid": "yes"}, {"is_paid": 1}, {"is_paid": "false"}, {}, {"is_paid": None}],
+)
+async def test_patch_user_is_strict_and_rejects_an_empty_change(admin_env, body):
+    admin = await _admin()
+    target = await make_user()
+    response = await call("PATCH", f"/admin/users/{target.id}", admin, json=body)
+    assert response.status_code == 422, response.text
+    async with SessionFactory() as db:
+        row = (await db.execute(select(User).where(User.id == target.id))).scalar_one()
+    assert row.is_paid is False
+
+
+async def test_llm_settings_reject_non_boolean_values(admin_env):
+    admin = await _admin()
+    for value in ("false", "yes", 0, None):
+        response = await call(
+            "PUT", "/admin/settings/llm", admin, json={"free_onboarding_enabled": value}
+        )
+        assert response.status_code == 422, value
+    assert await get_free_onboarding() is True
+
+
+async def test_admin_users_list_carries_the_paid_flag(admin_env):
+    admin = await _admin()
+    paid = await make_user(paid=True)
+    rows = (await call("GET", "/admin/users", admin)).json()
+    by_id = {row["id"]: row for row in rows}
+    assert by_id[str(paid.id)]["is_paid"] is True
+    assert by_id[str(admin.id)]["is_paid"] is False
+    assert by_id[str(paid.id)]["onboarding_access"] == "default"

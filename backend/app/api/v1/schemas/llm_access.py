@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
 from app.llm_access import (
     MAX_ORDER_ENTRIES,
@@ -41,12 +41,19 @@ class AdminOrderIn(OrderIn):
 
 
 class LlmSettingsIO(BaseModel):
-    free_onboarding_enabled: bool
+    free_onboarding_enabled: StrictBool
 
 
 class UserAccessIn(BaseModel):
-    is_paid: bool | None = None
+    # Strict: "yes" or "false" strings must not flip a billing flag.
+    is_paid: StrictBool | None = None
     onboarding_access: OnboardingAccess | None = None
+
+    @model_validator(mode="after")
+    def _something_to_change(self) -> UserAccessIn:
+        if self.is_paid is None and self.onboarding_access is None:
+            raise ValueError("send is_paid and/or onboarding_access")
+        return self
 
 
 class ReindexOut(BaseModel):

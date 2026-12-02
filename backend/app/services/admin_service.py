@@ -131,6 +131,8 @@ async def _rollup_page(
                 "id": uid,
                 "email": u.email,
                 "name": u.name,
+                "is_paid": u.is_paid,
+                "onboarding_access": u.onboarding_access,
                 "tracks": track_counts.get(u.id, 0),
                 "interviews_completed": session_stats.get(u.id, (0, 0))[0],
                 "interview_minutes": session_stats.get(u.id, (0, 0))[1],

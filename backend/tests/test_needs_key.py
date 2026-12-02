@@ -474,3 +474,24 @@ async def test_user_with_a_key_and_no_order_resolves_with_the_default_model(publ
     ]
     assert await requeue_needs_key(user.id) == 1
     assert published["authoring"] == [str(stalled.id)]
+
+
+async def test_exhausted_heal_incident_names_whose_key_would_be_used(monkeypatch):
+    from app.resilience.healer import heal_once
+
+    recorded: list[str] = []
+
+    async def fake_record(phase, module, cause, *, entity, error, exhausted):
+        recorded.append(str(error))
+
+    monkeypatch.setattr("app.resilience.healer._jobs.record", fake_record)
+    user = await _user()
+    await _own_gemini_key(user.id)
+    await _track(user.id, brief_status="authoring", heal_attempts=4)
+    await heal_once(now=datetime.now(UTC))
+    assert any("heal_attempts_exhausted key_source=user" in line for line in recorded)
+    recorded.clear()
+    keyless = await _user()
+    await _track(keyless.id, brief_status="authoring", heal_attempts=4)
+    await heal_once(now=datetime.now(UTC))
+    assert any("key_source=none" in line for line in recorded)
