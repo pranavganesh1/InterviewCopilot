@@ -51,3 +51,4 @@ Plan 2 done
 - [x] Task 1: Plan builder and run store
 - [x] Task 2: Deterministic deep-dive turn with LLM extraction
 - [x] Task 3: Persist enrichments to vault and vector index
+- [x] Task 4: Lifecycle API and resume trigger

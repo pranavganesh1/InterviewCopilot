@@ -16,6 +16,37 @@
         "title": "ActivateConversationRequest",
         "type": "object"
       },
+      "ActiveRunView": {
+        "properties": {
+          "current_item_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Item Title"
+          },
+          "progress": {
+            "additionalProperties": true,
+            "title": "Progress",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "progress",
+          "current_item_title"
+        ],
+        "title": "ActiveRunView",
+        "type": "object"
+      },
       "AssistanceEvent": {
         "properties": {
           "assistance_event_id": {
@@ -213,6 +244,53 @@
           "subject"
         ],
         "title": "CreateTrack",
+        "type": "object"
+      },
+      "DeepDiveStart": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "first_message": {
+            "title": "First Message",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "first_message"
+        ],
+        "title": "DeepDiveStart",
+        "type": "object"
+      },
+      "DeepDiveStatus": {
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveRunView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "active_run"
+        ],
+        "title": "DeepDiveStatus",
         "type": "object"
       },
       "DuplicateResolveRequest": {
@@ -2341,6 +2419,90 @@
           }
         },
         "summary": "Delete Conversation",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/api/v1/onboarding/deep-dive/dismiss-prompt": {
+      "post": {
+        "operationId": "deep_dive_dismiss_api_v1_onboarding_deep_dive_dismiss_prompt_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deep Dive Dismiss",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/api/v1/onboarding/deep-dive/skip": {
+      "post": {
+        "operationId": "deep_dive_skip_api_v1_onboarding_deep_dive_skip_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deep Dive Skip",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/api/v1/onboarding/deep-dive/start": {
+      "post": {
+        "operationId": "deep_dive_start_api_v1_onboarding_deep_dive_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deep Dive Start",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/api/v1/onboarding/deep-dive/status": {
+      "get": {
+        "operationId": "deep_dive_status_api_v1_onboarding_deep_dive_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepDiveStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Deep Dive Status",
         "tags": [
           "onboarding"
         ]

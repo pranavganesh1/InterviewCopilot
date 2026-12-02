@@ -429,6 +429,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/deep-dive/dismiss-prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deep Dive Dismiss */
+        post: operations["deep_dive_dismiss_api_v1_onboarding_deep_dive_dismiss_prompt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/deep-dive/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deep Dive Skip */
+        post: operations["deep_dive_skip_api_v1_onboarding_deep_dive_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/deep-dive/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deep Dive Start */
+        post: operations["deep_dive_start_api_v1_onboarding_deep_dive_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/deep-dive/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deep Dive Status */
+        get: operations["deep_dive_status_api_v1_onboarding_deep_dive_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding/goals": {
         parameters: {
             query?: never;
@@ -1124,6 +1192,17 @@ export interface components {
             /** Conversation Id */
             conversation_id: string;
         };
+        /** ActiveRunView */
+        ActiveRunView: {
+            /** Current Item Title */
+            current_item_title: string | null;
+            /** Progress */
+            progress: {
+                [key: string]: unknown;
+            };
+            /** Run Id */
+            run_id: string;
+        };
         /** AssistanceEvent */
         AssistanceEvent: {
             /** Assistance Event Id */
@@ -1218,6 +1297,21 @@ export interface components {
              * @enum {string}
              */
             track_type: "topic" | "role" | "company_jd";
+        };
+        /** DeepDiveStart */
+        DeepDiveStart: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** First Message */
+            first_message: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** DeepDiveStatus */
+        DeepDiveStatus: {
+            active_run: components["schemas"]["ActiveRunView"] | null;
+            /** Prompt */
+            prompt: string;
         };
         /** DuplicateResolveRequest */
         DuplicateResolveRequest: {
@@ -2371,6 +2465,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deep_dive_dismiss_api_v1_onboarding_deep_dive_dismiss_prompt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeepDiveStatus"];
+                };
+            };
+        };
+    };
+    deep_dive_skip_api_v1_onboarding_deep_dive_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeepDiveStatus"];
+                };
+            };
+        };
+    };
+    deep_dive_start_api_v1_onboarding_deep_dive_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeepDiveStart"];
+                };
+            };
+        };
+    };
+    deep_dive_status_api_v1_onboarding_deep_dive_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeepDiveStatus"];
                 };
             };
         };

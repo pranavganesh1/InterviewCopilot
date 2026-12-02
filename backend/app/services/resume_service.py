@@ -292,6 +292,13 @@ async def process_resume(
         stage = "persist"
         # Profile Vault is the source of truth — incremental sync, not bulk insert.
         sync = await sync_resume_items(db, user.id, extraction.items)
+        try:
+            from app.db.mongo import get_mongo_db
+            from app.onboarding.deep_dive import on_resume_processed
+
+            await on_resume_processed(get_mongo_db(), user_id, key)
+        except Exception as exc:  # noqa: BLE001 — resume upload must still succeed
+            log.warning("deep_dive_resume_hook_failed", error=str(exc)[:160])
         skipped_detail = list(sync.get("items_skipped") or [])
         return {
             **sync,
@@ -400,6 +407,13 @@ async def reprocess_latest_resume(
             )
         stage = "persist"
         sync = await sync_resume_items(db, user.id, extraction.items)
+        try:
+            from app.db.mongo import get_mongo_db
+            from app.onboarding.deep_dive import on_resume_processed
+
+            await on_resume_processed(get_mongo_db(), user_id, key)
+        except Exception as exc:  # noqa: BLE001 — resume upload must still succeed
+            log.warning("deep_dive_resume_hook_failed", error=str(exc)[:160])
         skipped_detail = list(sync.get("items_skipped") or [])
         return {
             **sync,

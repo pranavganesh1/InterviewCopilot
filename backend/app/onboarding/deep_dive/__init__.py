@@ -1,6 +1,7 @@
 """Resume deep-dive. Other modules import only from this package."""
 
 from app.onboarding.deep_dive._apply import apply_reply
+from app.onboarding.deep_dive._lifecycle import on_resume_processed
 from app.onboarding.deep_dive._plan import build_plan, next_question_target
 from app.onboarding.deep_dive._store import (
     get_active,
@@ -39,6 +40,7 @@ __all__ = [
     "handle_message",
     "mark_prompt_dismissed",
     "next_question_target",
+    "on_resume_processed",
     "prompt_state",
     "save",
     "set_latest_resume",

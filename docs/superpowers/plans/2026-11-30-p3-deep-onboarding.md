@@ -102,8 +102,8 @@
 - `on_resume_processed`: supersede active run (keep enriched facets — they're already in the vault), reset prompt state to `show` for the new resume. Does **not** auto-start a conversation.
 - Emit analytics `onboarding_deep_dive_item` per facet filled (`props: {facet, category}`) and notifications `deep_dive_reminder` once on resume upload.
 
-- [ ] **Step 1: Failing tests:** `test_status_show_for_existing_user_without_run`, `test_start_creates_conversation_and_first_question`, `test_skip_hides_prompt`, `test_dismiss_hides_prompt`, `test_resume_upload_supersedes_and_shows_prompt_again`, `test_flag_off_404`, `test_interview_start_not_blocked_by_deep_dive` (start a session while a run is active → 201).
-- [ ] **Step 2:** FAIL → implement → PASS → OpenAPI + `api.gen.ts` → commit `feat(deep-dive): lifecycle API and resume trigger`.
+- [x] **Step 1: Failing tests:** `test_status_show_for_existing_user_without_run`, `test_start_creates_conversation_and_first_question`, `test_skip_hides_prompt`, `test_dismiss_hides_prompt`, `test_resume_upload_supersedes_and_shows_prompt_again`, `test_flag_off_404`, `test_interview_start_not_blocked_by_deep_dive` (start a session while a run is active → 201).
+- [x] **Step 2:** FAIL → implement → PASS → OpenAPI + `api.gen.ts` → commit `feat(deep-dive): lifecycle API and resume trigger`.
 
 ### Task 5: Frontend — dashboard prompt and deep-dive chat
 
