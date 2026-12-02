@@ -249,7 +249,7 @@
 - Frontend: `frontend/src/features/admin-insights/{SessionsTable.tsx, SessionInsightPage.tsx, ExplorationPath.tsx, ConceptTable.tsx, MasteryPanel.tsx}`; route `/admin/sessions/:id`; link sessions list from `AdminUserDetailPage.tsx` and a "Recent sessions" table on `AdminOverviewPage.tsx` (verdict badge, score, bar coverage, avg confidence). `ExplorationPath` is a vertical timeline: each turn node shows move icon/text, concept name, coverage chip, and override reason if any.
 - Test: `backend/tests/admin/test_session_insights.py`, `frontend/e2e/adminSessionInsight.spec.ts`
 
-- [ ] Steps: failing tests (`test_insight_requires_admin`, `test_insight_contains_path_concepts_signal`, `test_overview_paginates`, `test_user_mastery`; Playwright `admin sees verdict and path`) → implement → PASS → commit `feat(admin): session insights with exploration path, confidence and hire signal`.
+- [x] Steps: failing tests (`test_insight_requires_admin`, `test_insight_contains_path_concepts_signal`, `test_overview_paginates`, `test_user_mastery`; Playwright `admin sees verdict and path`) → implement → PASS → commit `feat(admin): session insights with exploration path, confidence and hire signal`.
 
 ### Task 14: Coding consolidation — backend module
 

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { IncidentBanner } from "../features/admin-incidents";
-import { ProvidersPanel } from "../features/admin-insights";
+import { ProvidersPanel, SessionsTable } from "../features/admin-insights";
 import { api, type AdminOverview } from "../lib/api";
 
 function Stat({ label, value }: { label: string; value: string | number }) {
@@ -111,6 +111,8 @@ export default function AdminOverviewPage() {
           </tbody>
         </table>
       </section>
+
+      <SessionsTable />
 
       <Link to="/admin/users" className="inline-block text-sm text-accent hover:underline">
         Users →

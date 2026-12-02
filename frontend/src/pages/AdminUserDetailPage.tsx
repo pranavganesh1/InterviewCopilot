@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { IncidentBanner } from "../features/admin-incidents";
+import { MasteryPanel } from "../features/admin-insights";
 import { api, type AdminUserDetail } from "../lib/api";
 
 export default function AdminUserDetailPage() {
@@ -98,7 +99,11 @@ export default function AdminUserDetailPage() {
             )}
             {d.sessions.map((s) => (
               <tr key={s.id} className="border-t border-stone-100">
-                <td className="py-1.5">{s.started.slice(0, 16).replace("T", " ")}</td>
+                <td className="py-1.5">
+                  <Link to={`/admin/sessions/${s.id}`} className="hover:underline">
+                    {s.started.slice(0, 16).replace("T", " ")}
+                  </Link>
+                </td>
                 <td>{s.mode}</td>
                 <td>{s.status}</td>
                 <td>{s.minutes}</td>
@@ -108,6 +113,8 @@ export default function AdminUserDetailPage() {
           </tbody>
         </table>
       </section>
+
+      {userId && <MasteryPanel userId={userId} />}
 
       <section className="rounded-lg border border-stone-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-stone-500">Report summaries</h2>

@@ -72,3 +72,4 @@ Plan 3 done
 - [x] Task 10 hire signal, metrics and mastery on completion
 - [x] Task 11 candidate endpoints do not leak admin fields
 - [x] Task 12 guided concept confidence summary
+- [x] Task 13 admin session insights

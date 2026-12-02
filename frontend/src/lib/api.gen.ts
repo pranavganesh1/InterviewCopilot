@@ -72,6 +72,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/insights/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights Sessions */
+        get: operations["insights_sessions_api_v1_admin_insights_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/insights/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights Session */
+        get: operations["insights_session_api_v1_admin_insights_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/insights/users/{user_id}/mastery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights Mastery */
+        get: operations["insights_mastery_api_v1_admin_insights_users__user_id__mastery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/overview": {
         parameters: {
             query?: never;
@@ -1261,6 +1312,25 @@ export interface components {
              */
             session_ids: string[];
         };
+        /** ConceptInsight */
+        ConceptInsight: {
+            /** Attempts */
+            attempts: number;
+            /** Bar Depth */
+            bar_depth: number;
+            /** Concept Id */
+            concept_id: string;
+            /** Confidence */
+            confidence: number;
+            /** Depth */
+            depth: number;
+            /** Name */
+            name: string;
+            /** Origin */
+            origin: string;
+            /** Status */
+            status: string;
+        };
         /** CreateSession */
         CreateSession: {
             /** Claim Seeds */
@@ -1465,6 +1535,19 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** MasteryRow */
+        MasteryRow: {
+            /** Concept Key */
+            concept_key: string;
+            /** Confidence */
+            confidence: number;
+            /** Depth Estimate */
+            depth_estimate: number;
+            /** Next Review At */
+            next_review_at?: string | null;
+            /** Sessions */
+            sessions: number;
+        };
         /** OpenSessionPage */
         OpenSessionPage: {
             /** Items */
@@ -1512,6 +1595,36 @@ export interface components {
             track_id: string;
             /** Track Subject */
             track_subject: string;
+        };
+        /** PathTurn */
+        PathTurn: {
+            /** Alias */
+            alias?: string | null;
+            /** Concept */
+            concept?: string | null;
+            /** Coverage */
+            coverage?: string | null;
+            /** Index */
+            index: number;
+            /** Ladder Level */
+            ladder_level?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Move */
+            move?: string | null;
+            /** Move Proposed */
+            move_proposed?: string | null;
+            /** Override Reason */
+            override_reason?: string | null;
+            /** Profile */
+            profile?: string | null;
+            /** Question */
+            question: string;
+            /**
+             * Vague
+             * @default false
+             */
+            vague: boolean;
         };
         /** ProfileConfirmRequest */
         ProfileConfirmRequest: {
@@ -1597,6 +1710,70 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        /** SessionInsight */
+        SessionInsight: {
+            /** Company */
+            company: string | null;
+            /** Concepts */
+            concepts: components["schemas"]["ConceptInsight"][];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Engine */
+            engine: string;
+            /** Hire Signal */
+            hire_signal: {
+                [key: string]: unknown;
+            } | null;
+            /** Integrity */
+            integrity: {
+                [key: string]: unknown;
+            }[];
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            } | null;
+            /** Mode */
+            mode: string;
+            /** Path */
+            path: components["schemas"]["PathTurn"][];
+            /** Session Id */
+            session_id: string;
+            /** Status */
+            status: string;
+            /** Track Id */
+            track_id: string;
+            /** Track Subject */
+            track_subject: string;
+            /** User Email */
+            user_email: string;
+            /** User Id */
+            user_id: string;
+        };
+        /** SessionMetricRow */
+        SessionMetricRow: {
+            /** Avg Confidence */
+            avg_confidence?: number | null;
+            /** Bar Coverage */
+            bar_coverage?: number | null;
+            /** Created At */
+            created_at: string;
+            /** Engine */
+            engine: string;
+            /** Mode */
+            mode: string;
+            /** Score */
+            score?: number | null;
+            /** Session Id */
+            session_id: string;
+            /** Track Id */
+            track_id: string;
+            /** Track Subject */
+            track_subject: string;
+            /** User Id */
+            user_id: string;
+            /** Verdict */
+            verdict?: string | null;
+        };
         /** SessionOut */
         SessionOut: {
             /** Answered Count */
@@ -1627,6 +1804,13 @@ export interface components {
             track_id?: string | null;
             /** Use Resume */
             use_resume?: boolean | null;
+        };
+        /** SessionPage */
+        SessionPage: {
+            /** Items */
+            items: components["schemas"]["SessionMetricRow"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** SessionState */
         SessionState: {
@@ -1932,6 +2116,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderStat"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_sessions_api_v1_admin_insights_sessions_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_session_api_v1_admin_insights_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInsight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_mastery_api_v1_admin_insights_users__user_id__mastery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasteryRow"][];
                 };
             };
             /** @description Validation Error */

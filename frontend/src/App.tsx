@@ -15,6 +15,9 @@ const ReportPage = lazy(() => import("./pages/ReportPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const ReadinessPage = lazy(() => import("./pages/ReadinessPage"));
 const AdminOverviewPage = lazy(() => import("./pages/AdminOverviewPage"));
+const SessionInsightPage = lazy(
+  () => import("./features/admin-insights/SessionInsightPage"),
+);
 const AdminUsersPage = lazy(() => import("./pages/AdminUsersPage"));
 const AdminUserDetailPage = lazy(() => import("./pages/AdminUserDetailPage"));
 const IncidentsPage = lazy(() => import("./features/admin-incidents/IncidentsPage"));
@@ -108,6 +111,14 @@ export default function App() {
                 element={
                   <AdminOnly>
                     <IncidentsPage />
+                  </AdminOnly>
+                }
+              />
+              <Route
+                path="/admin/sessions/:sessionId"
+                element={
+                  <AdminOnly>
+                    <SessionInsightPage />
                   </AdminOnly>
                 }
               />
