@@ -42,3 +42,5 @@ Implementation plans in `docs/superpowers/plans/` are built by **at most two sub
   (the `migrate` container uses baked-in code):
   `cd backend && set -a && . ../.env && set +a && DATABASE_URL="postgresql+asyncpg://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5433/$POSTGRES_DB" uv run alembic upgrade head`.
   Otherwise live requests fail with "column ... does not exist".
+- **All business logic lives in the backend.** The API returns decided values (e.g. `guided_available`,
+  access/eligibility flags); the frontend only renders them and sends input. Never re-derive rules in the UI.
