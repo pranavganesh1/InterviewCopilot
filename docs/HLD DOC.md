@@ -75,7 +75,7 @@ breaking the product.
 | **AI** | LiteLLM proxy, OpenRouter, or a local OpenAI-compatible server. `LLM_MODE=mock` keeps tests and smoke off the network |
 | **Auth** | Google OAuth 2.0 + backend-issued JWT in HttpOnly cookies |
 | **Deployment** | 8 containers orchestrated by Docker Compose; Nginx serves the SPA and proxies `/api` |
-| **Tests** | 830 backend pytest tests passed (1 skipped), 133 Playwright end-to-end tests |
+| **Tests** | 830 backend pytest tests passed (1 skipped), 133 Playwright end-to-end tests. `make counts` reprints the live totals |
 
 The design deliberately keeps **policy in code, judgement in models**. The LLM proposes questions
 and evaluations; deterministic services enforce turn caps, deadlines, guided-mode locks, duplicate
@@ -1396,23 +1396,15 @@ leaking connection strings or provider responses.
 
 ```mermaid
 flowchart TB
-    subgraph host["Docker host"]
-        subgraph edge["edge network"]
-            fe["frontend<br/>nginx :8080"]
-        end
-
-        subgraph appnet["app network"]
-            api["backend-api :8000"]
-            worker["backend-worker"]
-            llm["litellm :4000"]
-        end
-
-        subgraph datanet["data network"]
-            pg[("postgres :5432")]
-            mg[("mongo :27017")]
-            sw[("seaweedfs :8333 / :9000")]
-            nt[("nats :4222 / :8222")]
-        end
+    subgraph compose["Docker Compose project — one default network"]
+        fe["frontend (nginx)<br/>:8080"]
+        api["backend-api :8000"]
+        worker["backend-worker"]
+        llm["litellm :4000"]
+        pg[("postgres :5432")]
+        mg[("mongo :27017")]
+        sw[("seaweedfs :8333 (S3) / :9333")]
+        nt[("nats :4222 / :8222")]
     end
 
     fe -->|"/api"| api
@@ -1420,18 +1412,25 @@ flowchart TB
     api --> mg
     api --> sw
     api --> nt
+    api --> llm
     worker --> pg
     worker --> mg
     worker --> nt
     worker --> llm
-    api --> llm
 ```
 
 Kubernetes manifests under `infra/k8s/base` carry the same settings, including `QDRANT_URL` and `OTEL_ENABLED` (default `false`). When tracing is on, the API exports OTLP spans for HTTP, `phase:<name>`, gateway calls, and NATS publish/consume. A one-shot migrate job applies Alembic before the API deployment rolls.
 
+**One network, not three.** `infra/docker-compose.yml` declares no `networks:` key, so
+Compose places every service on the single default network it creates for the project.
+There is no edge/app/data segmentation in this repository: all containers can reach each
+other by service name, and the only boundary is the host-published ports listed in §15.2.
+Do not read the diagram above as an isolation claim — the prod overlay narrows *published*
+ports, but it does not split the network either.
+
 ### 15.2 Services and ports
 
-| Service | Image | Host port | Purpose |
+| Service | Image | Host port (dev profile) | Purpose |
 |---------|-------|-----------|---------|
 | `frontend` | built from `frontend/` | 8080 | Nginx + SPA |
 | `backend-api` | built from `backend/` | 8000 | FastAPI |
@@ -1444,25 +1443,38 @@ Kubernetes manifests under `infra/k8s/base` carry the same settings, including `
 
 Ports are deliberately offset (5433, 27018) to avoid collisions with local installations. The
 frontend proxies `/api/` to `backend-api:8000` using Docker DNS with a short re-resolution window,
-so deploys that recreate the backend do not leave Nginx pointing at a stale IP.
+so deploys that recreate the backend do not leave Nginx pointing at a stale IP. These host ports
+exist **only in the dev profile**: `infra/docker-compose.prod.yml` resets every port except the
+frontend's 8080, so databases, NATS, LiteLLM and the backend stay reachable only from inside the
+Compose network.
 
 ### 15.3 Configuration
 
-Configuration is environment-driven (`pydantic-settings`, `.env` at the project root). The values
-that most affect behaviour:
+Configuration is environment-driven (`pydantic-settings`). Locally, `Settings` reads the `.env` at
+the checkout root, located by `repo_root()` (walking up to the directory containing `.git`), not by
+a hardcoded container path. Containers receive values through injected environment variables from
+compose and do not depend on an on-disk `.env`.
 
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `APP_ENV` | `local` | JSON logs outside local; dev endpoints only in local |
-| `JWT_SECRET` / `SESSION_SECRET` | required | Token and OAuth-state signing |
+| `JWT_SECRET` | dev placeholder | Access/refresh token signing |
+| `SESSION_SECRET` | dev placeholder | OAuth-state/session signing; must differ from `JWT_SECRET` |
 | `ACCESS_TOKEN_TTL_MINUTES` | 15 | Access cookie lifetime |
 | `REFRESH_TOKEN_TTL_DAYS` | 30 | Refresh cookie lifetime |
+| `OAUTH_ENABLED` | `true` | When on, staging/prod require the Google OAuth keys below |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Google OAuth credentials |
 | `ADMIN_EMAILS` | empty | Admin allowlist |
 | `INTERVIEW_MAX_TURNS` | 15 | Turn cap per session |
 | `ONBOARDING_CHAT_RPM` | 20 | Chat rate limit per user |
-| `LITELLM_URL` | `http://localhost:4000` | Gateway endpoint |
-| `GROQ_API_KEY` / `GEMINI_API_KEY` | required for AI | Provider credentials (LiteLLM) |
+| `LITELLM_URL` / `LITELLM_MASTER_KEY` | `http://localhost:4000` / dev placeholder | Gateway endpoint and key |
+| `GROQ_API_KEY` / `GEMINI_API_KEY` | empty | Provider credentials (LiteLLM) |
 | `DATABASE_URL` / `MONGO_URL` / `NATS_URL` / `S3_*` | compose defaults | Store connections |
+
+In `staging` and `prod`, startup fails fast if `JWT_SECRET`, `SESSION_SECRET`, `LITELLM_MASTER_KEY`,
+`DATABASE_URL`, `S3_ACCESS_KEY` or `S3_SECRET_KEY` is empty or a known dev placeholder; Google OAuth
+keys are also required while `OAUTH_ENABLED=true`. The error lists only the affected key **names**,
+never their values.
 
 ### 15.4 Health and readiness
 
@@ -1487,6 +1499,21 @@ or the model gateway is down. Readiness keeps a half-down stack out of the load 
 There is no distributed tracing backend in the current scope. Request IDs plus structured logs give
 correlation across the API and gateway; the worker logs job IDs and session IDs, which are the
 join keys for async work.
+
+### 15.6 Deployment profiles and repository scope
+
+The repository ships exactly two Compose files and no orchestration manifests:
+
+| Profile | Files | Shape |
+|---|---|---|
+| Development | `infra/docker-compose.yml` | Standalone, convenient defaults, hot reload, databases/queue/gateway published on the host. Not for deployment. |
+| Production-like (single node) | `infra/docker-compose.yml` + `infra/docker-compose.prod.yml` | Overlay only — always pass both files, dev first. All secrets required, no bind mounts or hot reload, host ports reset so only the frontend is published, healthchecks/restarts/log limits, and a one-shot `migrate` job gates the app services. |
+
+Kubernetes is **out of repository scope**: there are no Kustomize/Helm manifests or cluster
+configuration here. The containers are configurable entirely through environment variables, so
+external manifests or managed services can run them, but no such deployment is shipped or
+verified in this repository. TLS/ingress, backups, high availability, autoscaling and multi-node
+stateful services are likewise not implemented by these Compose files.
 
 ---
 
@@ -1538,7 +1565,7 @@ join keys for async work.
 
 ```mermaid
 flowchart TB
-    e2e["Playwright end-to-end<br/>94 scenarios"] --> integ["Backend integration<br/>API + mocked LLM"]
+    e2e["Playwright end-to-end<br/>make counts for live totals"] --> integ["Backend integration<br/>API + mocked LLM"]
     integ --> unit["Backend unit<br/>policy, gateway, services"]
     unit --> static["Static checks<br/>ruff, oxlint, TypeScript"]
 ```
@@ -1656,9 +1683,9 @@ All paths are under `/api/v1` except the two probes. `DELETE /tracks/{id}` archi
 
 - `docs/design/InterviewCopilot_Product_Overview_and_User_Journey.md` — product vision and journeys
 - `docs/design/InterviewCopilot_High_Level_Design_v0.2.md` — prior HLD proposal (superseded by this document)
-- `docs/INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md` — implementation audit and gap list
-- `docs/FULL_AGENT_INTELLIGENCE_AUDIT.md` — agent behaviour audit
-- `docs/INTERVIEWCOPILOT_POST_AUDIT_IMPLEMENTATION_ROADMAP.md` — remediation roadmap
+- `docs/audits/INTERVIEWCOPILOT_COMPLETE_PRODUCT_AUDIT.md` — implementation audit and gap list
+- `docs/audits/FULL_AGENT_INTELLIGENCE_AUDIT.md` — agent behaviour audit
+- `docs/audits/INTERVIEWCOPILOT_POST_AUDIT_IMPLEMENTATION_ROADMAP.md` — remediation roadmap
 - `README.md` — setup, stack, and endpoint quick reference
 
 ---

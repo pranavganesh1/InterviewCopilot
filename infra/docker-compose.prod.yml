@@ -1,0 +1,213 @@
+# Production-like single-node Compose OVERLAY. Always load it on top of the
+# development file (never on its own):
+#
+#   docker compose --env-file .env \
+#     -f infra/docker-compose.yml -f infra/docker-compose.prod.yml \
+#     config -q
+#
+# This is a production-like profile for a private host/VM behind a
+# TLS-terminating ingress, NOT a highly available deployment. All secrets are
+# required through ${VAR:?...}: Compose refuses to render a config with a
+# missing value, so no dev default credential can leak into this profile.
+# Only the frontend publishes a host port; Postgres, Mongo, NATS, LiteLLM,
+# SeaweedFS and the backend stay on the internal Compose network.
+# Kubernetes manifests are not shipped in this repository (see README.md).
+
+x-prod-logging: &prod-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-small-limits: &small-limits
+  cpus: "0.50"
+  memory: 512M
+
+x-medium-limits: &medium-limits
+  cpus: "1.0"
+  memory: 1G
+
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set for prod compose}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set for prod compose}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set for prod compose}
+    healthcheck: !override
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER must be set for prod compose}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *medium-limits
+
+  mongo:
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *medium-limits
+
+  seaweedfs:
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *small-limits
+
+  nats:
+    # nats:2 is scratch-based; no in-container shell/probe is possible. Its
+    # JetStream monitor endpoint remains available on the internal network.
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *small-limits
+
+  litellm:
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      NVIDIA_NIM_API_KEY: ${NVIDIA_NIM_API_KEY:-}
+      # OpenRouter aliases in litellm/config.yaml read this key. Optional.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optional OpenRouter rank attribution (OR_SITE_URL / OR_APP_NAME).
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *medium-limits
+
+  # One-shot schema migration. App services below wait for successful
+  # completion instead of re-running Alembic from their own entrypoints.
+  migrate:
+    build: ../backend
+    entrypoint: ["/opt/venv/bin/alembic", "upgrade", "head"]
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?POSTGRES_USER must be set for prod compose}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set for prod compose}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set for prod compose}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:?MONGO_DB must be set for prod compose}
+      NATS_URL: nats://nats:4222
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set for prod compose}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY must be set for prod compose}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for prod compose}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set for prod compose}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID must be set for prod compose}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET must be set for prod compose}
+    restart: "no"
+    logging: *prod-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: *small-limits
+
+  backend-api:
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?POSTGRES_USER must be set for prod compose}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set for prod compose}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set for prod compose}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:?MONGO_DB must be set for prod compose}
+      NATS_URL: nats://nats:4222
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
+      S3_ENDPOINT_URL: http://seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set for prod compose}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY must be set for prod compose}
+      FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be set for prod compose}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:?GOOGLE_REDIRECT_URI must be set for prod compose}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID must be set for prod compose}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET must be set for prod compose}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for prod compose}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set for prod compose}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    # Replace the dev entrypoint (which adds hot reload and auto-migration).
+    entrypoint: !override ["/opt/venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: !reset []
+    # Run the code baked into the image, never a host bind mount.
+    volumes: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck: !override
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits: *medium-limits
+
+  backend-worker:
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?POSTGRES_USER must be set for prod compose}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set for prod compose}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set for prod compose}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:?MONGO_DB must be set for prod compose}
+      NATS_URL: nats://nats:4222
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
+      S3_ENDPOINT_URL: http://seaweedfs:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set for prod compose}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY must be set for prod compose}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for prod compose}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set for prod compose}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID must be set for prod compose}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET must be set for prod compose}
+      FEEDBACK_CATCH_UP_INTERVAL_SECONDS: ${FEEDBACK_CATCH_UP_INTERVAL_SECONDS:-300}
+    # Skip the dev entrypoint's auto-migration; the migrate job owns the schema.
+    entrypoint: !override ["/opt/venv/bin/python", "-m", "app.workers.feedback_worker"]
+    volumes: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck: !override
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,sys; target=b'app.workers.feedback_worker'; sys.exit(0 if any(target in open('/proc/%s/cmdline' % p, 'rb').read() for p in os.listdir('/proc') if p.isdigit()) else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits: *small-limits
+
+  frontend:
+    # The only published service: terminate TLS at an ingress in front of it.
+    restart: unless-stopped
+    logging: *prod-logging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck: !override
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits: *small-limits

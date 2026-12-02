@@ -5,33 +5,49 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_request_mongo, require_admin
-from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.models.user import User
 from app.services import admin_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
+# Keyset pagination is opt-in; without these params the legacy JSON shape is returned.
+_LIMIT = Query(default=None, ge=1, le=admin_service.MAX_PAGE_SIZE)
+_CURSOR = Query(default=None, max_length=256)
+
 
 @router.get("/overview")
 async def overview(
+    limit: int | None = _LIMIT,
+    cursor: str | None = _CURSOR,
+    days: int = Query(default=admin_service.WINDOW_DAYS, ge=1, le=365),
     _admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
     mongo: AsyncIOMotorDatabase = Depends(get_request_mongo),
 ):
-    return await admin_service.overview(db, mongo)
+    # Positional two-arg call keeps existing monkeypatch-based tests valid.
+    if limit is None and cursor is None and days == admin_service.WINDOW_DAYS:
+        return await admin_service.overview(db, mongo)
+    try:
+        return await admin_service.overview(db, mongo, limit=limit, cursor=cursor, days=days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
 
 
 @router.get("/users")
 async def users(
+    limit: int | None = _LIMIT,
+    cursor: str | None = _CURSOR,
     _admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
     mongo: AsyncIOMotorDatabase = Depends(get_request_mongo),
-    limit: int | None = Query(default=None, ge=1, le=200),
-    cursor: str | None = Query(default=None),
 ):
-    rows = await admin_service.users_rollup(db, mongo)
-    return paginate(rows, limit=limit, cursor=cursor)
+    if limit is None and cursor is None:
+        return await admin_service.users_rollup(db, mongo)
+    try:
+        return await admin_service.users_rollup(db, mongo, limit=limit, cursor=cursor)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid cursor") from exc
 
 
 @router.get("/users/{user_id}")

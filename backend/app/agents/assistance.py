@@ -1,5 +1,7 @@
 """Guided progressive assistance (conceptual + coding tracks)."""
 
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 from app.gateway.structured import structured_completion
@@ -47,7 +49,7 @@ CONCEPTUAL_PROMPT = section_text("assistance", "default")
 CODING_PROMPT = section_text("assistance", "coding")
 
 
-async def generate_assistance(*, payload: dict) -> AssistanceContent:
+async def generate_assistance(*, payload: dict, user_id: UUID | None = None) -> AssistanceContent:
     from app.resilience import Phase, run_phase
     from app.resilience.fallbacks import assistance_fallback
 
@@ -68,6 +70,7 @@ async def generate_assistance(*, payload: dict) -> AssistanceContent:
             repair_attempts=1,
             timeout_s=20.0,
             ctx=ctx,
+            user_id=user_id,
         )
 
     async def _fallback():

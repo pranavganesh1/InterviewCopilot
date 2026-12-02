@@ -1,4 +1,8 @@
-"""Stored refresh-token families for mobile clients. Cookie sessions do not use this table."""
+"""Stored refresh-token families for mobile clients.
+
+Cookie sessions use ``refresh_tokens`` (RefreshTokenRow). Mobile bearer pairs
+use this table so the two lifecycles do not share a schema.
+"""
 
 import uuid
 from datetime import datetime
@@ -11,7 +15,7 @@ from app.models.base import Base
 
 
 class RefreshToken(Base):
-    __tablename__ = "refresh_tokens"
+    __tablename__ = "bearer_refresh_tokens"
 
     jti: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(

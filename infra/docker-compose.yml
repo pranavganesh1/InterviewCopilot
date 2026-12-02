@@ -1,3 +1,10 @@
+# =============================================================================
+# DEVELOPMENT ONLY — DO NOT DEPLOY THIS FILE ON ITS OWN.
+# Defaults here are intentionally convenient for a local machine; databases and
+# the LLM gateway publish host ports, and the backend runs with --reload.
+# For a production-like single-node deployment, layer docker-compose.prod.yml
+# on top of this file (see README.md). Kubernetes manifests are not in this repo.
+# =============================================================================
 name: interviewcopilot
 
 services:
@@ -77,6 +84,8 @@ services:
       LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-llama3.1:8b}
       LOCAL_EMBED_MODEL: ${LOCAL_EMBED_MODEL:-nomic-embed-text}
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
       # Supported LiteLLM flag — hides the GitHub feedback box only (no functional change).
       LITELLM_DONT_SHOW_FEEDBACK_BOX: "true"
     extra_hosts:
@@ -95,14 +104,14 @@ services:
     build: ../backend
     # "no": Docker Desktop restarts otherwise steal :8000 from host `uv run uvicorn`.
     restart: "no"
-    # No --reload in Docker: the Windows bind-mount __pycache__ churn triggers
-# continuous reloads that kill in-flight requests. Code changes = rebuild.
+    # The image CMD has no --reload; this DEV-ONLY override adds it. The
+    # production overlay replaces this entrypoint entirely (no hot reload).
     # /opt/entrypoint.sh is baked into the image (not under the /app bind-mount),
     # so Windows CRLF on the host cannot break the Linux shebang.
-    entrypoint: ["/opt/entrypoint.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    entrypoint: ["/opt/entrypoint.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     environment:
       APP_ENV: local
-      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
       MONGO_URL: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222
@@ -116,12 +125,15 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       ADMIN_EMAILS: ${ADMIN_EMAILS}
       JWT_SECRET: ${JWT_SECRET}
-      SESSION_SECRET: ${SESSION_SECRET:-${JWT_SECRET}}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
       RUN_MIGRATIONS: "false"
     volumes:
       - ../backend:/app
@@ -150,13 +162,17 @@ services:
     entrypoint: ["/opt/venv/bin/python", "-m", "app.workers.feedback_worker"]
     environment:
       APP_ENV: local
-      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
       MONGO_URL: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-interviewcopilot}
       NATS_URL: nats://nats:4222
       LITELLM_URL: http://litellm:4000
       QDRANT_URL: http://qdrant:6333
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-local-master}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OR_SITE_URL: ${OR_SITE_URL:-}
+      OR_APP_NAME: ${OR_APP_NAME:-}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
       # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
       JWT_SECRET: ${JWT_SECRET}

@@ -23,6 +23,7 @@ dependencies = [
     "nats-py>=2.16.0",
     "qdrant-client>=1.12",
     "prometheus-client>=0.21",
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]

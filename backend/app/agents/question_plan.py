@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -403,6 +404,7 @@ async def build_question_plan(
     *,
     allow_llm: bool = False,
     duration_minutes: int | None = None,
+    user_id: UUID | None = None,
 ) -> list[dict]:
     """Return exactly n plan slots; never raises.
 
@@ -446,6 +448,7 @@ async def build_question_plan(
                 },
             },
             schema=_PlanResponse,
+            user_id=user_id,
         )
         normalized = _normalize_slots(result.slots, n)
         if normalized is not None:

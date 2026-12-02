@@ -368,18 +368,30 @@ async def run_authoring_consumer(nc, stop: asyncio.Event | None = None) -> None:
             await asyncio.sleep(1)
             continue
         for msg in msgs:
+            heartbeat = asyncio.create_task(_keep_in_progress(msg))
             try:
                 await process_authoring_event(msg.data)
+                heartbeat.cancel()
                 await msg.ack()
             except PermanentFeedbackError as exc:
+                heartbeat.cancel()
                 log.error("authoring_job_permanent_failure", error=str(exc))
                 try:
                     await msg.term()
                 except Exception:
                     await msg.ack()
             except Exception as exc:
+                heartbeat.cancel()
                 log.error("authoring_job_error", error=str(exc)[:200])
                 await msg.nak(delay=30)
+
+
+async def _keep_in_progress(msg, interval: float = 30.0) -> None:
+    """Extend NATS ack_wait while a slow LLM brief job is still running."""
+    while True:
+        await asyncio.sleep(interval)
+        with suppress(Exception):
+            await msg.in_progress()
 
 
 async def _run_feedback_consumer(nc, stop: asyncio.Event) -> None:

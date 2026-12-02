@@ -4,23 +4,24 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.core.config import get_settings
-from app.core.security import (
-    IC_ACCESS_COOKIE,
-    IC_REFRESH_COOKIE,
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-)
+from app.core.errors import AppError
+from app.core.security import IC_ACCESS_COOKIE, IC_REFRESH_COOKIE
 from app.db.sqlalchemy import get_db
+from app.limits import LimitScope, PolicyName, rate_limit
 from app.models.user import User
+from app.security.contracts import InvalidRefreshToken, RefreshTokenReuse
+from app.security.csrf import new_csrf_token, set_csrf_cookie
 from app.services import profile_service
 from app.services.token_service import (
     RefreshReuseError,
     TokenPair,
     issue_pair,
+    issue_session,
+    revoke_all,
     rotate,
+    rotate_refresh,
     verify_google_id_token,
 )
 
@@ -57,6 +58,9 @@ def _set_auth_cookies(response: Response, access: str, refresh: str) -> None:
         secure=secure,
         path="/",
     )
+    # Every real session starts with a readable CSRF token, so the SPA never
+    # has to mutate before bootstrapping one (see GET /auth/csrf).
+    set_csrf_cookie(response, new_csrf_token())
 
 
 async def _upsert_user(db: AsyncSession, userinfo: dict) -> User:
@@ -76,6 +80,17 @@ async def _upsert_user(db: AsyncSession, userinfo: dict) -> User:
     await db.commit()
     await db.refresh(user)
     return user
+
+
+@router.get("/csrf")
+async def csrf_cookie(response: Response) -> dict[str, str]:
+    """Issue a fresh readable double-submit cookie for cookie-auth mutations.
+
+    No authentication is required: the SPA bootstraps this before its first
+    mutation, including on pages where the user is not yet signed in.
+    """
+    set_csrf_cookie(response, new_csrf_token())
+    return {"status": "ok"}
 
 
 @router.get("/google/url")
@@ -106,9 +121,8 @@ async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
     user = await _upsert_user(db, userinfo)
     # Cookies ride on the redirect; the SPA then bootstraps via /auth/me.
     response = RedirectResponse(url=settings.frontend_url, status_code=303)
-    _set_auth_cookies(
-        response, create_access_token(str(user.id)), create_refresh_token(str(user.id))
-    )
+    access, refresh = await issue_session(db, user)
+    _set_auth_cookies(response, access, refresh)
     return response
 
 
@@ -142,26 +156,44 @@ async def refresh_bearer(body: RefreshTokenIn, db: AsyncSession = Depends(get_db
         raise HTTPException(status_code=401, detail="invalid_refresh_token") from None
 
 
-@router.post("/refresh")
-async def refresh(request: Request):
+@router.post(
+    "/refresh",
+    dependencies=[Depends(rate_limit(PolicyName.AUTH_REFRESH, scope=LimitScope.IP))],
+)
+async def refresh(request: Request, db: AsyncSession = Depends(get_db)):
     token = request.cookies.get(IC_REFRESH_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="No refresh token")
     try:
-        user_id = decode_token(token, "refresh")
-    except Exception:
+        _user, access, new_refresh = await rotate_refresh(db, token)
+    except RefreshTokenReuse:
+        # Family already revoked by the service; force a fresh sign-in.
+        raise AppError(
+            code="refresh_reuse_detected",
+            message="Refresh token reuse detected",
+            status_code=401,
+        ) from None
+    except InvalidRefreshToken:
         raise HTTPException(status_code=401, detail="Invalid refresh token") from None
     # JSON body (not empty 200): avoids flaky Set-Cookie application on
     # Content-Length 0 responses before the SPA's immediate /me retry.
     response = JSONResponse({"status": "ok"})
-    _set_auth_cookies(response, create_access_token(user_id), create_refresh_token(user_id))
+    _set_auth_cookies(response, access, new_refresh)
     return response
 
 
 @router.post("/logout")
-async def logout(response: Response):
-    response.delete_cookie(IC_ACCESS_COOKIE)
-    response.delete_cookie(IC_REFRESH_COOKIE)
+async def logout(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+):
+    # Bump token_version + revoke every refresh row. Missing/expired cookies
+    # still clear cleanly, so logout stays idempotent.
+    if user is not None:
+        await revoke_all(db, user)
+    response.delete_cookie(IC_ACCESS_COOKIE, path="/")
+    response.delete_cookie(IC_REFRESH_COOKIE, path="/")
     return {"status": "ok"}
 
 

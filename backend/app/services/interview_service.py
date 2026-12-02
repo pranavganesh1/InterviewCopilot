@@ -28,6 +28,7 @@ from app.agents.question_quality import (
 )
 from app.agents.session_pool import needs_pool_topup
 from app.agents.track_creator import extend_question_pool
+from app.agents.user_identity import coerce_user_id
 from app.cache import session_lock
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -157,6 +158,7 @@ async def _run_pool_topup(track_id) -> None:
             rows = await extend_question_pool(
                 brief=content,
                 objective={"subject": track.subject, "track_type": track.track_type},
+                user_id=coerce_user_id(getattr(track, "user_id", None)),
             )
             if not rows:
                 return
@@ -716,6 +718,7 @@ async def start_session(
         get_settings().interview_max_turns,
         allow_llm=False,
         duration_minutes=duration_minutes,
+        user_id=coerce_user_id(getattr(user, "id", None)),
     )
     log.info(
         "interview_start_timing",
@@ -1405,6 +1408,7 @@ async def request_assistance(db: AsyncSession, user: User, session_id) -> dict:
 
     assist_type = label_for_level(level, coding=coding)
     content = await run_assistance_turn(
+        user_id=coerce_user_id(getattr(session, "user_id", None)),
         payload={
             "level": level,
             "assistance_type": assist_type,
@@ -1412,7 +1416,7 @@ async def request_assistance(db: AsyncSession, user: User, session_id) -> dict:
             "question": turn.question,
             "question_area": turn.question_area,
             "prior_events": turn.assistance_events or [],
-        }
+        },
     )
     # Enforce backend level/type even if the model drifts.
     event = {
@@ -1701,7 +1705,13 @@ async def _decide(
             weak_summary, focus=bool(opts.get("focus_weak"))
         )
 
-    result = await _graph().ainvoke({"payload": payload, "mongo_db": mongo_db})
+    result = await _graph().ainvoke(
+        {
+            "payload": payload,
+            "mongo_db": mongo_db,
+            "user_id": coerce_user_id(getattr(session, "user_id", None)),
+        }
+    )
     decision = TurnDecision.model_validate(result["decision"])
     # Defense in depth: never persist a duplicate even if the agent slipped through.
     from app.agents.interviewer import decision_violation, force_unique_decision

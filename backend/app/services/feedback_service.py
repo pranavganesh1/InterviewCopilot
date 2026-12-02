@@ -144,6 +144,7 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
                     "track_id": str(session.track_id),
                     "session_id": str(session.id),
                 },
+                "user_id": session.user_id,
             }
         )
         enriched = FeedbackReportContent.model_validate(result["report"]).model_dump()

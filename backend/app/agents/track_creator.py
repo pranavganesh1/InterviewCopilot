@@ -1,8 +1,9 @@
 import asyncio
 from typing import Literal, TypedDict
+from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.agents.question_quality import (
     SINGLE_FOCUS_RULE,
@@ -57,15 +58,40 @@ Rules:
 """
 
 
-class Competency(BaseModel):
+class _LLMOutput(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_nulls(cls, data: object) -> object:
+        # Models send null for fields they leave blank; let the defaults apply.
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if v is not None}
+        return data
+
+
+class Competency(_LLMOutput):
     name: str
-    description: str
-    importance: Literal["core", "important", "nice_to_have"]
+    description: str = ""
+    importance: Literal["core", "important", "nice_to_have"] = "important"
+
+    @field_validator("importance", mode="before")
+    @classmethod
+    def _normalize_importance(cls, v: object) -> str:
+        if isinstance(v, str):
+            key = v.strip().lower()
+            if key in {"core", "important", "nice_to_have"}:
+                return key
+            if key in {"high", "critical", "must_have", "must-have", "essential"}:
+                return "core"
+            if key in {"medium", "moderate", "should_have", "should-have"}:
+                return "important"
+            if key in {"low", "minor", "optional", "nice_to_have", "nice-to-have"}:
+                return "nice_to_have"
+        return "important"
 
 
-class QuestionArea(BaseModel):
+class QuestionArea(_LLMOutput):
     topic: str
-    guidance: str
+    guidance: str = ""
 
 
 _QuestionType = Literal[
@@ -73,7 +99,7 @@ _QuestionType = Literal[
 ]
 
 
-class DomainProfileIn(BaseModel):
+class DomainProfileIn(_LLMOutput):
     category: Literal[
         "programming",
         "engineering",
@@ -91,7 +117,7 @@ class DomainProfileIn(BaseModel):
     allowed_types: list[str] = Field(default_factory=list)
 
 
-class BankQuestion(BaseModel):
+class BankQuestion(_LLMOutput):
     area: str
     question: str
     difficulty: Literal["foundational", "intermediate", "advanced"]
@@ -109,7 +135,7 @@ class BankQuestion(BaseModel):
     tolerance: float | None = None
 
 
-class InterviewBriefContent(BaseModel):
+class InterviewBriefContent(_LLMOutput):
     summary: str
     preparation_plan: list[str] = Field(default_factory=list)
     competencies: list[Competency] = Field(default_factory=list)
@@ -127,6 +153,7 @@ class TrackCreatorState(TypedDict, total=False):
     brief: dict
     bank: list
     meta: dict
+    user_id: UUID | None
     candidate_intelligence: dict
 
 
@@ -201,6 +228,7 @@ async def run_track_creator_turn(
     vault_summary: list[dict],
     meta: dict | None = None,
     candidate_intelligence: dict | None = None,
+    user_id: UUID | None = None,
 ) -> InterviewBriefContent:
     meta = {**(meta or {}), "agent": "track_creator"}
     safe_objective = dict(objective)
@@ -217,11 +245,12 @@ async def run_track_creator_turn(
             user_payload=payload,
             schema=InterviewBriefContent,
             meta=meta,
-            max_tokens=1200,
-            timeout_s=35.0,
+            max_tokens=2400,
+            timeout_s=170.0,
             max_attempts=1,
             repair_attempts=1,
             ctx=ctx,
+            user_id=user_id,
         )
 
     # No deterministic brief. Exhaustion leaves the track in "authoring".
@@ -247,6 +276,7 @@ async def run_bank_builder_turn(
     brief: dict,
     regenerate_indices: list[int] | None = None,
     meta: dict | None = None,
+    user_id: UUID | None = None,
 ) -> list[BankQuestion]:
     meta = {**(meta or {}), "agent": "track_creator"}
     payload = {
@@ -284,12 +314,17 @@ async def run_bank_builder_turn(
         timeout_s=40.0,
         max_attempts=1,
         repair_attempts=1,
+        user_id=user_id,
     )
     return result.questions
 
 
 async def run_bank_judge_turn(
-    *, objective: dict, questions: list[dict], meta: dict | None = None
+    *,
+    objective: dict,
+    questions: list[dict],
+    meta: dict | None = None,
+    user_id: UUID | None = None,
 ) -> BankJudgeVerdict:
     meta = {**(meta or {}), "agent": "track_creator"}
     payload = {"track_objective": objective, "questions": questions}
@@ -302,10 +337,11 @@ async def run_bank_judge_turn(
         timeout_s=25.0,
         max_attempts=1,
         repair_attempts=1,
+        user_id=user_id,
     )
 
 
-class _BankQuestionIn(BaseModel):
+class _BankQuestionIn(_LLMOutput):
     area: str = ""
     question: str
     difficulty: Literal["foundational", "intermediate", "advanced"] = "intermediate"
@@ -364,7 +400,11 @@ VERIFY_SYSTEM_PROMPT = section_text("track_creator", "verify")
 
 
 async def run_bank_verify_turn(
-    *, objective: dict, questions: list[dict], meta: dict | None = None
+    *,
+    objective: dict,
+    questions: list[dict],
+    meta: dict | None = None,
+    user_id: UUID | None = None,
 ) -> BankVerification:
     meta = {**(meta or {}), "agent": "track_creator"}
     payload = {"track_objective": objective, "questions": questions}
@@ -377,10 +417,11 @@ async def run_bank_verify_turn(
         timeout_s=30.0,
         max_attempts=1,
         repair_attempts=1,
+        user_id=user_id,
     )
 
 
-async def _verified_indexes(verify_runner, objective, candidates, meta) -> set[int]:
+async def _verified_indexes(verify_runner, objective, candidates, meta, user_id=None) -> set[int]:
     """Indexes whose independent check matches the stored key. Failures agree with nothing."""
     if not candidates:
         return set()
@@ -390,6 +431,7 @@ async def _verified_indexes(verify_runner, objective, candidates, meta) -> set[i
             objective=objective,
             questions=[verifier_view(q, i) for i, q in enumerate(candidates)],
             meta=meta,
+            user_id=user_id,
         )
     except Exception as exc:
         log.warning("bank_verify_failed", error=str(exc)[:160])
@@ -411,7 +453,9 @@ def _remember_blocked(blocked: list[str], item: dict) -> None:
         blocked.append(text)
 
 
-async def extend_question_pool(*, brief: dict, objective: dict) -> list[dict]:
+async def extend_question_pool(
+    *, brief: dict, objective: dict, user_id: UUID | None = None
+) -> list[dict]:
     """Add one bank batch. Returns [] on any failure so a session can still start."""
     from app.agents.question_dedupe import is_duplicate_question
 
@@ -425,12 +469,14 @@ async def extend_question_pool(*, brief: dict, objective: dict) -> list[dict]:
         questions = await run_bank_builder_turn(
             objective=objective,
             brief={**brief, "accepted_questions": existing[:40]},
+            user_id=user_id,
         )
         raw = [q.model_dump() for q in questions]
         await asyncio.sleep(BANK_CALL_SPACING_S)
         verdict = await run_bank_judge_turn(
             objective=objective,
             questions=[{**q, "index": i} for i, q in enumerate(raw)],
+            user_id=user_id,
         )
     except Exception as exc:
         log.warning("pool_topup_failed", error=str(exc))
@@ -469,8 +515,9 @@ def build_track_creator_graph(
         }
         # Backward-compatible with older turn_runner signatures in tests.
         intel = state.get("candidate_intelligence")
+        user_id = state.get("user_id")
         try:
-            content = await turn_runner(**kwargs, candidate_intelligence=intel)
+            content = await turn_runner(**kwargs, candidate_intelligence=intel, user_id=user_id)
         except TypeError:
             content = await turn_runner(**kwargs)
         return {"brief": content.model_dump()}

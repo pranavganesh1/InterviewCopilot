@@ -1,6 +1,6 @@
 # Adaptive Interviewer — Design
 
-Date: 2026-11-30 · Status: draft for approval · Context: `docs/HLD DOC.md`, `docs/FULL_AGENT_INTELLIGENCE_AUDIT.md`
+Date: 2026-11-30 · Status: draft for approval · Context: `docs/HLD DOC.md`, `docs/audits/FULL_AGENT_INTELLIGENCE_AUDIT.md`
 
 ## 1. Intent
 

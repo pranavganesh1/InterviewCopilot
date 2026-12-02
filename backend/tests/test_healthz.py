@@ -136,7 +136,16 @@ async def test_collect_readyz_checks_uses_lifespan_mongo_and_s3(monkeypatch):
         status_code = 200
 
     class _Client:
-        async def get(self, url, **_kwargs):
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return None
+
+        async def get(self, url, **_k):
             assert "sk-" not in url
             assert "liveliness" in url or str(url).rstrip("/").endswith("/readyz")
             return _Resp()

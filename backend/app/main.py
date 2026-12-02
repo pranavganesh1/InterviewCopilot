@@ -8,21 +8,29 @@ from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.v1.admin import router as admin_router
+from app.api.v1.admin_diagnostics import router as admin_diagnostics_router
 from app.api.v1.admin_flags import router as admin_flags_router
 from app.api.v1.admin_incidents import router as admin_incidents_router
 from app.api.v1.admin_insights import router as admin_insights_router
+from app.api.v1.admin_providers import router as admin_providers_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.deep_dive import router as deep_dive_router
 from app.api.v1.dev import router as dev_router
 from app.api.v1.feedback import router as feedback_router
 from app.api.v1.interviews import router as interviews_router
 from app.api.v1.onboarding import router as onboarding_router
+from app.api.v1.providers import router as providers_router
 from app.api.v1.tracks import router as tracks_router
 from app.api.v1.vault import router as vault_router
 from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.metrics import MetricsMiddleware, metrics_payload
-from app.core.middleware import ClientVersionMiddleware, RequestIdMiddleware
+from app.core.middleware import (
+    ClientVersionMiddleware,
+    RequestIdMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.core.oauth import oauth, register_google
 from app.db.mongo import get_mongo_client
 from app.db.s3 import RESUME_BUCKET, get_s3_client
@@ -213,7 +221,17 @@ def create_app() -> FastAPI:
         log_level=settings.log_level,
         json_logs=settings.app_env != "local",
     )
-    app = FastAPI(title=settings.app_name, docs_url="/docs", lifespan=lifespan)
+    # Interactive docs are a local convenience; outside local they are only
+    # enabled by an explicit ENABLE_DOCS=true opt-in.
+    docs_enabled = settings.app_env.strip().lower() == "local" or settings.enable_docs
+    app = FastAPI(
+        title=settings.app_name,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=lifespan,
+    )
+    register_exception_handlers(app)
     register_routes(app)
     register_middleware(app)
     app.state.oauth = oauth
@@ -252,9 +270,12 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(interviews_router, prefix="/api/v1")
     app.include_router(feedback_router, prefix="/api/v1")
     app.include_router(admin_router, prefix="/api/v1")
+    app.include_router(admin_diagnostics_router, prefix="/api/v1")
     app.include_router(admin_flags_router, prefix="/api/v1")
     app.include_router(admin_incidents_router, prefix="/api/v1")
     app.include_router(admin_insights_router, prefix="/api/v1")
+    app.include_router(admin_providers_router, prefix="/api/v1")
+    app.include_router(providers_router, prefix="/api/v1")
     app.include_router(deep_dive_router, prefix="/api/v1")
 
 
@@ -277,6 +298,9 @@ def register_middleware(app: FastAPI) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Outermost layer: every response (including 404/422 and CORS preflights)
+    # receives the same browser policy; HSTS depends on the environment.
+    app.add_middleware(SecurityHeadersMiddleware, app_env=get_settings().app_env)
 
 
 app = create_app()

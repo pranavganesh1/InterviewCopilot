@@ -4,15 +4,47 @@ from pathlib import Path
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# backend/app/core/config.py -> parents[3] is the repo root (shared .env with docker-compose)
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-_INSECURE_DEFAULTS = {
-    "",
-    "dev-secret-change-me",
-    "dev-session-secret-change-me",
-    "change-me-to-a-long-random-string",
-}
+def repo_root() -> Path:
+    """Locate the checkout root by walking up to the directory containing ``.git``.
+
+    A source-only image may not carry ``.git``; in that case fall back to the
+    nearest directory with a ``pyproject.toml``. Containers receive settings
+    through injected environment variables, so a missing ``.env`` is harmless.
+    """
+    here = Path(__file__).resolve()
+    for candidate in here.parents:
+        if (candidate / ".git").exists():
+            return candidate
+    for candidate in here.parents:
+        if (candidate / "pyproject.toml").exists():
+            return candidate
+    raise RuntimeError(f"could not resolve repo root from {here}")
+
+
+PROJECT_ROOT = repo_root()
+
+# Values that are convenient locally but must never reach staging or prod.
+_INSECURE_DEFAULTS = frozenset(
+    {
+        "",
+        "dev-secret-change-me",
+        "dev-session-secret-change-me",
+        "change-me-to-a-long-random-string",
+        "sk-local-master",
+        "local",
+        "interview",
+    }
+)
+
+_PROD_REQUIRED = (
+    "jwt_secret",
+    "session_secret",
+    "litellm_master_key",
+    "database_url",
+    "s3_access_key",
+    "s3_secret_key",
+)
 
 
 class Settings(BaseSettings):
@@ -20,6 +52,8 @@ class Settings(BaseSettings):
 
     app_name: str = "InterviewCopilot"
     app_env: str = "local"  # local | staging | prod
+    # Opt in to /docs, /redoc and /openapi.json outside local (default: off).
+    enable_docs: bool = False
     log_level: str = "INFO"
 
     # Postgres
@@ -42,6 +76,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
+    # Google OAuth is enabled by default; staging/prod then require its credentials.
+    oauth_enabled: bool = True
     google_client_id: str = ""
     google_client_secret: str = ""
     google_mobile_client_ids: str = ""
@@ -54,11 +90,21 @@ class Settings(BaseSettings):
     llm_client_timeout: int = 90
     # live calls the proxy; mock returns scripted responses and never hits the network.
     llm_mode: str = "live"
+    # memory | mongo | redis. redis is deferred and raises at construction.
+    cache_backend: str = "mongo"
+    # Optional opt-in provider. Empty env key means OpenRouter deployments are
+    # configured but never used by existing default traffic.
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # Gates the provider/BYOK routes and gateway resolution (spec §10).
+    provider_credentials_enabled: bool = True
     # Soft per-user cap for onboarding chat turns (rolling window).
     onboarding_chat_rpm: int = 20
     onboarding_chat_rpm_window_seconds: int = 60
-    # memory | mongo | redis. redis is deferred and raises at construction.
-    cache_backend: str = "mongo"
+    # Rate-limit configuration (Task 9). Trusted proxies may set X-Forwarded-For;
+    # overrides tune policies globally or per user/IP. See app/limits/README.md.
+    rate_limit_trusted_proxies: str = ""
+    rate_limit_overrides: str = ""
     interview_max_turns: int = 15
     # Answers shorter than this (after strip) skip the LLM and score as none.
     eval_min_answer_chars: int = 12
@@ -87,6 +133,10 @@ class Settings(BaseSettings):
     # Clients that send X-Client-Version below this receive 426. Web omits the header.
     min_client_version: str = "0.0.0"
 
+    # Provider credentials (BYOK). In local, an empty key derives a dev key
+    # from SESSION_SECRET via HKDF; staging/prod must supply a real key.
+    credential_encryption_key: str = ""
+
     @property
     def admin_email_set(self) -> frozenset[str]:
         """Parsed, normalised set of admin emails from the ADMIN_EMAILS env var."""
@@ -94,15 +144,37 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_secrets(self):
-        """Refuse weak/default secrets outside local development (audit #1)."""
-        if self.app_env != "local":
-            for name in ("jwt_secret", "session_secret"):
-                value = getattr(self, name)
-                if value in _INSECURE_DEFAULTS or len(value) < 32:
-                    raise ValueError(
-                        f"{name} must be a strong unique value (>=32 chars) "
-                        f"when app_env={self.app_env!r}"
-                    )
+        """Fail fast outside local with the *names* of missing/insecure settings."""
+        if self.app_env == "local":
+            return self
+
+        required = {name: getattr(self, name) for name in _PROD_REQUIRED}
+        if self.oauth_enabled:
+            required["google_client_id"] = self.google_client_id
+            required["google_client_secret"] = self.google_client_secret
+        if self.provider_credentials_enabled:
+            required["credential_encryption_key"] = self.credential_encryption_key
+
+        invalid = {
+            name.upper()
+            for name, value in required.items()
+            if not value or value in _INSECURE_DEFAULTS
+        }
+        for name in ("jwt_secret", "session_secret"):
+            value = required[name]
+            if value and len(value) < 32:
+                invalid.add(name.upper())
+        if required["session_secret"] and required["session_secret"] == required["jwt_secret"]:
+            invalid.add("SESSION_SECRET")
+        # The dev-compose credentials embedded in the default URL are not a secret.
+        if "interview:interview@" in required["database_url"]:
+            invalid.add("DATABASE_URL")
+
+        if invalid:
+            raise ValueError(
+                f"missing or insecure required settings for app_env={self.app_env!r}: "
+                + ", ".join(sorted(invalid))
+            )
         return self
 
 

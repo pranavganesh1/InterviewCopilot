@@ -1,6 +1,7 @@
 import re
 import time
 from typing import ClassVar, Literal, TypedDict
+from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -26,6 +27,7 @@ from app.agents.question_quality import (
     strip_strict_praise,
 )
 from app.agents.session_pool import least_recent_text, pick_pool_question
+from app.agents.user_identity import coerce_user_id
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.llm import llm_model_used
@@ -342,6 +344,7 @@ class InterviewerState(TypedDict, total=False):
     payload: dict
     decision: dict
     mongo_db: object  # AsyncIOMotorDatabase | None — avoid hard motor dep in TypedDict
+    user_id: UUID | None
 
 
 # Kept for older imports/tests.
@@ -1384,8 +1387,11 @@ async def evaluate_answer(payload: dict) -> AnswerEvaluation:
     return evaluation
 
 
-async def evaluate_answer_with_meta(payload: dict) -> tuple[AnswerEvaluation, list[str]]:
+async def evaluate_answer_with_meta(
+    payload: dict, *, user_id: UUID | None = None
+) -> tuple[AnswerEvaluation, list[str]]:
     """Evaluate with cheap guards, temp=0 LLM, consistency repair, then fallback."""
+    caller_user_id = user_id or coerce_user_id((payload.get("meta") or {}).get("user_id"))
     raw = payload.get("last_answer")
     text = "" if raw is None else str(raw).strip()
     checks: list[str] = []
@@ -1430,6 +1436,7 @@ async def evaluate_answer_with_meta(payload: dict) -> tuple[AnswerEvaluation, li
         repair_attempts=1,
         max_attempts=1,
         timeout_s=18.0,
+        user_id=caller_user_id,
     )
     issues = evaluation_inconsistencies(ev, is_code=is_code)
     if not issues:
@@ -1455,9 +1462,10 @@ async def evaluate_answer_with_meta(payload: dict) -> tuple[AnswerEvaluation, li
             repair_attempts=1,
             max_attempts=1,
             timeout_s=14.0,
+            user_id=caller_user_id,
         )
     except Exception as exc:
-        log.warning("eval_repair_failed", error=str(exc)[:160])
+        log.warning("eval_repair_failed", error_class=exc.__class__.__name__)
         checks.append("repair_failed")
         return _safe_eval_fallback(ev, issues), checks
 
@@ -1475,6 +1483,7 @@ async def run_interviewer_turn(
     payload: dict,
     meta: dict | None = None,
     mongo_db: object = None,  # AsyncIOMotorDatabase | None
+    user_id: UUID | None = None,
 ) -> TurnDecision:
     """Evaluate candidate answer and generate next question in a single LLM call.
 
@@ -1482,6 +1491,9 @@ async def run_interviewer_turn(
     for empty, idk, or too-short answers.
     """
     meta = {**(meta or {}), "agent": "interviewer"}
+    caller_user_id = user_id or coerce_user_id(
+        (meta or {}).get("user_id") or (payload.get("meta") or {}).get("user_id")
+    )
     mode = payload.get("mode") or "strict"
     if mode not in ("strict", "guided"):
         mode = "strict"
@@ -1586,6 +1598,7 @@ async def run_interviewer_turn(
             repair_attempts=1,
             timeout_s=22.0,
             ctx=ctx,
+            user_id=caller_user_id,
         )
 
     async def _fallback():
@@ -1637,6 +1650,7 @@ async def run_interviewer_turn(
             max_attempts=1,
             repair_attempts=1,
             timeout_s=16.0,
+            user_id=caller_user_id,
         )
         decision = _apply_eval_guards(decision)
         decision = apply_local_policy(decision, routed)
@@ -1672,6 +1686,7 @@ def build_interviewer_graph(turn_runner=run_interviewer_turn):
         decision = await turn_runner(
             payload=state["payload"],
             mongo_db=state.get("mongo_db"),
+            user_id=state.get("user_id"),
         )
         dumped = decision.model_dump()
         # ContextVar set inside the gateway does not survive LangGraph's copy.

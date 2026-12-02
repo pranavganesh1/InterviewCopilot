@@ -21,12 +21,14 @@ from app.gateway.structured import structured_completion
 from app.llm.safety import wrap_untrusted
 from app.models.user import User
 from app.services.vault_service import sync_resume_items
+from app.uploads import MAX_RESUME_BYTES, InvalidUploadFormat, validate_pdf_magic
 
 log = get_logger(__name__)
 
-MAX_RESUME_BYTES = 10 * 1024 * 1024
 MAX_RESUME_CHARS = 20000
 MIN_RESUME_CHARS = 40
+_PDF_READ_MESSAGE = "We couldn't read this PDF. Try exporting it again without a password."
+_STORAGE_MESSAGE = "File storage is temporarily unavailable. Please retry in a minute."
 
 # Map common LLM category labels onto the vault enum.
 _CATEGORY_ALIASES = {
@@ -145,16 +147,12 @@ def extract_pdf_text(data: bytes) -> str:
         reader = PdfReader(BytesIO(data))
     except PdfReadError as exc:
         raise ResumeUploadError(
-            status=422,
-            code="pdf_unreadable",
-            message=("We couldn't read this PDF. Try exporting it again without a password."),
+            status=422, code="pdf_unreadable", message=_PDF_READ_MESSAGE
         ) from exc
     except Exception as exc:
         # pypdf can raise other parse errors for truncated/corrupt files.
         raise ResumeUploadError(
-            status=422,
-            code="pdf_unreadable",
-            message=("We couldn't read this PDF. Try exporting it again without a password."),
+            status=422, code="pdf_unreadable", message=_PDF_READ_MESSAGE
         ) from exc
 
     if getattr(reader, "is_encrypted", False):
@@ -162,24 +160,16 @@ def extract_pdf_text(data: bytes) -> str:
             unlocked = reader.decrypt("")  # type: ignore[attr-defined]
         except Exception as exc:
             raise ResumeUploadError(
-                status=422,
-                code="pdf_encrypted",
-                message=("We couldn't read this PDF. Try exporting it again without a password."),
+                status=422, code="pdf_encrypted", message=_PDF_READ_MESSAGE
             ) from exc
         if not unlocked:
-            raise ResumeUploadError(
-                status=422,
-                code="pdf_encrypted",
-                message=("We couldn't read this PDF. Try exporting it again without a password."),
-            )
+            raise ResumeUploadError(status=422, code="pdf_encrypted", message=_PDF_READ_MESSAGE)
 
     try:
         return "\n".join((page.extract_text() or "") for page in reader.pages)
     except Exception as exc:
         raise ResumeUploadError(
-            status=422,
-            code="pdf_unreadable",
-            message=("We couldn't read this PDF. Try exporting it again without a password."),
+            status=422, code="pdf_unreadable", message=_PDF_READ_MESSAGE
         ) from exc
 
 
@@ -187,9 +177,7 @@ def validate_resume_bytes(data: bytes, *, content_type: str | None) -> None:
     ctype = (content_type or "").split(";")[0].strip().lower()
     if ctype and ctype not in ("application/pdf", "application/x-pdf"):
         raise ResumeUploadError(
-            status=415,
-            code="unsupported_media_type",
-            message="Only PDF resumes are supported",
+            status=415, code="unsupported_media_type", message="Only PDF resumes are supported"
         )
     if not data:
         raise ResumeUploadError(
@@ -203,6 +191,10 @@ def validate_resume_bytes(data: bytes, *, content_type: str | None) -> None:
             code="file_too_large",
             message=f"Resume exceeds {MAX_RESUME_BYTES // (1024 * 1024)} MB",
         )
+    try:
+        validate_pdf_magic(data)
+    except InvalidUploadFormat as exc:
+        raise ResumeUploadError(status=exc.status, code=exc.code, message=exc.message) from exc
 
 
 def store_resume_pdf(s3: BaseClient, *, user_id: str, filename: str, data: bytes) -> str:
@@ -230,9 +222,7 @@ async def upload_resume_pdf(s3: BaseClient, *, user_id: str, filename: str, data
         raise
     except (EndpointConnectionError, BotoCoreError, ClientError, OSError) as exc:
         raise ResumeUploadError(
-            status=503,
-            code="storage_unavailable",
-            message="File storage is temporarily unavailable. Please retry in a minute.",
+            status=503, code="storage_unavailable", message=_STORAGE_MESSAGE
         ) from exc
 
 
@@ -279,6 +269,7 @@ async def process_resume(
                     meta={"agent": "onboarding"},
                     request_id=request_id,
                     timeout_s=model_timeout,
+                    user_id=user.id,
                 )
         except LLMGatewayError:
             raise
@@ -378,9 +369,7 @@ async def reprocess_latest_resume(
         data = obj["Body"].read()
     except (EndpointConnectionError, BotoCoreError, ClientError, OSError, KeyError) as exc:
         raise ResumeUploadError(
-            status=503,
-            code="storage_unavailable",
-            message="File storage is temporarily unavailable. Please retry in a minute.",
+            status=503, code="storage_unavailable", message=_STORAGE_MESSAGE
         ) from exc
     # Skip re-storing: process_resume always stores. Use extract+sync path instead.
     stage = "extract"
@@ -404,6 +393,7 @@ async def reprocess_latest_resume(
                 meta={"agent": "onboarding"},
                 request_id=request_id,
                 timeout_s=model_timeout,
+                user_id=user.id,
             )
         stage = "persist"
         sync = await sync_resume_items(db, user.id, extraction.items)

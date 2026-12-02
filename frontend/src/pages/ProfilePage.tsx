@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
+import { ByokSection } from "../features/providers";
 import {
   api,
   type AssessmentsDashboard,
@@ -63,7 +64,8 @@ export default function ProfilePage() {
       <section className="overflow-hidden rounded-lg border border-stone-200 bg-white">
         <div className="border-b border-line bg-surface px-5 py-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-4">
-            {user.picture_url ? (
+            {user.picture_url &&
+            /^(data:|blob:|\/)/i.test(user.picture_url.trim()) ? (
               <img
                 src={user.picture_url}
                 alt=""
@@ -246,6 +248,8 @@ export default function ProfilePage() {
           )}
         </div>
       </section>
+
+      <ByokSection />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-stone-800">

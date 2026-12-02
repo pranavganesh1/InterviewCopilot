@@ -6,7 +6,9 @@ from app.core.config import get_settings
 
 # Application database name — never use this from pytest.
 APP_MONGO_DB = "interviewcopilot"
-TEST_MONGO_DB = "interviewcopilot_test"
+# Isolated test DBs for parallel work: conftest exports the same variable before
+# importing app modules, so guarded code agrees on the name it must use.
+TEST_MONGO_DB = os.environ.get("IC_TEST_MONGO_DB", "interviewcopilot_test")
 
 
 def assert_mongo_db_safe_for_tests(name: str) -> str:

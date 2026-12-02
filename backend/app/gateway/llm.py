@@ -4,6 +4,7 @@ import time
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from enum import StrEnum
+from uuid import UUID
 
 import httpx
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -11,6 +12,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.pricing import estimate_cost_usd
+from app.providers_gateway import apply_credential, provider_for_model
 
 log = get_logger(__name__)
 
@@ -308,11 +310,14 @@ async def _chat_completion_body(
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
+    user_id: UUID | None = None,
 ) -> str:
     """Call the LiteLLM proxy (OpenAI-compatible) and return the assistant content.
 
     Every successful call is logged to Mongo llm_call_logs (metadata only,
-    never full prompts, per spec §7).
+    never full prompts, per spec §7). When ``user_id`` resolves to a stored
+    credential, the key is injected as a per-request ``api_key`` body field and
+    fallbacks are restricted to the same provider.
     """
     from app.gateway.mock import complete_mock, mock_mode_enabled
 
@@ -331,7 +336,15 @@ async def _chat_completion_body(
         return content
 
     http = client or await get_http_client()
-    chain = [model, *MODEL_FALLBACKS.get(model, [])]
+    resolution = await apply_credential(
+        model, [model, *MODEL_FALLBACKS.get(model, [])], user_id=user_id
+    )
+    # Trust providers_gateway's scoped result: chain[0] is the primary
+    # (a provider-scoped BYOK alias when a key is injected). Fall back to
+    # resolution.model before the original alias so an injected key is never
+    # retried on an un-scoped deployment.
+    chain = list(resolution.chain) or ([resolution.model] if resolution.model else [model])
+    injected_key = resolution.api_key
     last_error: LLMGatewayError | None = None
     chain_started = time.monotonic()
     total_budget = (
@@ -391,6 +404,7 @@ async def _chat_completion_body(
                     meta=meta,
                     max_attempts=max_attempts,
                     max_tokens=max_tokens,
+                    api_key=injected_key,
                 )
             except LLMGatewayError as exc:
                 last_error = exc
@@ -494,6 +508,25 @@ async def _chat_completion_body(
     raise err
 
 
+# Reasoning models spend hidden thinking tokens out of max_tokens, which cut JSON
+# answers off mid-object. Groq is excluded: its rate limit counts max_tokens.
+_REASONING_HEADROOM = 4096
+_REASONING_PROVIDERS = ("gemini", "openrouter")
+
+
+def generation_params(model: str, max_tokens: int | None) -> dict:
+    """Provider-specific token cap and reasoning controls for one deployment."""
+    provider = provider_for_model(model)
+    params: dict = {}
+    if max_tokens is not None:
+        headroom = _REASONING_HEADROOM if provider in _REASONING_PROVIDERS else 0
+        params["max_tokens"] = max_tokens + headroom
+    if provider == "gemini":
+        # Keep interview turns inside their latency budget.
+        params["reasoning_effort"] = "low"
+    return params
+
+
 async def _chat_once(
     client: httpx.AsyncClient,
     *,
@@ -507,15 +540,19 @@ async def _chat_once(
     meta: dict | None,
     max_attempts: int,
     max_tokens: int | None = None,
+    api_key: str | None = None,
 ) -> str:
     settings = get_settings()
     payload: dict = {"model": model, "messages": messages}
+    # Per-request key for DB-backed credentials. The proxy Authorization header
+    # still carries LITELLM_MASTER_KEY — unchanged for env-backed traffic.
+    if api_key:
+        payload["api_key"] = api_key
     if temperature is not None:
         payload["temperature"] = temperature
     if response_format is not None:
         payload["response_format"] = response_format
-    if max_tokens is not None:
-        payload["max_tokens"] = max_tokens
+    payload.update(generation_params(model, max_tokens))
 
     started = time.monotonic()
     last_error: LLMGatewayError | None = None

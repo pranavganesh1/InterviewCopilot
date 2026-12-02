@@ -74,7 +74,7 @@ async def _seed(monkeypatch, *, mode: str = "guided", guided_state: str = "UNLOC
 
     levels_seen: list[int] = []
 
-    async def fake_assist(*, payload: dict):
+    async def fake_assist(*, payload: dict, **_kwargs):
         level = payload["level"]
         levels_seen.append(level)
         return AssistanceContent(

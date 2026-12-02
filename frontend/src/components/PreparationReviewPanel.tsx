@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { NextAction, ProfileReview, RoadmapStep } from "../lib/api";
 
@@ -58,10 +58,14 @@ export default function PreparationReviewPanel({
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(review?.summary ?? "");
-
-  useEffect(() => {
-    if (!editing) setDraft(review?.summary ?? "");
-  }, [review?.summary, editing]);
+  // React's documented "adjust state when props change" pattern keeps the
+  // draft in sync without a setState-in-effect cascade.
+  const [syncedSummary, setSyncedSummary] = useState(review?.summary ?? "");
+  const incomingSummary = review?.summary ?? "";
+  if (!editing && incomingSummary !== syncedSummary) {
+    setSyncedSummary(incomingSummary);
+    setDraft(incomingSummary);
+  }
 
   if (!review?.summary && !(review?.roadmap?.length)) {
     return null;

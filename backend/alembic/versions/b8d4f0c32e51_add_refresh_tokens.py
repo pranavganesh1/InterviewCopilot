@@ -17,9 +17,29 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _columns(table: str) -> set[str] | None:
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    if not insp.has_table(table):
+        return None
+    return {col["name"] for col in insp.get_columns(table)}
+
+
 def upgrade() -> None:
+    """Mobile bearer families live in bearer_refresh_tokens.
+
+    Databases that already applied the original form of this revision have the
+    UUID family table under the name refresh_tokens. Cookie sessions own that
+    name, so rename the old table when it is still the bearer schema.
+    """
+    if _columns("bearer_refresh_tokens") is not None:
+        return
+    existing = _columns("refresh_tokens")
+    if existing is not None and "family_id" in existing:
+        op.rename_table("refresh_tokens", "bearer_refresh_tokens")
+        return
     op.create_table(
-        "refresh_tokens",
+        "bearer_refresh_tokens",
         sa.Column("jti", sa.UUID(), primary_key=True, nullable=False),
         sa.Column("user_id", sa.UUID(), nullable=False),
         sa.Column("family_id", sa.UUID(), nullable=False),
@@ -32,4 +52,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("refresh_tokens")
+    bind = op.get_bind()
+    if sa.inspect(bind).has_table("bearer_refresh_tokens"):
+        op.drop_table("bearer_refresh_tokens")

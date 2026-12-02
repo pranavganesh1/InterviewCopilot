@@ -98,7 +98,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
 | **Databases** | PostgreSQL 16 (Relational state & tracks), MongoDB 7 (Chat sessions, logs & context) |
 | **Storage & Messaging**| SeaweedFS (S3-compatible resume storage), NATS 2 JetStream (Async queue) |
 | **LLM Gateway** | LiteLLM Proxy with 3-tier fallback (`Groq` → `NVIDIA NIM Nemotron-3.5` → `Gemini 2.5 Flash`) |
-| **Testing** | Pytest (830 passed, 1 skipped), Playwright (133 end-to-end browser tests) |
+| **Testing** | Pytest (830 passed, 1 skipped), Playwright (133 end-to-end browser tests). `make counts` reprints the live totals |
 
 ---
 
@@ -147,9 +147,12 @@ OTEL_ENABLED=false
 
 ---
 
-### 2. Run the Full Stack via Docker (Recommended)
+### 2. Run the Full Stack via Docker (DEVELOPMENT ONLY)
 
-To run the entire platform (frontend, backend API, workers, databases, queues, and gateways) with one command:
+`infra/docker-compose.yml` is a **development-only** profile. It publishes database,
+queue and gateway ports on the host and runs the API with hot reload. Do not expose it
+to an untrusted network. To run the entire platform locally (frontend, backend API,
+workers, databases, queues, and gateways) with one command:
 
 ```bash
 cd infra
@@ -159,7 +162,7 @@ docker compose --env-file ../.env -f docker-compose.yml up -d --build
 #### Exposed Local Ports:
 | Service | URL | Description |
 |---|---|---|
-| **Web Frontend** | `http://localhost:8080` | Production React SPA served via Nginx |
+| **Web Frontend** | `http://localhost:8080` | Locally built React SPA served via Nginx |
 | **Backend API** | `http://localhost:8000` | FastAPI server (`http://localhost:8000/docs` for Swagger UI) |
 | **LiteLLM Gateway** | `http://localhost:4000` | OpenAI-compatible proxy routing LLM calls |
 | **PostgreSQL** | `localhost:5433` | Host-mapped port (avoids Windows 5432 conflict) |
@@ -204,17 +207,90 @@ npm run dev
 
 ---
 
+## 🚢 Deployment profiles
+
+| Profile | Files | What it is | Publicly reachable ports |
+|---|---|---|---|
+| Local development | `infra/docker-compose.yml` | Fast local stack: host-mapped DB/queue/gateway ports, hot-reloading API, convenient dev defaults. **Not for deployment.** | 8080, 8000, 4000, 5433, 27018, 9000, 8222 |
+| Production-like (single node) | `infra/docker-compose.yml` + `infra/docker-compose.prod.yml` | Overlay for one private host/VM: `APP_ENV=prod`, no hot reload, required secrets, only the frontend published, healthchecks, restart policies, log rotation, resource limits, and a one-shot `migrate` job gating the app services. | 8080 only (frontend) |
+| Kubernetes | **Not in this repository yet** | The app is containerised and configures itself entirely through environment variables, but no Kustomize/Helm manifests are shipped here. Use your own manifests or managed services until they are added. | Managed ingress |
+
+### Production-like Compose (single node)
+
+The second file is an **overlay**, never a standalone file. Always pass both files in
+this order:
+
+```bash
+# Set distinct, strong values in a deployment-specific env file (not the dev .env).
+docker compose --env-file /path/to/prod.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  config -q   # validate before starting anything
+
+docker compose --env-file /path/to/prod.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  up -d --build
+```
+
+The overlay has **no default credentials**: every secret uses `${VAR:?...}`, so Compose
+refuses to render the config if a value is missing. Required variables:
+`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `MONGO_DB`, `JWT_SECRET`,
+`SESSION_SECRET`, `LITELLM_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `FRONTEND_URL`.
+`JWT_SECRET` and `SESSION_SECRET` must be different strings of at least 32 characters;
+use long random values. Database, Mongo, NATS, LiteLLM, SeaweedFS and the backend
+publish no host ports — terminate TLS at an ingress in front of the frontend.
+
+Schema migrations run once via the `migrate` service (Alembic `upgrade head`); the API,
+worker and frontend wait for it to complete successfully. There is no hot reload and no
+bind mount of source code in this profile.
+
+**Not implemented by these compose files:** TLS/ingress configuration, automated
+backups, high availability or autoscaling, and Kubernetes manifests. Treat the overlay
+as a production-like single-node profile, not a complete production platform.
+
+---
+
 ## 🧪 Testing & Verification
 
 The project is protected by comprehensive test suites ensuring zero regression across LLM gateway routing, track lifecycles, and user interactions.
 
-### Run Backend Tests (276 Tests)
+### One-command local verification
+```bash
+make doctor      # optional: check Docker, services, env keys, migration head, ports, disk
+make docs-check  # optional: verify README paths, unique .env keys, no stale counts
+make test        # starts postgres/mongo/nats if needed, migrates interviewcopilot_test, runs pytest
+```
+`make test` starts **only** the required compose services, waits for them with a timeout,
+creates and migrates the dedicated test database, then runs pytest. By default it stops only
+the services it started; `KEEP_INFRA=1 make test` keeps them up. For ephemeral databases use
+`USE_TESTCONTAINERS=1 make test` (opt-in; requires Docker). If you run `uv run pytest`
+directly without infra, the session preflight exits immediately with the exact `make` command
+to run. Run `make counts` for live test counts instead of a stale number in this README.
+
+### Make targets
+
+| Target | What it does |
+|---|---|
+| `make test` / `make test-backend` | Required infra + migrated test DB + backend pytest |
+| `make test-frontend` | Build SPA, then Playwright e2e tests |
+| `make lint` | Backend `ruff check` + frontend lint |
+| `make fmt` | Backend `ruff format` |
+| `make dev-up` / `make dev-down` | Start / stop the full compose stack |
+| `make migrate` | `alembic upgrade head` against `DATABASE_URL` |
+| `make doctor` | Local diagnostics with all secret values redacted |
+| `make counts` | Live backend test definitions/files and Playwright e2e specs/test blocks |
+| `make docs-check` | Verify README paths, unique `.env.example` keys and no stale test counts |
+| `make help` | List the targets |
+
+### Run Backend Tests Directly
 ```bash
 cd backend
 uv run pytest
 ```
 
-### Run Frontend End-to-End Tests (94 Tests)
+### Run Frontend End-to-End Tests
 ```bash
 cd frontend
 npm run build
@@ -223,14 +299,8 @@ npx playwright test
 
 ### Run Linter & Formatter
 ```bash
-# Backend
-cd backend
-uv run ruff check app tests
-uv run ruff format app tests
-
-# Frontend
-cd frontend
-npm run lint
+make lint
+make fmt
 ```
 
 **Ops note — `POST /api/v1/dev/llm-check`:** Local development smoke test only (`APP_ENV=local`; 404 otherwise). Intended for operators verifying the LLM gateway after compose/key changes. Do **not** expose a product UI control for this endpoint; keep it curl/ops-only.
@@ -251,10 +321,10 @@ InterviewCopilot/
 │   │   ├── models/                # SQLAlchemy & Pydantic domain models
 │   │   ├── services/              # Business logic (vault, readiness, tracks, review)
 │   │   └── workers/               # NATS background workers (feedback_worker)
-│   └── tests/                     # 276 Pytest unit & integration tests
+│   └── tests/                     # Pytest unit & integration tests (make counts)
 │
 ├── frontend/                      # React 19 SPA
-│   ├── e2e/                       # 94 Playwright browser end-to-end tests
+│   ├── e2e/                       # Playwright browser end-to-end tests (make counts)
 │   ├── src/
 │   │   ├── components/            # UI widgets (CodingWorkspace, GoalDiscovery, Modal, Vault)
 │   │   ├── context/               # AuthContext & state providers
@@ -265,7 +335,8 @@ InterviewCopilot/
 │
 ├── infra/                         # Infrastructure & Containerization
 │   ├── litellm/                   # LiteLLM router configuration & model fallbacks
-│   └── docker-compose.yml         # 8-container orchestration definition
+│   ├── docker-compose.yml         # DEVELOPMENT ONLY local stack (8 services)
+│   └── docker-compose.prod.yml    # Production-like overlay (add on top of the dev file); no k8s manifests yet
 │
 └── docs/                          # Architectural designs & specifications
 ```
@@ -293,7 +364,7 @@ InterviewCopilot/
 ## 🤝 Contributing & License
 
 1. Create a feature branch (`git checkout -b feature/amazing-feature`).
-2. Verify all test suites pass (`pytest` and `playwright`).
+2. Verify all test suites pass (`make test` and `make test-frontend`).
 3. Commit your changes (`git commit -m "feat: add amazing feature"`).
 4. Push to branch (`git push origin feature/amazing-feature`).
 5. Open a Pull Request.

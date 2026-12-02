@@ -11,6 +11,7 @@ from app.core.pagination import paginate
 from app.db.s3 import get_s3_client
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMCause, LLMGatewayError
+from app.limits import PolicyName, rate_limit
 from app.models.user import User
 from app.services import onboarding_service
 from app.services import readiness as readiness_service
@@ -31,6 +32,7 @@ from app.services.vault_service import (
     suggest_keep_side,
     update_item,
 )
+from app.uploads import UploadError, read_upload_limited
 
 log = get_logger(__name__)
 
@@ -154,7 +156,7 @@ async def remove_item(
 
 
 def _resume_http_error(exc: Exception, *, request_id: str, user_id: str):
-    if isinstance(exc, ResumeUploadError):
+    if isinstance(exc, (ResumeUploadError, UploadError)):
         raise HTTPException(
             status_code=exc.status,
             detail={"message": exc.message, "code": exc.code},
@@ -204,9 +206,9 @@ async def upload_resume(
     db: AsyncSession = Depends(get_db),
 ):
     request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
-    data = await file.read()
     s3 = get_s3_client()
     try:
+        data = await read_upload_limited(file)
         result = await process_resume(
             db,
             s3,
@@ -366,7 +368,7 @@ async def resume_reset(
     return {"status": "ok", **result}
 
 
-@router.post("/readiness")
+@router.post("/readiness", dependencies=[Depends(rate_limit(PolicyName.READINESS))])
 async def vault_readiness(
     request: Request,
     body: ReadinessRequest | None = None,
@@ -384,13 +386,6 @@ async def vault_readiness(
             mongo_db=mongo_db,
             refresh=refresh,
         )
-    except PermissionError as exc:
-        if str(exc) == "rate_limited":
-            raise HTTPException(
-                status_code=429,
-                detail="Please wait a moment before running another readiness check.",
-            ) from None
-        raise
     except LLMGatewayError as exc:
         raise HTTPException(
             status_code=503,

@@ -9,6 +9,7 @@ from app.api.deps import get_current_user
 from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError
+from app.limits import PolicyName, rate_limit
 from app.models.user import User
 from app.services import track_service
 
@@ -40,7 +41,7 @@ class CreateTrack(BaseModel):
     jd_text: str | None = Field(default=None, max_length=20000)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(rate_limit(PolicyName.TRACK_CREATE))])
 async def create_track(
     body: CreateTrack,
     user: User = Depends(get_current_user),

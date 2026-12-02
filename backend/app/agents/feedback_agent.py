@@ -1,8 +1,10 @@
 from typing import Literal, TypedDict
+from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from app.agents.user_identity import coerce_user_id
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
 
@@ -86,15 +88,19 @@ class FeedbackReportContent(BaseModel):
 class EvidenceState(TypedDict, total=False):
     payload: dict
     meta: dict
+    user_id: UUID | None
     evidence: dict
     report: dict
 
 
-async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> FeedbackReportContent:
+async def run_feedback_agent(
+    *, payload: dict, meta: dict | None = None, user_id: UUID | None = None
+) -> FeedbackReportContent:
     # Background worker — shared client; still two steps (evidence → assess).
     from app.llm.safety import wrap_untrusted
 
     meta = {**(meta or {}), "agent": "feedback"}
+    caller_user_id = user_id or coerce_user_id((meta or {}).get("user_id"))
     safe_payload = dict(payload)
     for key in ("answer", "transcript", "resume_text"):
         if isinstance(safe_payload.get(key), str) and safe_payload[key]:
@@ -106,6 +112,7 @@ async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> Feed
         meta=meta,
         max_tokens=900,
         timeout_s=45.0,
+        user_id=caller_user_id,
     )
     return await structured_completion(
         system=ASSESS_PROMPT,
@@ -114,6 +121,7 @@ async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> Feed
         meta=meta,
         max_tokens=1200,
         timeout_s=45.0,
+        user_id=caller_user_id,
     )
 
 
@@ -130,7 +138,9 @@ class _EvidenceList(BaseModel):
 
 def build_feedback_graph(turn_runner=run_feedback_agent):
     async def assess(state: EvidenceState) -> dict:
-        content = await turn_runner(payload=state["payload"], meta=state.get("meta"))
+        content = await turn_runner(
+            payload=state["payload"], meta=state.get("meta"), user_id=state.get("user_id")
+        )
         return {"report": content.model_dump()}
 
     graph = StateGraph(EvidenceState)

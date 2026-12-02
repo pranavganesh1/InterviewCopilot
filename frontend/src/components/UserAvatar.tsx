@@ -30,7 +30,19 @@ export default function UserAvatar({
   const label = initials(name, email);
   const dim = SIZE[size];
 
-  if (pictureUrl) {
+  // CSP `img-src 'self' data: blob:` blocks external hosts (e.g. a Google
+  // profile photo on lh3.googleusercontent.com). Only render same-origin /
+  // data / blob URLs; otherwise fall back to initials to avoid console noise.
+  const safePicture =
+    pictureUrl &&
+    !/^https?:\/\//i.test(pictureUrl.trim()) &&
+    !/^\/\//.test(pictureUrl.trim())
+      ? pictureUrl
+      : pictureUrl && /^(data:|blob:|\/)/i.test(pictureUrl.trim())
+        ? pictureUrl
+        : null;
+
+  if (safePicture) {
     return (
       <span className={`relative inline-grid shrink-0 ${dim} ${className}`}>
         <span
@@ -40,7 +52,7 @@ export default function UserAvatar({
           {label}
         </span>
         <img
-          src={pictureUrl}
+          src={safePicture}
           alt=""
           className={`relative z-[1] rounded-full object-cover ${dim}`}
           onError={(e) => {

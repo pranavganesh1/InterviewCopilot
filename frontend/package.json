@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test:unit": "vitest run",
     "gen:api": "openapi-typescript ../docs/api/openapi.json -o src/lib/api.gen.ts"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "openapi-typescript": "^7.13.0",
     "oxlint": "^1.89.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.2"
   }
 }
