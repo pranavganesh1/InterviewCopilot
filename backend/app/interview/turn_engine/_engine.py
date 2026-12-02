@@ -185,6 +185,7 @@ async def run_explorative_turn(
             current_id=current,
             opening=opening,
             prior_questions=list(meta.get("prior_questions") or []),
+            reference_notes=str(meta.get("reference_notes") or ""),
         )
         rendered = render_prompt("interviewer_explorative", "interview-chat", section=mode)
         timeout_s = float(meta.get("timeout_s") or (12.0 if opening else 30.0))

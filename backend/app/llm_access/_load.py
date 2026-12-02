@@ -4,6 +4,7 @@ One ``SessionFactory`` session per public call. Keys come only through the publi
 ``app.providers`` API; this module never touches ``provider_credentials`` directly.
 """
 
+from collections.abc import Iterable
 from typing import get_args
 from uuid import UUID
 
@@ -47,6 +48,20 @@ async def get_app_setting(
     async with SessionFactory() as db:
         row = await db.get(AppSettingRow, key)
     return default if row is None else row.value
+
+
+async def get_app_settings(keys: Iterable[str]) -> dict[str, AppSettingValue]:
+    """Load multiple stored JSON app settings in one database query."""
+    key_list = list(dict.fromkeys(keys))
+    if not key_list:
+        return {}
+    async with SessionFactory() as db:
+        rows = (
+            (await db.execute(select(AppSettingRow).where(AppSettingRow.key.in_(key_list))))
+            .scalars()
+            .all()
+        )
+    return {row.key: row.value for row in rows}
 
 
 async def set_app_setting(key: str, value: AppSettingValue) -> None:

@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,6 +79,7 @@ class SessionInsight(BaseModel):
     path: list[PathTurn]
     metrics: dict | None
     integrity: list[dict]
+    web_sources: list[str] = Field(default_factory=list)
 
 
 class MasteryRow(BaseModel):
@@ -161,6 +162,7 @@ async def session_insight(db: AsyncSession, mongo_db, session_id) -> SessionInsi
         path=[_path_turn(turn, names) for turn in turns],
         metrics=_metrics_dump(metrics),
         integrity=[turn.integrity for turn in turns if isinstance(turn.integrity, dict)],
+        web_sources=_web_sources(session),
     )
 
 
@@ -283,6 +285,21 @@ def _path_turn(turn: SessionTurn, names: dict[str, str]) -> PathTurn:
         if isinstance(turn.integrity, dict)
         else False,
     )
+
+
+def _web_sources(session: InterviewSession) -> list[str]:
+    state = session.concept_state if isinstance(session.concept_state, dict) else {}
+    web_notes = state.get("_web_notes")
+    if not isinstance(web_notes, dict):
+        return []
+    seen: dict[str, None] = {}
+    for entry in web_notes.values():
+        if not isinstance(entry, dict):
+            continue
+        for url in entry.get("urls") or []:
+            if isinstance(url, str) and url.strip():
+                seen.setdefault(url.strip(), None)
+    return list(seen)
 
 
 def _metrics_dump(metrics: SessionMetrics | None) -> dict | None:

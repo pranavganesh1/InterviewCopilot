@@ -221,3 +221,30 @@ export const saveLlmSettings = (body: LlmSettings) =>
     method: "PUT",
     body: JSON.stringify(body),
   });
+
+export interface WebSearchSettings {
+  enabled: boolean;
+  url: string;
+  max_results: number;
+}
+
+export interface WebSearchTestResult {
+  ok: boolean;
+  hits: number;
+  error: string | null;
+}
+
+export const getAdminWebSearchSettings = () =>
+  api<WebSearchSettings>("/admin/settings/websearch");
+
+export const saveAdminWebSearchSettings = (body: WebSearchSettings) =>
+  api<WebSearchSettings>("/admin/settings/websearch", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+
+export const testAdminWebSearchSettings = (body?: { url?: string }) =>
+  api<WebSearchTestResult>("/admin/settings/websearch/test", {
+    method: "POST",
+    body: body ? JSON.stringify(body) : undefined,
+  });

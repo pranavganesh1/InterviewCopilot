@@ -40,6 +40,7 @@ _DUMMY_ENV = {
     "FRONTEND_URL": "http://localhost:8080",
     "ADMIN_EMAILS": "",
     "FEEDBACK_CATCH_UP_INTERVAL_SECONDS": "300",
+    "SEARXNG_SECRET": "dummy-searxng-secret-for-compose-validation-only",
 }
 
 _REQUIRED_SECRETS = (
@@ -51,6 +52,7 @@ _REQUIRED_SECRETS = (
     "S3_SECRET_KEY",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
+    "SEARXNG_SECRET",
 )
 
 
@@ -132,6 +134,7 @@ def test_prod_compose_does_not_publish_database_ports() -> None:
         "nats",
         "litellm",
         "qdrant",
+        "searxng",
         "backend-api",
         "backend-worker",
         "migrate",

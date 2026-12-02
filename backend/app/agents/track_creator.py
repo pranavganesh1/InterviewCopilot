@@ -156,6 +156,7 @@ class TrackCreatorState(TypedDict, total=False):
     meta: dict
     user_id: UUID | None
     candidate_intelligence: dict
+    web_notes: str
 
 
 BANK_SYSTEM_PROMPT = (
@@ -230,6 +231,7 @@ async def run_track_creator_turn(
     meta: dict | None = None,
     candidate_intelligence: dict | None = None,
     user_id: UUID | None = None,
+    web_notes: str = "",
 ) -> InterviewBriefContent:
     meta = {**(meta or {}), "agent": "track_creator"}
     safe_objective = dict(objective)
@@ -238,6 +240,8 @@ async def run_track_creator_turn(
     payload: dict = {"candidate_vault": vault_summary, "track_objective": safe_objective}
     if isinstance(candidate_intelligence, dict) and candidate_intelligence:
         payload["candidate_intelligence"] = candidate_intelligence
+    if web_notes:
+        payload["web_notes"] = web_notes
     from app.resilience import Phase, run_phase
 
     async def _attempt(ctx):
@@ -521,8 +525,12 @@ def build_track_creator_graph(
         # Backward-compatible with older turn_runner signatures in tests.
         intel = state.get("candidate_intelligence")
         user_id = state.get("user_id")
+        web_notes = state.get("web_notes") or ""
+        extra = {"web_notes": web_notes} if web_notes else {}
         try:
-            content = await turn_runner(**kwargs, candidate_intelligence=intel, user_id=user_id)
+            content = await turn_runner(
+                **kwargs, candidate_intelligence=intel, user_id=user_id, **extra
+            )
         except TypeError:
             content = await turn_runner(**kwargs)
         return {"brief": content.model_dump()}

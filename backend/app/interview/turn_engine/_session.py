@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
@@ -17,6 +18,8 @@ from app.interview.history import track_history
 from app.interview.turn_engine._engine import run_explorative_turn
 from app.interview.turn_engine._stall import seed_question
 from app.models.metrics import UserConceptMastery
+from app.models.track import Track
+from app.websearch import concept_notes
 
 
 def _slots(graph: ConceptGraph, agenda, existing: list | None) -> list[dict]:
@@ -134,15 +137,22 @@ async def start_explorative(
         avoid_opening_areas=avoid_areas,
     )
     session.engine = "explorative"
-    session.concept_state = {}
+    node = next(
+        (item for item in graph.nodes if item.id == agenda.opening_concept_id), graph.nodes[0]
+    )
+    track = await db.get(Track, session.track_id)
+    notes, urls = await concept_notes(
+        track or SimpleNamespace(id=session.track_id, subject=""),
+        node,
+    )
+    session.concept_state = (
+        {"_web_notes": {node.id: {"notes": notes, "urls": urls}}} if (notes or urls) else {}
+    )
     session.agenda = agenda.model_dump()
     session.question_plan = _slots(graph, agenda, session.question_plan)
     flag_modified(session, "concept_state")
     flag_modified(session, "agenda")
     flag_modified(session, "question_plan")
-    node = next(
-        (item for item in graph.nodes if item.id == agenda.opening_concept_id), graph.nodes[0]
-    )
     snapshot = {
         "name": getattr(user, "name", None) or "",
         "professional_title": getattr(user, "professional_title", None) or "",
@@ -166,6 +176,7 @@ async def start_explorative(
                     "track_id": str(session.track_id),
                     "candidate_snapshot": snapshot,
                     "prior_questions": prior_questions,
+                    "reference_notes": notes,
                     "timeout_s": 12.0,
                 },
                 mongo_db=mongo_db,
@@ -239,6 +250,19 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
         remaining = float(duration)
     ratio = remaining / duration if duration else 0
     current = next((turn.concept_id for turn in reversed(turns) if turn.concept_id), None)
+    target_id = current or agenda.opening_concept_id
+    raw_state = session.concept_state if isinstance(session.concept_state, dict) else {}
+    web_notes = dict(raw_state.get("_web_notes") or {})
+    if target_id and target_id not in web_notes:
+        node = next((item for item in graph.nodes if item.id == target_id), None)
+        if node is not None:
+            track = await db.get(Track, session.track_id)
+            notes, urls = await concept_notes(
+                track or SimpleNamespace(id=session.track_id, subject=""),
+                node,
+            )
+            web_notes[target_id] = {"notes": notes, "urls": urls}
+    reference_notes = str((web_notes.get(target_id or "") or {}).get("notes") or "")
     consecutive = 0
     for turn in reversed(turns):
         if turn.concept_id and turn.concept_id == current and turn.answer is not None:
@@ -266,6 +290,7 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             "assisted": bool(turns and turns[-1].assisted),
             "coach_count": int(coach_counts.get(current, 0)) if current else 0,
             "prior_questions": prior_questions,
+            "reference_notes": reference_notes,
         },
         mongo_db=mongo_db,
     )
@@ -277,6 +302,8 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
     ]
     if coach_counts:
         stored["_coach_counts"] = coach_counts
+    if web_notes:
+        stored["_web_notes"] = web_notes
     session.concept_state = stored
     flag_modified(session, "concept_state")
     decision = result.decision

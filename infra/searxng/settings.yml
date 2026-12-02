@@ -1,0 +1,18 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - wikipedia
+      - stackoverflow
+      - github
+
+general:
+  contact_url: "mailto:admin@interviewcopilot.local"
+
+search:
+  formats:
+    - html
+    - json
+
+server:
+  limiter: false

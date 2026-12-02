@@ -30,6 +30,35 @@ async def run_feedback_agent(**kwargs):
     return await _run(**kwargs)
 
 
+async def _session_reference_notes(
+    db: AsyncSession, session: InterviewSession, answered: list[SessionTurn]
+) -> dict[str, str]:
+    """Collect stored web notes keyed by concept name for assessed concepts (no searches)."""
+    state = session.concept_state if isinstance(session.concept_state, dict) else {}
+    web_notes = state.get("_web_notes")
+    if not isinstance(web_notes, dict) or not web_notes:
+        return {}
+    from app.interview.concept_graph import load_graph
+
+    graph = await load_graph(db, session.track_id)
+    names = {node.id: node.name for node in graph.nodes}
+    for dyn in state.get("_dynamic_nodes") or []:
+        if isinstance(dyn, dict) and dyn.get("id") and dyn.get("name"):
+            names[str(dyn["id"])] = str(dyn["name"])
+    assessed = {turn.concept_id for turn in answered if turn.concept_id}
+    out: dict[str, str] = {}
+    for cid, entry in web_notes.items():
+        if assessed and cid not in assessed:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        notes = str(entry.get("notes") or "").strip()
+        if not notes:
+            continue
+        out[names.get(cid, cid)] = notes
+    return out
+
+
 def overall_score_from_content(content: dict | None) -> int | None:
     """Average coverage score across assessed (submitted) questions only."""
     if not content:
@@ -98,6 +127,7 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
         max_turns=max_turns,
     )
     content = base.model_dump()
+    reference_notes = await _session_reference_notes(db, session, answered)
 
     payload = {
         "session_mode": session.mode,
@@ -130,6 +160,8 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
             for t in answered
         ],
     }
+    if reference_notes:
+        payload["reference_notes"] = reference_notes
 
     from app.resilience import Phase, run_phase
 

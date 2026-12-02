@@ -34,6 +34,7 @@ def build_payload(
     current_id: str | None = None,
     opening: bool = False,
     prior_questions: list[str] | None = None,
+    reference_notes: str = "",
 ) -> dict:
     by_id = {node.id: node for node in graph.nodes}
     current = by_id.get(current_id or "")
@@ -129,6 +130,8 @@ def build_payload(
         "candidate_snapshot": candidate_snapshot or {},
         "last_answer": last_answer,
     }
+    if reference_notes:
+        payload["reference_notes"] = reference_notes
     blob = str(payload)
     if "bar_depth" in blob:
         raise RuntimeError("payload leaked bar_depth")

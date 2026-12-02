@@ -28,10 +28,10 @@ def _field(track, name: str, default=""):
     return getattr(track, name, default)
 
 
-def graph_payload(brief, track, candidate_snapshot) -> dict:
+def graph_payload(brief, track, candidate_snapshot, *, web_notes: str = "") -> dict:
     content = _as_dict(brief)
     jd = str(_field(track, "jd_text", "") or "")
-    return {
+    payload = {
         "question_areas": content.get("question_areas") or [],
         "company": _field(track, "company", "") or "",
         "jd_excerpt": jd[:1500],
@@ -41,11 +41,16 @@ def graph_payload(brief, track, candidate_snapshot) -> dict:
         "difficulty": content.get("difficulty") or "foundational",
         "candidate_snapshot": candidate_snapshot or {},
     }
+    if web_notes:
+        payload["web_notes"] = web_notes
+    return payload
 
 
-async def author_concept_graph(brief, track, candidate_snapshot) -> ConceptGraph:
+async def author_concept_graph(
+    brief, track, candidate_snapshot, *, web_notes: str = ""
+) -> ConceptGraph:
     content = _as_dict(brief)
-    payload = graph_payload(brief, track, candidate_snapshot)
+    payload = graph_payload(brief, track, candidate_snapshot, web_notes=web_notes)
     rendered = render_prompt("track_creator", "structured-json", section="graph")
     meta = {"agent": "track_creator", "track_id": str(_field(track, "id", "") or "")}
 

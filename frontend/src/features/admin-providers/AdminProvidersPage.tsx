@@ -2,6 +2,7 @@ import ModelOrderEditor from "../providers/ModelOrderEditor";
 import ProviderCards from "../providers/ProviderCards";
 import { useProviderCredentials } from "../providers/useProviderCredentials";
 import FreeOnboardingSwitch from "./FreeOnboardingSwitch";
+import WebSearchSettingsCard from "./WebSearchSettingsCard";
 
 export default function AdminProvidersPage() {
   const { featureDisabled } = useProviderCredentials("admin");
@@ -20,6 +21,7 @@ export default function AdminProvidersPage() {
       <FreeOnboardingSwitch />
       <ProviderCards scope="admin" />
       <ModelOrderEditor scope="admin" />
+      <WebSearchSettingsCard />
     </div>
   );
 }

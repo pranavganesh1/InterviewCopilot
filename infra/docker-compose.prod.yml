@@ -70,6 +70,18 @@ services:
       resources:
         limits: *medium-limits
 
+  searxng:
+    # Self-hosted web search for agents: internal network only in prod.
+    entrypoint: !reset []
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET must be set for prod compose}
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *small-limits
+
   nats:
     # nats:2 is scratch-based; no in-container shell/probe is possible. Its
     # JetStream monitor endpoint remains available on the internal network.
