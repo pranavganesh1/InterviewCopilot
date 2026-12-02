@@ -29,6 +29,8 @@ FORBIDDEN_KEYS = {
     "score",
     "integrity",
     "anomaly",
+    "web_sources",
+    "_web_notes",
 }
 FORBIDDEN_VALUES = {"strong_hire", "lean_no", "no_hire"}
 CONFIDENCE_KEYS = {"confidence", "confidence_band", "confidence_pct"}
@@ -132,6 +134,15 @@ async def test_candidate_endpoints_never_expose_admin_fields(clean_users_table):
                 "bar_coverage": 1,
                 "per_concept": [{"met": True, "bar_depth": 2}],
                 "beyond_bar": [],
+            }
+            row.concept_state = {
+                **(row.concept_state or {}),
+                "_web_notes": {
+                    "n0": {
+                        "notes": "<untrusted_web>\n1. Ref\n</untrusted_web>",
+                        "urls": ["https://example.com/secret-source"],
+                    }
+                },
             }
             db.add(
                 FeedbackReport(

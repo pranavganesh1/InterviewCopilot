@@ -13,6 +13,7 @@ from app.api.v1.admin_flags import router as admin_flags_router
 from app.api.v1.admin_incidents import router as admin_incidents_router
 from app.api.v1.admin_insights import router as admin_insights_router
 from app.api.v1.admin_providers import router as admin_providers_router
+from app.api.v1.admin_settings import router as admin_settings_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.deep_dive import router as deep_dive_router
 from app.api.v1.dev import router as dev_router
@@ -275,6 +276,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(admin_incidents_router, prefix="/api/v1")
     app.include_router(admin_insights_router, prefix="/api/v1")
     app.include_router(admin_providers_router, prefix="/api/v1")
+    app.include_router(admin_settings_router, prefix="/api/v1")
     app.include_router(providers_router, prefix="/api/v1")
     app.include_router(deep_dive_router, prefix="/api/v1")
 

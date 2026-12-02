@@ -261,6 +261,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/websearch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Websearch Settings */
+        get: operations["get_websearch_settings_api_v1_admin_settings_websearch_get"];
+        /** Update Websearch Settings */
+        put: operations["update_websearch_settings_api_v1_admin_settings_websearch_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings/websearch/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Websearch Settings */
+        post: operations["test_websearch_settings_api_v1_admin_settings_websearch_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -2107,6 +2142,8 @@ export interface components {
             user_email: string;
             /** User Id */
             user_id: string;
+            /** Web Sources */
+            web_sources?: string[];
         };
         /** SessionMetricRow */
         SessionMetricRow: {
@@ -2400,6 +2437,38 @@ export interface components {
             } | null;
             /** Title */
             title?: string | null;
+        };
+        /** WebSearchSettingsIn */
+        WebSearchSettingsIn: {
+            /** Enabled */
+            enabled: boolean;
+            /** Max Results */
+            max_results: number;
+            /** Url */
+            url: string;
+        };
+        /** WebSearchSettingsOut */
+        WebSearchSettingsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Max Results */
+            max_results: number;
+            /** Url */
+            url: string;
+        };
+        /** WebSearchTestIn */
+        WebSearchTestIn: {
+            /** Url */
+            url?: string | null;
+        };
+        /** WebSearchTestOut */
+        WebSearchTestOut: {
+            /** Error */
+            error?: string | null;
+            /** Hits */
+            hits: number;
+            /** Ok */
+            ok: boolean;
         };
     };
     responses: never;
@@ -2906,6 +2975,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_websearch_settings_api_v1_admin_settings_websearch_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsOut"];
+                };
+            };
+        };
+    };
+    update_websearch_settings_api_v1_admin_settings_websearch_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebSearchSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_websearch_settings_api_v1_admin_settings_websearch_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WebSearchTestIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchTestOut"];
                 };
             };
             /** @description Validation Error */

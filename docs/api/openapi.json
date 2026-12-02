@@ -1488,6 +1488,13 @@
           "user_id": {
             "title": "User Id",
             "type": "string"
+          },
+          "web_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Web Sources",
+            "type": "array"
           }
         },
         "required": [
@@ -2282,6 +2289,100 @@
           }
         },
         "title": "VaultItemUpdate",
+        "type": "object"
+      },
+      "WebSearchSettingsIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_results": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Results",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "url",
+          "max_results"
+        ],
+        "title": "WebSearchSettingsIn",
+        "type": "object"
+      },
+      "WebSearchSettingsOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_results": {
+            "title": "Max Results",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "url",
+          "max_results"
+        ],
+        "title": "WebSearchSettingsOut",
+        "type": "object"
+      },
+      "WebSearchTestIn": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "WebSearchTestIn",
+        "type": "object"
+      },
+      "WebSearchTestOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "hits"
+        ],
+        "title": "WebSearchTestOut",
         "type": "object"
       }
     }
@@ -3099,6 +3200,114 @@
         "summary": "Test Global Credential",
         "tags": [
           "admin-providers"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/websearch": {
+      "get": {
+        "operationId": "get_websearch_settings_api_v1_admin_settings_websearch_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Websearch Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      },
+      "put": {
+        "operationId": "update_websearch_settings_api_v1_admin_settings_websearch_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSearchSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Websearch Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/websearch/test": {
+      "post": {
+        "operationId": "test_websearch_settings_api_v1_admin_settings_websearch_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WebSearchTestIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Websearch Settings",
+        "tags": [
+          "admin-settings"
         ]
       }
     },

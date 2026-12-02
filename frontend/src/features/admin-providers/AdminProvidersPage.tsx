@@ -1,5 +1,6 @@
 import ProviderCards from "../providers/ProviderCards";
 import { useProviderCredentials } from "../providers/useProviderCredentials";
+import WebSearchSettingsCard from "./WebSearchSettingsCard";
 
 export default function AdminProvidersPage() {
   const { featureDisabled } = useProviderCredentials("admin");
@@ -16,6 +17,7 @@ export default function AdminProvidersPage() {
         </p>
       </div>
       <ProviderCards scope="admin" />
+      <WebSearchSettingsCard />
     </div>
   );
 }

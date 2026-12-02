@@ -15,6 +15,7 @@ interface Insight {
   hire_signal: { verdict?: string; score?: number; bar_coverage?: number } | null;
   concepts: ConceptInsight[];
   path: PathTurn[];
+  web_sources?: string[];
 }
 
 export default function SessionInsightPage() {
@@ -59,6 +60,30 @@ export default function SessionInsightPage() {
       <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-500">Concepts</h2>
         <ConceptTable concepts={insight.concepts} />
+      </section>
+      <section
+        className="rounded-lg border border-stone-200 bg-surface p-5"
+        data-testid="web-sources"
+      >
+        <h2 className="text-sm font-semibold text-stone-500">Sources</h2>
+        {(insight.web_sources ?? []).length === 0 ? (
+          <p className="mt-2 text-xs text-stone-400">No web sources recorded.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-xs">
+            {(insight.web_sources ?? []).map((url) => (
+              <li key={url} className="truncate">
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent-fg hover:underline"
+                >
+                  {url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
