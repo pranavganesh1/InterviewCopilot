@@ -114,7 +114,7 @@ async def upsert_vault_vectors(db: AsyncSession, user_id, item_ids: list[str]) -
             )
         )
     if docs:
-        await upsert(docs)
+        await upsert(docs, user_id=uuid.UUID(str(user_id)))
 
 
 async def list_items(db: AsyncSession, user_id) -> list[VaultItem]:

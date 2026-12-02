@@ -20,6 +20,47 @@ _USER_MESSAGE = "No AI model is configured for your account. Add a key in Profil
 _ADMIN_MESSAGE = "No AI model is configured. An admin must add providers in Admin → Providers."
 
 
+class SystemOwner:
+    """Marker for calls made by the system itself (admin order, admin keys only).
+
+    A user-facing call must carry its owner's id. Passing ``None`` is a programming
+    error (``OwnerRequired``), never an implicit grant of the admin keys.
+    """
+
+    _instance: "SystemOwner | None" = None
+
+    def __new__(cls) -> "SystemOwner":
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __repr__(self) -> str:
+        return "SYSTEM"
+
+    def __reduce__(self):
+        return (SystemOwner, ())
+
+
+SYSTEM = SystemOwner()
+Owner = UUID | SystemOwner
+
+
+class OwnerRequired(RuntimeError):
+    """A call reached LLM resolution without an owner (a bug in the caller)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "LLM call has no owner: pass the user's id, or llm_access.SYSTEM for system calls"
+        )
+
+
+def require_owner(owner: "UUID | SystemOwner | None") -> "UUID | SystemOwner":
+    """Return the owner or fail loudly; the system marker is the only keyless caller."""
+    if owner is None:
+        raise OwnerRequired()
+    return owner
+
+
 class OrderEntry(BaseModel):
     """One row of a model order: a provider, a model id and an on/off switch."""
 

@@ -13,6 +13,7 @@ from qdrant_client.http.models import (
 )
 
 from app.core.config import get_settings
+from app.llm_access import Owner
 from app.retrieval._embed import embed
 from app.retrieval.contracts import Hit, VectorDoc
 
@@ -50,7 +51,7 @@ class QdrantStore:
                 vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
             )
 
-    async def upsert(self, docs: list[VectorDoc]) -> None:
+    async def upsert(self, docs: list[VectorDoc], *, user_id: Owner | None = None) -> None:
         if not docs:
             return
         await self.ensure_collections()
@@ -58,7 +59,7 @@ class QdrantStore:
         for doc in docs:
             by_collection.setdefault(doc.collection, []).append(doc)
         for collection, group in by_collection.items():
-            vectors = await embed([doc.text for doc in group])
+            vectors = await embed([doc.text for doc in group], user_id=user_id)
             points = [
                 PointStruct(
                     id=point_id(collection, doc.id),
@@ -76,8 +77,9 @@ class QdrantStore:
         *,
         filters: dict,
         limit: int = 8,
+        user_id: Owner | None = None,
     ) -> list[Hit]:
-        vectors = await embed([text])
+        vectors = await embed([text], user_id=user_id)
         if not vectors:
             return []
         found = await self._client.query_points(

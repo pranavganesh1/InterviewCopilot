@@ -1,7 +1,6 @@
 import copy
 import json
 import re
-from uuid import UUID
 
 import httpx
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -10,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 from app.core.logging import get_logger
 from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.llm import LLMCause, LLMGatewayError, chat_completion, get_http_client
-from app.llm_access import Purpose, resolve_chain
+from app.llm_access import Owner, Purpose, require_owner, resolve_chain
 
 log = get_logger(__name__)
 
@@ -126,7 +125,7 @@ async def structured_completion(
     timeout_s: float | None = None,
     repair_attempts: int = 2,
     ctx: object | None = None,
-    user_id: UUID | None = None,
+    user_id: Owner | None = None,
     purpose: Purpose = "default",
 ) -> BaseModel:
     """Ask for JSON, validate against schema, repair once, then give up.
@@ -137,6 +136,7 @@ async def structured_completion(
     """
     from app.gateway.mock import mock_mode_enabled
 
+    owner = require_owner(user_id)
     http = client or await get_http_client()
     start_index = 0
     if ctx is not None:
@@ -148,7 +148,7 @@ async def structured_completion(
     repair = bool(getattr(ctx, "repair_mode", False)) if ctx is not None else False
     # Resolve once: the first route decides the prompt's schema style, and the same
     # entries are reused by every attempt (and by the gateway) so there is no second lookup.
-    entries = None if mock_mode_enabled(model) else await resolve_chain(user_id, purpose=purpose)
+    entries = None if mock_mode_enabled(model) else await resolve_chain(owner, purpose=purpose)
     first_model = (
         entries[min(max(start_index, 0), len(entries) - 1)].litellm_model if entries else None
     )

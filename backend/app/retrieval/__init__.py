@@ -5,6 +5,7 @@ from qdrant_client import AsyncQdrantClient
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.flags import Flag, is_enabled
+from app.llm_access import SYSTEM, Owner, require_owner
 from app.retrieval._embed import embed, embeddings_available
 from app.retrieval._null import NullStore
 from app.retrieval._qdrant import QdrantStore
@@ -44,12 +45,13 @@ async def _reachable(url: str) -> bool:
         await client.close()
 
 
-async def get_store() -> QdrantStore | NullStore:
+async def get_store(owner: Owner | None = None) -> QdrantStore | NullStore:
+    """The vector store. Pass the ``owner`` (user id or ``SYSTEM``) of an embedding call:
+    without a usable embedding key for them the store degrades to empty results, like an
+    unreachable Qdrant. Operations that embed nothing (delete, ensure) pass no owner."""
     if not is_enabled(Flag.QDRANT_RETRIEVAL):
         return NullStore()
-    if not await embeddings_available():
-        # No embedding provider configured: vectors cannot be built or queried,
-        # so degrade to empty results like an unreachable Qdrant.
+    if owner is not None and not await embeddings_available(owner):
         return NullStore()
     settings = get_settings()
     if not await _reachable(settings.qdrant_url):
@@ -73,14 +75,19 @@ async def _guarded(op):
         return None
 
 
-async def upsert(docs: list[VectorDoc]) -> None:
-    store = await get_store()
-    await _guarded(store.upsert(docs))
+async def upsert(docs: list[VectorDoc], *, user_id: Owner) -> None:
+    """Embed and store ``docs`` with the owner's embedding key (or SYSTEM's admin key)."""
+    store = await get_store(require_owner(user_id))
+    await _guarded(store.upsert(docs, user_id=user_id))
 
 
-async def search(collection: str, text: str, *, filters: dict, limit: int = 8) -> list[Hit]:
-    store = await get_store()
-    found = await _guarded(store.search(collection, text, filters=filters, limit=limit))
+async def search(
+    collection: str, text: str, *, filters: dict, user_id: Owner, limit: int = 8
+) -> list[Hit]:
+    store = await get_store(require_owner(user_id))
+    found = await _guarded(
+        store.search(collection, text, filters=filters, limit=limit, user_id=user_id)
+    )
     return found if isinstance(found, list) else []
 
 
@@ -110,7 +117,8 @@ async def reindex_all(page_size: int = 200) -> int:
                 if not rows:
                     break
                 docs = [_reindex_doc(row) for row in rows]
-                await upsert(docs)
+                # Admin reindex after an embedding-model change: the system's admin key.
+                await upsert(docs, user_id=SYSTEM)
                 stored += len(docs)
                 if len(rows) < page_size:
                     break

@@ -1,5 +1,6 @@
 """Scripted candidates. Assertions are on confidence and guards, not model prose."""
 
+import uuid
 from types import SimpleNamespace
 
 import pytest
@@ -66,7 +67,7 @@ async def test_scripted_candidates(monkeypatch):
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake)
     graph = _graph()
     states = {}
-    session = SimpleNamespace(id="s", user_id="u")
+    session = SimpleNamespace(id="s", user_id=uuid.uuid4())
     answer = "kind of the usual thing people say about this topic in interviews"
     for index in range(3):
         queue.append(_reply())

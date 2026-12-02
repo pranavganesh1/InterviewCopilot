@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from app.gateway import llm as gateway_llm
 from app.gateway.llm import LLMCause, LLMGatewayError, chat_completion, clear_model_cooldowns
 from app.gateway.structured import structured_completion
-from app.llm_access import LlmNotConfigured, ResolvedEntry
+from app.llm_access import SYSTEM, LlmNotConfigured, ResolvedEntry
 
 
 @pytest.fixture(autouse=True)
@@ -60,9 +60,14 @@ MESSAGES = [{"role": "user", "content": "hi"}]
 
 
 async def _chat(**kwargs):
+    kwargs.setdefault("user_id", SYSTEM)
     async with httpx.AsyncClient() as client:
         return await chat_completion(
-            client, model="interview-chat", messages=MESSAGES, max_attempts=1, **kwargs
+            client,
+            model="interview-chat",
+            messages=MESSAGES,
+            max_attempts=1,
+            **kwargs,
         )
 
 
@@ -112,7 +117,7 @@ async def test_local_entry_sends_api_base_and_no_key(monkeypatch):
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         out = await chat_completion(
-            client, model="interview-chat", messages=MESSAGES, max_attempts=1
+            client, model="interview-chat", user_id=SYSTEM, messages=MESSAGES, max_attempts=1
         )
     assert out == "hello"
     assert sent["model"] == "openai/llama3.1:8b"
@@ -129,7 +134,9 @@ async def test_cloud_entry_payload_has_key_and_no_api_base(monkeypatch):
         return httpx.Response(200, json={"choices": [{"message": {"content": "x"}}]})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        await chat_completion(client, model="interview-chat", messages=MESSAGES, max_attempts=1)
+        await chat_completion(
+            client, model="interview-chat", user_id=SYSTEM, messages=MESSAGES, max_attempts=1
+        )
     assert sent["api_key"] == "SECRET"
     assert "api_base" not in sent
 
@@ -243,7 +250,7 @@ async def test_structured_uses_entry_capabilities_and_start_index(monkeypatch):
         repair_mode = False
 
     out = await structured_completion(
-        system="s", user_payload={}, schema=Out, ctx=Ctx(), max_attempts=1
+        system="s", user_payload={}, schema=Out, ctx=Ctx(), max_attempts=1, user_id=SYSTEM
     )
     assert out.reply == "o"
     assert [c["model"] for c in seen] == ["openrouter/o1/m"]
@@ -254,7 +261,9 @@ async def test_structured_uses_entry_capabilities_and_start_index(monkeypatch):
 async def test_structured_known_model_gets_schema(monkeypatch):
     _patch_chain(monkeypatch, [_entry("gemini", "gemini-flash-latest", key="A")])
     seen = _patch_chat_once(monkeypatch, {"gemini/gemini-flash-latest": '{"reply": "g"}'})
-    await structured_completion(system="s", user_payload={}, schema=Out, max_attempts=1)
+    await structured_completion(
+        system="s", user_payload={}, schema=Out, max_attempts=1, user_id=SYSTEM
+    )
     assert seen[0]["response_format"]["type"] == "json_schema"
 
 
@@ -276,12 +285,12 @@ async def test_embeddings_follow_the_resolved_embedding_model(monkeypatch):
         return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     monkeypatch.setattr(gateway_llm, "get_http_client", fake_client)
-    assert await gateway_llm.embeddings_available() is True
-    vectors = await gateway_llm.embedding_completion(["a"])
+    assert await gateway_llm.embeddings_available(SYSTEM) is True
+    vectors = await gateway_llm.embedding_completion(["a"], user_id=SYSTEM)
     assert vectors == [[0.5, 0.25]]
     assert sent["model"] == "gemini/text-embedding-004"
     assert sent["api_key"] == "EMB-KEY"
-    assert seen_user == [None, None]
+    assert seen_user == [SYSTEM, SYSTEM]
 
 
 async def test_embeddings_unavailable_without_a_usable_key(monkeypatch):
@@ -289,7 +298,20 @@ async def test_embeddings_unavailable_without_a_usable_key(monkeypatch):
         return None
 
     monkeypatch.setattr(gateway_llm, "resolve_embedding", none)
-    assert await gateway_llm.embeddings_available() is False
-    with pytest.raises(LLMGatewayError) as exc:
-        await gateway_llm.embedding_completion(["a"])
-    assert exc.value.cause == LLMCause.auth_failed
+    assert await gateway_llm.embeddings_available(SYSTEM) is False
+    with pytest.raises(LlmNotConfigured):
+        await gateway_llm.embedding_completion(["a"], user_id=SYSTEM)
+
+
+async def test_calls_without_an_owner_fail_loudly_even_in_mock_mode(monkeypatch):
+    """A forgotten owner must never silently become the admin's keys."""
+    from app.llm_access import OwnerRequired
+
+    monkeypatch.setenv("LLM_MODE", "mock")
+    with pytest.raises(OwnerRequired):
+        await chat_completion(None, model="interview-chat", messages=MESSAGES, user_id=None)
+    with pytest.raises(OwnerRequired):
+        await structured_completion(system="s", user_payload={}, schema=Out, user_id=None)
+    monkeypatch.setenv("LLM_MODE", "live")
+    with pytest.raises(OwnerRequired):
+        await chat_completion(None, model="interview-chat", messages=MESSAGES)

@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.gateway.llm import LLMGatewayError
 from app.gateway.structured import structured_completion
+from app.llm_access import SYSTEM
 from tests.llm_stub import stub_resolved_chain
 
 
@@ -29,7 +30,9 @@ async def test_valid_json_parses_first_try():
         )
 
     async with _client(handler) as client:
-        out = await structured_completion(client, system="s", user_payload={"x": 1}, schema=Out)
+        out = await structured_completion(
+            client, system="s", user_payload={"x": 1}, schema=Out, user_id=SYSTEM
+        )
     assert out.reply == "hi"
     assert out.count == 2
 
@@ -45,7 +48,9 @@ async def test_fenced_json_parses_without_repair():
         )
 
     async with _client(handler) as client:
-        out = await structured_completion(client, system="s", user_payload={}, schema=Out)
+        out = await structured_completion(
+            client, system="s", user_payload={}, schema=Out, user_id=SYSTEM
+        )
     assert out.count == 3
 
 
@@ -59,7 +64,9 @@ async def test_repairs_after_invalid_json():
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
     async with _client(handler) as client:
-        out = await structured_completion(client, system="s", user_payload={}, schema=Out)
+        out = await structured_completion(
+            client, system="s", user_payload={}, schema=Out, user_id=SYSTEM
+        )
     assert calls["n"] == 2
     assert out.reply == "fixed"
 
@@ -73,5 +80,7 @@ async def test_raises_after_second_failure():
 
     async with _client(handler) as client:
         with pytest.raises(LLMGatewayError) as ei:
-            await structured_completion(client, system="s", user_payload={}, schema=Out)
+            await structured_completion(
+                client, system="s", user_payload={}, schema=Out, user_id=SYSTEM
+            )
     assert ei.value.cause == LLMCause.schema_rejected

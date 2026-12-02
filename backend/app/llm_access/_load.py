@@ -27,8 +27,11 @@ from .contracts import (
     LlmNotConfigured,
     OnboardingAccess,
     OrderEntry,
+    Owner,
     Purpose,
     ResolvedEntry,
+    SystemOwner,
+    require_owner,
 )
 
 log = structlog.get_logger(module="llm_access")
@@ -59,7 +62,7 @@ async def set_app_setting(key: str, value: AppSettingValue) -> None:
 
 
 async def _profile(db, user_id: UUID | None) -> AccessProfile:
-    if user_id is None:
+    if user_id is None:  # the system owner
         return AccessProfile(user_id=None, is_admin=True)
     user = await db.get(User, user_id)
     if user is None:
@@ -198,8 +201,15 @@ async def save_order(
     )
 
 
-async def get_access(user_id: UUID | None) -> AccessDecision:
+def _scope(owner: Owner | None) -> UUID | None:
+    """Storage scope of an owner: the user's id, or ``None`` (admin scope) for SYSTEM."""
+    owner = require_owner(owner)
+    return None if isinstance(owner, SystemOwner) else owner
+
+
+async def get_access(owner: Owner | None) -> AccessDecision:
     """Decided access flags for the API to return (clients never re-derive them)."""
+    user_id = _scope(owner)
     async with SessionFactory() as db:
         profile = await _profile(db, user_id)
         free = await _free_onboarding(db)
@@ -207,7 +217,7 @@ async def get_access(user_id: UUID | None) -> AccessDecision:
 
 
 async def _select(
-    user_id: UUID | None,
+    owner: Owner | None,
     purpose: Purpose,
     *,
     embedding: bool = False,
@@ -215,6 +225,7 @@ async def _select(
     """Load everything in one session (user, setting, orders, credentials: 4 queries,
     3 for a system call) and apply the policy. ``embedding`` resolves the admin
     embedding choice instead of the order."""
+    user_id = _scope(owner)
     async with SessionFactory() as db:
         profile = await _profile(db, user_id)
         free = await _free_onboarding(db)
@@ -235,18 +246,21 @@ async def _select(
 
 
 async def resolve_chain(
-    user_id: UUID | None, *, purpose: Purpose = "default"
+    owner: Owner | None, *, purpose: Purpose = "default"
 ) -> list[ResolvedEntry]:
-    """Ordered usable model routes for a caller; raises ``LlmNotConfigured`` if none."""
-    profile, entries, _ = await _select(user_id, purpose)
+    """Ordered usable model routes for a caller; raises ``LlmNotConfigured`` if none.
+
+    ``owner`` is the user's id or ``SYSTEM``; ``None`` raises ``OwnerRequired``.
+    """
+    profile, entries, _ = await _select(owner, purpose)
     if not entries:
-        log.info("llm_not_configured", purpose=purpose, system=user_id is None)
+        log.info("llm_not_configured", purpose=purpose, system=isinstance(owner, SystemOwner))
         raise LlmNotConfigured(admin_side=profile.is_admin or profile.is_paid)
     return entries
 
 
-async def resolve_embedding(user_id: UUID | None) -> ResolvedEntry | None:
+async def resolve_embedding(owner: Owner | None) -> ResolvedEntry | None:
     """The admin-chosen embedding model with the owner's key, else the admin key if
     the owner may use admin keys, else ``None`` (content is not indexed)."""
-    _, entries, _ = await _select(user_id, "background", embedding=True)
+    _, entries, _ = await _select(owner, "background", embedding=True)
     return entries[0] if entries else None

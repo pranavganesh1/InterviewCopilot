@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.structured import response_format_for, structured_completion
+from app.llm_access import SYSTEM
 from tests.llm_stub import entry, stub_resolved_chain
 
 
@@ -66,6 +67,7 @@ async def test_local_model_gets_json_mode_and_parses_prose_wrapped_json(monkeypa
             user_payload={"q": 1},
             schema=Out,
             max_attempts=1,
+            user_id=SYSTEM,
         )
     assert out.reply == "kept"
     assert out.count == 4

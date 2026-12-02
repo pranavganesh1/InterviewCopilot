@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.gateway.llm import chat_completion, get_http_client
+from app.llm_access import SYSTEM
 
 router = APIRouter(prefix="/dev", tags=["dev"])
 
@@ -22,5 +23,6 @@ async def llm_check(body: LLMCheckRequest, request: Request):
         messages=[{"role": "user", "content": body.prompt}],
         mongo_db=request.app.state.mongo_db,
         request_id=request.headers.get("x-request-id"),
+        user_id=SYSTEM,  # a dev probe of the admin route, not a user call
     )
     return {"content": content}

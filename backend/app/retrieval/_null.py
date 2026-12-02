@@ -1,10 +1,11 @@
 """No-op store used when Qdrant is off or unreachable."""
 
+from app.llm_access import Owner
 from app.retrieval.contracts import Hit, VectorDoc
 
 
 class NullStore:
-    async def upsert(self, docs: list[VectorDoc]) -> None:
+    async def upsert(self, docs: list[VectorDoc], *, user_id: Owner | None = None) -> None:
         return None
 
     async def search(
@@ -14,6 +15,7 @@ class NullStore:
         *,
         filters: dict,
         limit: int = 8,
+        user_id: Owner | None = None,
     ) -> list[Hit]:
         return []
 

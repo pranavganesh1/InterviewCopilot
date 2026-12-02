@@ -1,5 +1,7 @@
 """Relevant experience uses Qdrant order, then keyword overlap."""
 
+import uuid
+
 import pytest
 
 from app.onboarding.deep_dive import relevant_experience
@@ -9,15 +11,15 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_relevant_experience_qdrant_ranking(monkeypatch):
-    async def _search(_collection, _text, *, filters, limit):
-        del filters, limit
+    async def _search(_collection, _text, *, filters, limit, user_id):
+        del filters, limit, user_id
         return [
             Hit(id="b", score=0.9, payload={"title": "Parser", "text": "parser ranking"}),
             Hit(id="a", score=0.2, payload={"title": "Robot", "text": "robot"}),
         ]
 
     monkeypatch.setattr("app.onboarding.deep_dive._retrieve.search", _search)
-    rows = await relevant_experience("user-1", "parser", limit=4)
+    rows = await relevant_experience(str(uuid.uuid4()), "parser", limit=4)
     assert [row["id"] for row in rows] == ["b", "a"]
 
 

@@ -186,7 +186,10 @@ async def run_explorative_turn(
         current_id=current,
     )
     graph, node, added = await resolve_target(
-        graph, target or proposed.target_concept or current or "", str(meta.get("track_id") or "")
+        graph,
+        target or proposed.target_concept or current or "",
+        str(meta.get("track_id") or ""),
+        user_id=getattr(session, "user_id", None),
     )
     question = proposed.next_question
     if override and node.name.lower() not in question.lower():

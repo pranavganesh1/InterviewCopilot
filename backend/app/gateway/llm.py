@@ -5,7 +5,6 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from enum import StrEnum
-from uuid import UUID
 
 import httpx
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -15,10 +14,13 @@ from app.core.logging import get_logger
 from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.pricing import estimate_cost_usd
 from app.llm_access import (
+    SYSTEM,
     LlmNotConfigured,
+    Owner,
     Purpose,
     ResolvedEntry,
     get_access,
+    require_owner,
     resolve_chain,
     resolve_embedding,
 )
@@ -193,7 +195,7 @@ def _cooldown_key(entry: ResolvedEntry) -> str:
 async def _apply_budget(
     entries: list[ResolvedEntry],
     *,
-    user_id: UUID | None,
+    owner: Owner,
     mongo_db: AsyncIOMotorDatabase | None,
 ) -> list[ResolvedEntry]:
     """Daily budget applies only to spend on admin keys, and never to admins.
@@ -202,13 +204,13 @@ async def _apply_budget(
     entry of the order. An exhausted budget also degrades here: it blocks *new* work
     at the API edge, but a session already in progress must keep going.
     """
-    if user_id is None or not entries or entries[0].source != "admin":
+    if owner is SYSTEM or not entries or entries[0].source != "admin":
         return entries
-    if (await get_access(user_id)).is_admin:
+    if (await get_access(owner)).is_admin:
         return entries
     from app.llm.budget import apply_budget, budget_state
 
-    state = await budget_state(str(user_id), mongo_db)
+    state = await budget_state(str(owner), mongo_db)
     if state == "exhausted":
         state = "degrade"
     return apply_budget(entries, state)
@@ -262,7 +264,16 @@ def clear_model_cooldowns() -> None:
     _model_cooldown_cause.clear()
 
 
-def _provider_code_from_body(body: object) -> str | None:
+def _provider_code_from_body(body: object, *, secret: str | None = None) -> str | None:
+    """Short provider error code/message. A provider may echo the request's key back in
+    its error text, so ``secret`` is scrubbed before the text is truncated or logged."""
+    code = _raw_provider_code(body)
+    if code and secret:
+        code = code.replace(secret, "***")
+    return code[:120] if code else None
+
+
+def _raw_provider_code(body: object) -> str | None:
     if not isinstance(body, dict):
         return None
     err = body.get("error")
@@ -274,14 +285,14 @@ def _provider_code_from_body(body: object) -> str | None:
             if isinstance(val, str) and val.strip():
                 if key == "status" and val.strip().isdigit():
                     continue
-                return val.strip()[:120]
+                return val.strip()
         return None
     if isinstance(err, str) and err.strip():
-        return err.strip()[:120]
+        return err.strip()
     for key in ("code", "type", "status"):
         val = body.get(key)
         if isinstance(val, str) and val.strip():
-            return val.strip()[:120]
+            return val.strip()
     return None
 
 
@@ -356,7 +367,7 @@ async def _chat_completion_body(
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
-    user_id: UUID | None = None,
+    user_id: Owner | None = None,
     purpose: Purpose = "default",
     start_index: int = 0,
     entries: list[ResolvedEntry] | None = None,
@@ -375,6 +386,8 @@ async def _chat_completion_body(
     """
     from app.gateway.mock import complete_mock, mock_mode_enabled
 
+    # Every call has an owner: the user's id, or SYSTEM. ``None`` is a bug in the caller.
+    owner = require_owner(user_id)
     if mock_mode_enabled(model):
         content = await complete_mock(
             model=model,
@@ -392,11 +405,11 @@ async def _chat_completion_body(
         return content
 
     http = client or await get_http_client()
-    resolved = entries if entries is not None else await resolve_chain(user_id, purpose=purpose)
+    resolved = entries if entries is not None else await resolve_chain(owner, purpose=purpose)
     if not resolved:
         raise LlmNotConfigured()
     resolved = list(resolved[min(max(int(start_index), 0), len(resolved) - 1) :])
-    resolved = await _apply_budget(resolved, user_id=user_id, mongo_db=mongo_db)
+    resolved = await _apply_budget(resolved, owner=owner, mongo_db=mongo_db)
     chain = [entry.litellm_model for entry in resolved]
     last_error: LLMGatewayError | None = None
     chain_started = time.monotonic()
@@ -464,6 +477,9 @@ async def _chat_completion_body(
                     max_tokens=max_tokens,
                     api_key=entry.api_key,
                     api_base=entry.api_base,
+                    # Only spend on the admin's keys counts toward the daily budget;
+                    # a user's own key is their own money (spec 1.1).
+                    count_budget=entry.source == "admin",
                 )
             except LLMGatewayError as exc:
                 last_error = exc
@@ -601,6 +617,7 @@ async def _chat_once(
     max_tokens: int | None = None,
     api_key: str | None = None,
     api_base: str | None = None,
+    count_budget: bool = True,
 ) -> str:
     settings = get_settings()
     payload: dict = {"model": model, "messages": messages}
@@ -671,7 +688,7 @@ async def _chat_once(
             body = resp.json()
         except Exception:
             body = None
-        provider_code = _provider_code_from_body(body)
+        provider_code = _provider_code_from_body(body, secret=api_key)
         retry_after = _parse_retry_after(resp)
 
         if resp.status_code == 429:
@@ -800,13 +817,14 @@ async def _chat_once(
         )
         from app.llm.budget import record_usage
 
-        await record_usage(
-            mongo_db,
-            user_id=(meta or {}).get("user_id"),
-            tokens_in=int(usage.get("prompt_tokens") or 0),
-            tokens_out=int(usage.get("completion_tokens") or 0),
-            cost_usd=cost,
-        )
+        if count_budget:
+            await record_usage(
+                mongo_db,
+                user_id=(meta or {}).get("user_id"),
+                tokens_in=int(usage.get("prompt_tokens") or 0),
+                tokens_out=int(usage.get("completion_tokens") or 0),
+                cost_usd=cost,
+            )
     from app.core.metrics import LLM_CALLS
 
     LLM_CALLS.labels(alias=provider_of(model) or model, outcome="ok").inc()
@@ -826,7 +844,7 @@ async def chat_completion(
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
-    user_id: UUID | None = None,
+    user_id: Owner | None = None,
     purpose: Purpose = "default",
     start_index: int = 0,
     entries: list[ResolvedEntry] | None = None,
@@ -867,7 +885,7 @@ async def chat_completion(
                 current.set_attribute("latency", int((time.monotonic() - started) * 1000))
 
 
-async def embeddings_available(user_id: UUID | None = None) -> bool:
+async def embeddings_available(user_id: Owner | None) -> bool:
     """True when an embedding model with a usable key can serve this caller.
 
     Mock mode always can. Otherwise the admin-chosen embedding model needs the
@@ -877,17 +895,19 @@ async def embeddings_available(user_id: UUID | None = None) -> bool:
     """
     from app.gateway.mock import mock_mode_enabled
 
+    owner = require_owner(user_id)
     if mock_mode_enabled("embedding"):
         return True
-    return await resolve_embedding(user_id) is not None
+    return await resolve_embedding(owner) is not None
 
 
 async def embedding_completion(
     texts: list[str],
     *,
-    user_id: UUID | None = None,
+    user_id: Owner | None,
 ) -> list[list[float]]:
     """Embed with the admin-chosen embedding model. Mock mode never leaves the process."""
+    owner = require_owner(user_id)
     if not texts:
         return []
     settings = get_settings()
@@ -896,13 +916,9 @@ async def embedding_completion(
     if mock_mode_enabled("embedding"):
         dim = settings.embedding_dim
         return [await mock_embedding(text, dim) for text in texts]
-    entry = await resolve_embedding(user_id)
+    entry = await resolve_embedding(owner)
     if entry is None:
-        raise LLMGatewayError(
-            "embedding model not configured",
-            cause=LLMCause.auth_failed,
-            model="embedding",
-        )
+        raise LlmNotConfigured(admin_side=owner is SYSTEM)
     payload: dict = {"model": entry.litellm_model, "input": texts}
     if entry.api_key:
         payload["api_key"] = entry.api_key

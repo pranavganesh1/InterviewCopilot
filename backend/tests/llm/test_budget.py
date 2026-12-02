@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from app.llm.budget import apply_budget, budget_state, open_budget_incident
+from app.llm_access import SYSTEM
 from tests.interview.test_submit_atomic import _start
 from tests.llm_stub import GROQ_MODEL, entry, stub_resolved_chain
 
@@ -11,7 +12,7 @@ from tests.llm_stub import GROQ_MODEL, entry, stub_resolved_chain
 @pytest.mark.asyncio
 async def test_cost_recorded_per_call(monkeypatch):
     monkeypatch.setenv("LLM_MODE", "live")
-    stub_resolved_chain(monkeypatch)
+    stub_resolved_chain(monkeypatch, entry(source="admin"))
     from mongomock_motor import AsyncMongoMockClient
 
     from app.gateway.llm import chat_completion, clear_model_cooldowns
@@ -32,6 +33,7 @@ async def test_cost_recorded_per_call(monkeypatch):
         await chat_completion(
             client,
             model="interview-chat",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             mongo_db=mongo,
             meta={"user_id": "user-budget"},
@@ -140,3 +142,38 @@ async def test_budget_incident_opened():
     rows = await list_incidents(module="llm.budget")
     assert any(row.cause == "degrade" and row.status == "open" for row in rows)
     assert await budget_state("missing-user") in {"ok", "degrade", "exhausted"}
+
+
+@pytest.mark.asyncio
+async def test_spend_on_a_users_own_key_is_not_budgeted(monkeypatch):
+    """BYOK spend is the user's own money: it must not count toward the admin-key cap."""
+    monkeypatch.setenv("LLM_MODE", "live")
+    stub_resolved_chain(monkeypatch, entry(source="user"))
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.gateway.llm import chat_completion, clear_model_cooldowns
+
+    clear_model_cooldowns()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 1000, "total_tokens": 2000},
+            },
+        )
+
+    mongo = AsyncMongoMockClient()["budget-byok"]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await chat_completion(
+            client,
+            model="interview-chat",
+            user_id=SYSTEM,
+            messages=[{"role": "user", "content": "hi"}],
+            mongo_db=mongo,
+            meta={"user_id": "user-byok"},
+            max_attempts=1,
+        )
+    assert await mongo.llm_call_logs.find_one({"model": GROQ_MODEL}) is not None
+    assert await mongo.usage_daily.find_one({"user_id": "user-byok"}) is None

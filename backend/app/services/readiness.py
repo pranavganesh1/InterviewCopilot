@@ -18,7 +18,7 @@ from app.agents.user_identity import coerce_user_id
 from app.core.logging import get_logger
 from app.gateway.llm import LLMGatewayError
 from app.gateway.structured import structured_completion
-from app.llm_access import LlmNotConfigured
+from app.llm_access import LlmNotConfigured, OwnerRequired
 
 log = get_logger(__name__)
 
@@ -639,6 +639,8 @@ async def _llm_enrich(
             max_attempts=2,
             user_id=coerce_user_id(user_id),
         )
+    except OwnerRequired:
+        raise  # a programming error (no owner), never "optional enrichment failed"
     except LlmNotConfigured:
         # Deliberate: readiness drafts are deterministic and stand alone; the model only
         # rephrases them, so a missing model is not an error here.

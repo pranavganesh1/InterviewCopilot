@@ -12,7 +12,13 @@ def _keywords(text: str) -> set[str]:
 
 
 async def relevant_experience(user_id: str, query: str, limit: int = 4) -> list[dict]:
-    hits = await search("vault_items", query, filters={"user_id": str(user_id)}, limit=limit)
+    try:
+        owner = uuid.UUID(str(user_id))
+    except ValueError:
+        return []
+    hits = await search(
+        "vault_items", query, filters={"user_id": str(owner)}, limit=limit, user_id=owner
+    )
     if hits:
         return [
             {
@@ -26,10 +32,6 @@ async def relevant_experience(user_id: str, query: str, limit: int = 4) -> list[
     from app.db.sqlalchemy import SessionFactory
     from app.services.vault_service import list_items
 
-    try:
-        owner = uuid.UUID(str(user_id))
-    except ValueError:
-        return []
     async with SessionFactory() as db:
         rows = await list_items(db, owner)
     wanted = _keywords(query)

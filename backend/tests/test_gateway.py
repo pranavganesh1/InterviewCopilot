@@ -13,6 +13,7 @@ from app.gateway.llm import (
     gateway_error_detail,
 )
 from app.gateway.structured import gemini_safe_schema, parse_json_content
+from app.llm_access import SYSTEM
 from tests.llm_stub import GROQ_MODEL, entry, stub_resolved_chain
 
 GEMINI_MODEL = "gemini/gemini-flash-latest"
@@ -81,6 +82,7 @@ async def test_chat_completion_returns_content_and_logs():
         content = await chat_completion(
             client,
             model="interview-chat",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             mongo_db=mongo_db,
             request_id="req-1",
@@ -108,6 +110,7 @@ async def test_explicit_timeout_gives_primary_longer_than_default_cap(monkeypatc
         content = await chat_completion(
             client,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
             timeout_s=60.0,
@@ -133,6 +136,7 @@ async def test_schema_rejected_does_not_burn_fallbacks():
             await chat_completion(
                 client,
                 model="structured-json",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -185,6 +189,7 @@ async def test_primary_failure_uses_fallback_model():
             user_payload={"last_answer": "hashing spreads keys across buckets"},
             schema=AnswerEvaluation,
             model="structured-json",
+            user_id=SYSTEM,
             temperature=0,
         )
     assert isinstance(result, AnswerEvaluation)
@@ -203,6 +208,7 @@ async def test_chat_completion_raises_on_http_error():
             await chat_completion(
                 client,
                 model="interview-chat",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -224,6 +230,7 @@ async def test_rate_limited_surfaces_retry_after_and_cause():
             await chat_completion(
                 client,
                 model="structured-json",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -258,6 +265,7 @@ async def test_rate_limited_falls_back_then_succeeds():
         content = await chat_completion(
             client,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -285,6 +293,7 @@ async def test_second_rate_limit_stops_before_third_provider():
             await chat_completion(
                 client,
                 model="structured-json",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -342,6 +351,7 @@ async def test_reasoning_field_used_when_content_empty():
         content = await chat_completion(
             client,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -374,6 +384,7 @@ async def test_cooldown_skips_failing_deployment_next_request():
         await chat_completion(
             client,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -381,6 +392,7 @@ async def test_cooldown_skips_failing_deployment_next_request():
         await chat_completion(
             client,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi again"}],
             max_attempts=1,
         )
@@ -406,6 +418,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_timeout(monkeypat
         await chat_completion(
             None,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -435,6 +448,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_429(monkeypatch):
         await chat_completion(
             None,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -461,6 +475,7 @@ async def test_entire_chain_cooling_fails_fast_without_bypass(monkeypatch):
         await chat_completion(
             None,
             model="structured-json",
+            user_id=SYSTEM,
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
@@ -493,6 +508,7 @@ async def test_second_request_does_not_bypass_gemini_after_overload():
             await chat_completion(
                 client,
                 model="structured-json",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -503,6 +519,7 @@ async def test_second_request_does_not_bypass_gemini_after_overload():
             await chat_completion(
                 client,
                 model="structured-json",
+                user_id=SYSTEM,
                 messages=[{"role": "user", "content": "again"}],
                 max_attempts=1,
             )
@@ -532,6 +549,7 @@ async def test_overloaded_and_model_not_found_causes():
                 await chat_completion(
                     client,
                     model="structured-json",
+                    user_id=SYSTEM,
                     messages=[{"role": "user", "content": "hi"}],
                     max_attempts=1,
                 )

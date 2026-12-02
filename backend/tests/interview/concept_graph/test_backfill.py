@@ -154,7 +154,7 @@ async def test_reindex_all_pages(monkeypatch, clean_users_table):
         await session.commit()
     pages: list[int] = []
 
-    async def fake_upsert(docs):
+    async def fake_upsert(docs, *, user_id):
         pages.append(len(docs))
 
     monkeypatch.setattr("app.retrieval.upsert", fake_upsert)

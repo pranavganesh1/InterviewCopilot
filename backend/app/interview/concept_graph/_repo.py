@@ -50,7 +50,9 @@ async def load_graph(db: AsyncSession, track_id: uuid.UUID) -> ConceptGraph:
     return flat_graph_from_brief(content)
 
 
-async def index_graph_vectors(track_id: uuid.UUID, graph: ConceptGraph) -> None:
+async def index_graph_vectors(
+    track_id: uuid.UUID, graph: ConceptGraph, *, user_id: uuid.UUID
+) -> None:
     from app.retrieval import upsert
 
     docs = [
@@ -69,4 +71,4 @@ async def index_graph_vectors(track_id: uuid.UUID, graph: ConceptGraph) -> None:
         for node in graph.nodes
     ]
     if docs:
-        await upsert(docs)
+        await upsert(docs, user_id=user_id)

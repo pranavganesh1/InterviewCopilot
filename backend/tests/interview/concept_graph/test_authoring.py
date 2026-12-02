@@ -159,11 +159,16 @@ async def test_load_graph_prefers_brief_then_flat(clean_users_table):
 async def test_index_graph_vectors_called(monkeypatch):
     stored: list = []
 
-    async def fake_upsert(docs):
+    owners: list = []
+
+    async def fake_upsert(docs, *, user_id):
         stored.extend(docs)
+        owners.append(user_id)
 
     monkeypatch.setattr("app.retrieval.upsert", fake_upsert)
-    await index_graph_vectors(uuid.uuid4(), _graph())
+    owner = uuid.uuid4()
+    await index_graph_vectors(uuid.uuid4(), _graph(), user_id=owner)
+    assert owners == [owner]
     assert stored
     assert stored[0].collection == "concepts"
     assert stored[0].payload["bar_depth"] == 2

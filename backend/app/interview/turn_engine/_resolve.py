@@ -2,11 +2,12 @@
 
 from app.interview.concept_graph.contracts import ConceptGraph, ConceptNode
 from app.interview.concept_graph.core import concept_key, resolve_or_add
+from app.llm_access import Owner
 from app.retrieval.contracts import VectorDoc
 
 
 async def resolve_target(
-    graph: ConceptGraph, target: str, track_id: str
+    graph: ConceptGraph, target: str, track_id: str, *, user_id: Owner
 ) -> tuple[ConceptGraph, ConceptNode, bool]:
     by_id = {node.id: node for node in graph.nodes}
     if target in by_id:
@@ -16,7 +17,9 @@ async def resolve_target(
         return updated, node, False
     from app.retrieval import search, upsert
 
-    hits = await search("concepts", target, filters={"track_id": str(track_id)}, limit=1)
+    hits = await search(
+        "concepts", target, filters={"track_id": str(track_id)}, limit=1, user_id=user_id
+    )
     if hits and hits[0].score >= 0.85:
         found = by_id.get(str(hits[0].payload.get("node_id")))
         if found is not None:
@@ -35,6 +38,7 @@ async def resolve_target(
                     "bar_depth": 0,
                 },
             )
-        ]
+        ],
+        user_id=user_id,
     )
     return updated, node, True

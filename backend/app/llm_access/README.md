@@ -8,6 +8,7 @@
 
 ## Public API
 Import from `app.llm_access` only.
+- Owners: every resolution takes an `Owner`: a user's UUID or the explicit `SYSTEM` marker (admin order, admin keys only). `None` raises `OwnerRequired`, so a call that forgets its owner fails loudly instead of silently using the admin's keys.
 - Contracts: `Purpose` (`default|onboarding|background`), `OrderEntry`, `EmbeddingChoice`, `KeyMaterial`, `ResolvedEntry` (`provider`, `litellm_model`, `api_key`, `api_base`, `source=user|admin`; redacting repr), `OnboardingAccess`, `AppSettingValue`, `AccessProfile`, `AccessDecision`, `LlmNotConfigured` (409, `llm_not_configured`).
 - Pure: `select_entries(profile, *, purpose, user_order, admin_order, user_keys, admin_keys, free_onboarding)`, `decide_access(profile, *, free_onboarding)`, `litellm_model(provider, model)`.
 - I/O (async): `resolve_chain(user_id, *, purpose="default")` (raises `LlmNotConfigured` when empty), `resolve_embedding(user_id) -> ResolvedEntry | None`, `get_access(user_id) -> AccessDecision`, `load_order`, `save_order(user_id, entries, embedding=None)` (None leaves the stored embedding unchanged; embedding only on the admin row), `load_embedding_choice`, `get_app_setting(key, default)`, `set_app_setting(key, value)` (values are JSON: bool, int, float, str, list, dict), `set_onboarding_access(user_id, value)` (only `default|allowed|blocked`, also a DB check constraint), `set_paid(user_id, is_paid)`.

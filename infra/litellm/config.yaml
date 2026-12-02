@@ -76,8 +76,8 @@ model_list:
   # The gateway injects the resolved DB key as a per-request `api_key` body
   # field on these aliases. They deliberately have NO router fallback: a
   # per-request key also applies to fallback deployments, so a Groq key sent to
-  # a Gemini fallback would 401. Provider-scoped fallbacks, if any, are scoped
-  # by app.providers_gateway instead.
+  # a Gemini fallback would 401. The app gateway walks the caller's model order
+  # itself (app.gateway.llm, app.llm_access), so no router fallback is needed.
   - model_name: interview-chat-groq-byok
     litellm_params:
       model: groq/openai/gpt-oss-120b

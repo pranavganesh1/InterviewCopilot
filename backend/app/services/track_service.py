@@ -175,7 +175,7 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
     await db.commit()
     await db.refresh(brief)
     with contextlib.suppress(Exception):
-        await index_graph_vectors(track.id, graph)
+        await index_graph_vectors(track.id, graph, user_id=track.user_id)
     return {"brief": _brief_dict(brief)}
 
 

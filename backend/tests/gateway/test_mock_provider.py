@@ -14,6 +14,7 @@ from app.gateway.mock import (
     mock_embedding,
     register_mock_response,
 )
+from app.llm_access import SYSTEM
 
 _ROOTS = [
     Path(__file__).resolve().parents[2] / "app" / "agents",
@@ -46,6 +47,7 @@ async def test_mock_mode_never_calls_http(monkeypatch):
     content = await chat_completion(
         _Client(),
         model="interview-chat",
+        user_id=SYSTEM,
         meta={"agent": "interviewer"},
         messages=[{"role": "user", "content": "What is a hash map?"}],
     )
@@ -57,6 +59,7 @@ async def test_registered_response_by_agent(monkeypatch):
     register_mock_response(MockMatch(agent="feedback"), "REPORT")
     content = await chat_completion(
         model="structured-json",
+        user_id=SYSTEM,
         meta={"agent": "feedback"},
         messages=[{"role": "user", "content": "score this"}],
     )
@@ -70,6 +73,7 @@ async def test_contains_match_beats_agent_only(monkeypatch):
     async def _ask() -> str:
         return await chat_completion(
             model="interview-chat",
+            user_id=SYSTEM,
             meta={"agent": "interviewer"},
             messages=messages,
         )
@@ -88,6 +92,7 @@ async def test_mock_logged_with_provider_mock(monkeypatch):
     mongo = AsyncMongoMockClient()["testdb"]
     await chat_completion(
         model="interview-chat",
+        user_id=SYSTEM,
         meta={"agent": "interviewer"},
         messages=[{"role": "user", "content": "hi"}],
         mongo_db=mongo,

@@ -102,7 +102,7 @@ async def test_apply_caps_length(clean_users_table):
 async def test_vectors_upserted_after_apply(clean_users_table, monkeypatch):
     seen: list = []
 
-    async def _fake(docs):
+    async def _fake(docs, *, user_id):
         seen.extend(docs)
 
     monkeypatch.setattr("app.retrieval.upsert", _fake)
@@ -115,7 +115,7 @@ async def test_vectors_upserted_after_apply(clean_users_table, monkeypatch):
 
 
 async def test_qdrant_down_does_not_fail_apply(clean_users_table, monkeypatch):
-    async def _boom(_docs):
+    async def _boom(_docs, *, user_id):
         raise RuntimeError("qdrant down")
 
     monkeypatch.setattr("app.retrieval.upsert", _boom)

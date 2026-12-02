@@ -8,9 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import get_settings
 from app.db.sqlalchemy import SessionFactory
 from app.llm_access import (
+    SYSTEM,
     EmbeddingChoice,
     LlmNotConfigured,
     OrderEntry,
+    OwnerRequired,
     get_access,
     get_app_setting,
     load_embedding_choice,
@@ -104,7 +106,7 @@ async def test_admin_email_gets_admin_keys_and_admin_error_message():
 async def test_system_call_uses_admin():
     await _key("groq", "gsk_adminkey123456")
     await save_order(None, [OrderEntry(provider="groq", model="m")])
-    assert [e.source for e in await resolve_chain(None)] == ["admin"]
+    assert [e.source for e in await resolve_chain(SYSTEM)] == ["admin"]
 
 
 async def test_free_onboarding_setting_gates_unpaid_onboarding():
@@ -160,7 +162,7 @@ async def test_resolve_embedding():
     await _key("gemini", "AIzaAdminKey123456")
     via_admin = await resolve_embedding(paid)
     assert via_admin is not None and via_admin.source == "admin"
-    assert (await resolve_embedding(None)) is not None
+    assert (await resolve_embedding(SYSTEM)) is not None
 
 
 async def test_embedding_choice_defaults_and_save_keeps_it_on_none():
@@ -268,7 +270,7 @@ async def test_resolve_chain_query_count_is_bounded():
         await resolve_chain(uid)
         user_queries = len(statements)
         statements.clear()
-        await resolve_chain(None)
+        await resolve_chain(SYSTEM)
         system_queries = len(statements)
         statements.clear()
         await resolve_embedding(uid)
@@ -292,3 +294,12 @@ def test_downgrade_does_not_depend_on_the_check_constraint_existing():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert "drop_constraint" not in inspect.getsource(module.downgrade)
+
+
+async def test_resolution_without_an_owner_fails_loudly():
+    with pytest.raises(OwnerRequired):
+        await resolve_chain(None)  # type: ignore[arg-type]
+    with pytest.raises(OwnerRequired):
+        await resolve_embedding(None)  # type: ignore[arg-type]
+    with pytest.raises(OwnerRequired):
+        await get_access(None)  # type: ignore[arg-type]

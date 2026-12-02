@@ -6,11 +6,13 @@ Vector search over concept nodes and vault items. Qdrant is derived data.
 
 ## Public API
 
-`VectorDoc`, `Hit`, `embed`, `upsert`, `search`, `delete_where`, `ensure_collections`, `get_store`.
+`VectorDoc`, `Hit`, `embed(texts, *, user_id)`, `upsert(docs, *, user_id)`, `search(collection, text, *, filters, user_id, limit)`, `delete_where`, `ensure_collections`, `get_store(owner=None)`, `embeddings_available(owner)`.
+
+`user_id` is the owner whose embedding key is used: a user id, or `llm_access.SYSTEM` for admin jobs (e.g. `reindex_all`). `None` raises `OwnerRequired`. `delete_where` and `ensure_collections` embed nothing, so they need no key and still reach Qdrant when none is configured.
 
 ## Inputs
 
-`QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, and the `QDRANT_RETRIEVAL` flag. Embeddings come from the gateway `embedding` alias, or `mock_embedding` when `LLM_MODE=mock`.
+`QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDING_DIM`, and the `QDRANT_RETRIEVAL` flag. Embeddings use the admin-chosen embedding model (`app.llm_access.resolve_embedding`) with the owner's key, else the admin key when the owner may use it; without a usable key the store is a `NullStore` (empty results). `mock_embedding` when `LLM_MODE=mock`.
 
 ## Outputs
 
@@ -24,6 +26,6 @@ Qdrant collections `concepts` (payload `track_id`) and `vault_items` (payload `u
 
 | Symptom | Look at |
 |---|---|
-| Search always empty | flag `QDRANT_RETRIEVAL`, then `qdrant_unreachable` logs |
-| Wrong neighbour | `mock_embedding` vs the live embedding alias in `infra/litellm/config.yaml` |
+| Search always empty | flag `QDRANT_RETRIEVAL`, then `qdrant_unreachable` logs, then whether the owner has a usable embedding key (`llm_access.resolve_embedding`) |
+| Wrong neighbour | `mock_embedding` vs the live embedding model chosen on the admin order row |
 | Upsert accepted but search misses the point | payload filter keys (`user_id` / `track_id`) |
