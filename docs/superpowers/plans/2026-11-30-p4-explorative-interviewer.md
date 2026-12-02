@@ -162,8 +162,8 @@
   - else unchanged, `None`.
 - `def nudges(graph, states, time_left_ratio) -> list[str]` — when `time_left_ratio < 0.35` and uncovered bar concepts exist → `["must cover before wrap-up: <names>"]`.
 
-- [ ] **Step 1: Failing tests:** `test_agenda_priorities_bar_weak_revision`, `test_agenda_deterministic_for_seed`, `test_opening_not_hardest`, `test_wrap_blocked_when_bar_uncovered_and_time_left`, `test_wrap_allowed_below_20_percent`, `test_max_consecutive_forces_neighbour`, `test_nudges_when_time_low`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(agenda): soft agenda and wrap/consecutive guards`.
+- [x] **Step 1: Failing tests:** `test_agenda_priorities_bar_weak_revision`, `test_agenda_deterministic_for_seed`, `test_opening_not_hardest`, `test_wrap_blocked_when_bar_uncovered_and_time_left`, `test_wrap_allowed_below_20_percent`, `test_max_consecutive_forces_neighbour`, `test_nudges_when_time_low`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(agenda): soft agenda and wrap/consecutive guards`.
 
 ### Task 8: `interview/turn_engine` — explorative turn
 

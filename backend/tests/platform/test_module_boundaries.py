@@ -37,6 +37,7 @@ NEW_MODULES = [
     "app/interview/confidence",
     "app/interview/hire_signal",
     "app/interview/turn_engine",
+    "app/interview/agenda",
 ]
 
 
