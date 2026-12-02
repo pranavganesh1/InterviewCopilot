@@ -10,6 +10,7 @@ from app.agents.interviewer import (
     _guarded_none_evaluation,
     apply_local_policy,
 )
+from app.agents.question_dedupe import is_duplicate_question
 from app.analytics import emit
 from app.core.config import get_settings
 from app.gateway.structured import structured_completion
@@ -32,6 +33,51 @@ _COACH_INSTRUCTION = (
     "to approach the problem (what to consider first, which property matters), never the full "
     "answer or final code, then ask the student to try again."
 )
+_DEDUPE_INSTRUCTION = (
+    "Your previous question repeated or closely paraphrased a question in avoid_questions. "
+    "Ask a genuinely new question on the target concept that does not repeat any entry in "
+    "avoid_questions."
+)
+
+
+async def _dedupe_question(
+    question: str,
+    *,
+    all_asked: list[str],
+    payload: dict | None,
+    rendered,
+    session,
+    graph,
+    node_id: str,
+    move: str,
+) -> str:
+    if not question or not is_duplicate_question(question, all_asked):
+        return question
+    avoid = [*all_asked, question]
+    if payload is not None and rendered is not None:
+        retry_payload = {
+            **payload,
+            "duplicate_question": question,
+            "avoid_questions": avoid,
+        }
+        try:
+            retry_decision = await structured_completion(
+                system=f"{rendered.system}\n\n{_DEDUPE_INSTRUCTION}",
+                user_payload=retry_payload,
+                schema=ExplorativeDecision,
+                meta={"agent": "interviewer", "move": move, "retry": "dedupe"},
+                user_id=getattr(session, "user_id", None),
+                max_tokens=800,
+                timeout_s=15.0,
+                max_attempts=1,
+                repair_attempts=1,
+            )
+            retry_q = (retry_decision.next_question or "").strip()
+            if retry_q and not is_duplicate_question(retry_q, avoid):
+                return retry_q
+        except Exception:  # noqa: BLE001 — seed fallback guarantees non-duplicate question
+            pass
+    return seed_question(graph, node_id, avoid) or question
 
 
 def _deterministic_hint(node) -> str:
@@ -98,9 +144,12 @@ async def run_explorative_turn(
         mode = "strict"
     current = _current_id(turns, agenda, meta)
     asked = [str(turn.get("question") or "") for turn in turns or [] if isinstance(turn, dict)]
+    prior_questions = [str(q) for q in (meta.get("prior_questions") or []) if q][-40:]
+    all_asked = [*asked, *prior_questions]
     short = None if opening else _short(str(last_answer or ""))
     proposed = None
     payload = None
+    rendered = None
     level = "direct"
     if short is not None:
         evaluation, _checks = short
@@ -201,7 +250,17 @@ async def run_explorative_turn(
             user_id=getattr(session, "user_id", None),
         )
         question = (proposed.next_question or "").strip() or (
-            seed_question(graph, node.id, asked) or "Walk through one example."
+            seed_question(graph, node.id, all_asked) or "Walk through one example."
+        )
+        question = await _dedupe_question(
+            question,
+            all_asked=all_asked,
+            payload=payload,
+            rendered=rendered,
+            session=session,
+            graph=graph,
+            node_id=node.id,
+            move="opening",
         )
         decision = TurnDecision(
             evaluation=evaluation,
@@ -312,7 +371,18 @@ async def run_explorative_turn(
             ):
                 question = _deterministic_hint(node)
         elif override and node.name.lower() not in question.lower():
-            question = seed_question(graph, node.id, asked) or question
+            question = seed_question(graph, node.id, all_asked) or question
+        if move not in ("wrap", "coach"):
+            question = await _dedupe_question(
+                question,
+                all_asked=all_asked,
+                payload=payload,
+                rendered=rendered,
+                session=session,
+                graph=graph,
+                node_id=node.id,
+                move=move,
+            )
         decision = TurnDecision(
             evaluation=evaluation,
             decision=_LEGACY.get(move, "follow_up"),  # type: ignore[arg-type]

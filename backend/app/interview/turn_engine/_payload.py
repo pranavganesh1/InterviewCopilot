@@ -6,6 +6,8 @@ from app.interview.concept_graph.core import neighbours
 from app.interview.confidence.contracts import ConceptConfidence
 from app.llm.safety import wrap_untrusted
 
+_DIFFICULTY = {"low": "foundational", "medium": "intermediate", "high": "advanced"}
+
 
 def _band(confidence: float) -> str:
     if confidence < 0.4:
@@ -35,6 +37,9 @@ def build_payload(
 ) -> dict:
     by_id = {node.id: node for node in graph.nodes}
     current = by_id.get(current_id or "")
+    current_state = states.get(current.id) if current is not None else None
+    difficulty_target = _DIFFICULTY[_band(current_state.confidence) if current_state else "low"]
+    trimmed_prior = list(prior_questions or [])[-40:]
     if opening:
         opening_concept = (
             None
@@ -52,9 +57,10 @@ def build_payload(
             "persona_id": persona_id,
             "move_hint": "opening",
             "opening_concept": opening_concept,
+            "difficulty_target": difficulty_target,
             "candidate_snapshot": candidate_snapshot or {},
             "relevant_experience": relevant_experience,
-            "prior_questions": list(prior_questions or []),
+            "prior_questions": trimmed_prior,
         }
         blob = str(payload)
         if "bar_depth" in blob:
@@ -116,7 +122,8 @@ def build_payload(
         "visited": visited,
         "recent_turns": recent,
         "asked": [str(turn.get("question") or "") for turn in turns if isinstance(turn, dict)],
-        "prior_questions": list(prior_questions or []),
+        "prior_questions": trimmed_prior,
+        "difficulty_target": difficulty_target,
         "nudges": nudges,
         "relevant_experience": relevant_experience,
         "candidate_snapshot": candidate_snapshot or {},

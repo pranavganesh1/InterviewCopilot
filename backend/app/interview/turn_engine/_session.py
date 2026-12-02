@@ -11,6 +11,7 @@ from app.interview.agenda import build_agenda
 from app.interview.concept_graph import ConceptGraph, ConceptNode, load_graph
 from app.interview.concept_graph.core import concept_key
 from app.interview.confidence import ConceptConfidence
+from app.interview.history import track_history
 from app.interview.turn_engine._engine import run_explorative_turn
 from app.interview.turn_engine._stall import seed_question
 from app.models.metrics import UserConceptMastery
@@ -133,6 +134,10 @@ async def start_explorative(
         "skills": list(getattr(user, "skills", None) or [])[:12],
         "candidate_angle_notes": (brief_content or {}).get("candidate_angle_notes") or "",
     }
+    history = await track_history(
+        db, session.user_id, session.track_id, exclude_session_id=session.id
+    )
+    prior_questions = [row["question"] for row in history if row.get("question")][-40:]
     try:
         result = await asyncio.wait_for(
             run_explorative_turn(
@@ -148,6 +153,7 @@ async def start_explorative(
                     "persona_id": persona_id,
                     "track_id": str(session.track_id),
                     "candidate_snapshot": snapshot,
+                    "prior_questions": prior_questions,
                     "timeout_s": 12.0,
                 },
                 mongo_db=mongo_db,
@@ -163,7 +169,10 @@ async def start_explorative(
             return decision
     except Exception:  # noqa: BLE001 — opening always falls back to seed on failure or timeout
         pass
-    question = seed_question(graph, agenda.opening_concept_id, []) or "Walk through one example."
+    question = (
+        seed_question(graph, agenda.opening_concept_id, prior_questions)
+        or "Walk through one example."
+    )
     decision = TurnDecision(
         evaluation=AnswerEvaluation(coverage="none"),
         decision="next_area",
@@ -224,6 +233,10 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             consecutive += 1
         else:
             break
+    history = await track_history(
+        db, session.user_id, session.track_id, exclude_session_id=session.id
+    )
+    prior_questions = [row["question"] for row in history if row.get("question")][-40:]
     result = await run_explorative_turn(
         session=session,
         graph=graph,
@@ -240,6 +253,7 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             "track_id": str(session.track_id),
             "assisted": bool(turns and turns[-1].assisted),
             "coach_count": int(coach_counts.get(current, 0)) if current else 0,
+            "prior_questions": prior_questions,
         },
         mongo_db=mongo_db,
     )

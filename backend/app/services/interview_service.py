@@ -16,7 +16,7 @@ from app.agents.assistance import (
     next_assistance_level,
 )
 from app.agents.interviewer import TurnDecision, build_interviewer_graph
-from app.agents.question_dedupe import fingerprint_tuple, is_duplicate_question
+from app.agents.question_dedupe import is_duplicate_question
 from app.agents.question_plan import opening_areas_to_avoid
 from app.agents.question_quality import (
     active_profile,
@@ -34,6 +34,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.sqlalchemy import SessionFactory
 from app.gateway.llm import llm_model_used
+from app.interview.history import track_history
 from app.llm_access import LlmNotConfigured
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
@@ -74,51 +75,9 @@ def _unseen_bank_count(bank: list, history: list[str]) -> int:
 _HISTORY_CAP = 80
 
 
-def _fingerprint(text: str) -> list[str]:
-    return list(fingerprint_tuple(text))
-
-
 async def _track_history(db, user_id, track_id, exclude_session_id=None) -> list[dict]:
-    """Questions already asked on this track, oldest first. Any session status counts.
-
-    Every session's opening question is kept. Other turns are capped so a long
-    track does not send its whole history to the planner.
-    """
-    try:
-        stmt = (
-            select(
-                InterviewSession.id,
-                SessionTurn.turn_index,
-                SessionTurn.question,
-                SessionTurn.question_area,
-            )
-            .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
-            .where(
-                InterviewSession.track_id == track_id,
-                InterviewSession.user_id == user_id,
-            )
-            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
-        )
-        if exclude_session_id is not None:
-            stmt = stmt.where(InterviewSession.id != exclude_session_id)
-        result = await db.execute(stmt)
-    except Exception:
-        return []
-    rows = [
-        {
-            "session_id": str(session_id),
-            "turn_index": turn_index,
-            "question": question,
-            "area": area or "",
-            "fingerprint": _fingerprint(question),
-        }
-        for session_id, turn_index, question, area in result.all()
-        if question
-    ]
-    openings = [row for row in rows if row["turn_index"] == 1]
-    others = [row for row in rows if row["turn_index"] != 1][-_HISTORY_CAP:]
-    kept = {id(row) for row in openings + others}
-    return [row for row in rows if id(row) in kept]
+    """Delegate to interview.history.track_history."""
+    return await track_history(db, user_id, track_id, exclude_session_id=exclude_session_id)
 
 
 _background_tasks: set[asyncio.Task] = set()
