@@ -87,14 +87,18 @@ async def run_explorative_turn(
     last_answer,
     meta,
     mongo_db,
+    opening: bool = False,
 ) -> EngineResult:
-    meta = meta or {}
+    if meta is None:
+        meta = {}
+    if opening:
+        meta["move_hint"] = "opening"
     mode = str(meta.get("mode") or "strict").lower()
     if mode not in ("strict", "guided"):
         mode = "strict"
     current = _current_id(turns, agenda, meta)
     asked = [str(turn.get("question") or "") for turn in turns or [] if isinstance(turn, dict)]
-    short = _short(str(last_answer or ""))
+    short = None if opening else _short(str(last_answer or ""))
     proposed = None
     payload = None
     level = "direct"
@@ -119,27 +123,33 @@ async def run_explorative_turn(
             states=states,
             agenda=agenda,
             turns=turns or [],
-            last_answer=str(last_answer or ""),
+            last_answer="" if opening else str(last_answer or ""),
             mode=mode,
             persona_id=meta.get("persona_id"),
             time_left_ratio=float(meta.get("time_left_ratio") or 1),
             remaining_turns=int(meta.get("remaining_turns") or 5),
             candidate_snapshot=meta.get("candidate_snapshot"),
             relevant_experience=meta.get("relevant_experience") or [],
-            nudges=nudges(graph, states, float(meta.get("time_left_ratio") or 1)),
+            nudges=(
+                [] if opening else nudges(graph, states, float(meta.get("time_left_ratio") or 1))
+            ),
             current_id=current,
+            opening=opening,
+            prior_questions=list(meta.get("prior_questions") or []),
         )
         rendered = render_prompt("interviewer_explorative", "interview-chat", section=mode)
+        timeout_s = float(meta.get("timeout_s") or (12.0 if opening else 30.0))
+        phase_kind = Phase.INTERVIEW_OPENING if opening else Phase.INTERVIEW_TURN
 
         async def _attempt(ctx):
             return await structured_completion(
                 system=rendered.system,
                 user_payload=payload,
                 schema=ExplorativeDecision,
-                meta={"agent": "interviewer"},
+                meta={"agent": "interviewer", **({"move": "opening"} if opening else {})},
                 user_id=getattr(session, "user_id", None),
                 max_tokens=800,
-                timeout_s=30,
+                timeout_s=timeout_s,
                 max_attempts=1,
                 repair_attempts=1,
                 ctx=ctx,
@@ -147,7 +157,7 @@ async def run_explorative_turn(
 
         try:
             phase = await run_phase(
-                Phase.INTERVIEW_TURN,
+                phase_kind,
                 _attempt,
                 entity={"module": "turn_engine", "session_id": str(getattr(session, "id", ""))},
             )
@@ -159,138 +169,167 @@ async def run_explorative_turn(
             level = "deterministic_fallback"
             with contextlib.suppress(Exception):
                 await record(
-                    Phase.INTERVIEW_TURN.value,
+                    phase_kind.value,
                     "turn_engine",
                     "llm_down",
                     entity={"session_id": str(getattr(session, "id", ""))},
                     error=exc,
                     exhausted=True,
                 )
-            evaluation = AnswerEvaluation(coverage="partial", gaps=["Could not score this answer."])
+            evaluation = AnswerEvaluation(
+                coverage="none" if opening else "partial",
+                gaps=[] if opening else ["Could not score this answer."],
+            )
             proposed = ExplorativeDecision(
                 evaluation=evaluation,
-                decision="follow_up",
+                decision="next_area" if opening else "follow_up",
                 next_question=seed_question(graph, current or "", asked)
                 or "Walk through one example.",
                 question_area=current or "General",
                 move="deepen",
                 target_concept=current or "",
             )
-    evaluation = cap_unsupported_coverage(proposed.evaluation, str(last_answer or ""))
-    updates = list(proposed.concept_updates)
-    if not updates and current:
-        updates = [
-            ConceptUpdate(
-                concept_id=current,
-                demonstrated_depth=_DEPTH.get(evaluation.coverage, 0),
-                vague=proposed.vague,
-                evidence_quote=proposed.concept_updates[0].evidence_quote
-                if proposed.concept_updates
-                else "",
-            )
-        ]
-    new_states = apply_updates(
-        states,
-        updates,
-        turn_index=len(turns or []),
-        answer=str(last_answer or ""),
-        assisted=bool(meta.get("assisted")),
-    )
-    primary_update = next(
-        (u for u in updates if current and u.concept_id == current),
-        updates[0] if updates else None,
-    )
-    last_depth = primary_update.demonstrated_depth if primary_update is not None else None
-    if short is not None and last_depth is None:
-        last_depth = 0
-    last_vague = bool(primary_update.vague) if primary_update is not None else bool(proposed.vague)
-    move, target, override = guard_move(
-        proposed.move,
-        proposed.target_concept or current,
-        graph=graph,
-        states=new_states,
-        time_left_ratio=float(meta.get("time_left_ratio") or 1),
-        consecutive_same=int(meta.get("consecutive_same") or 0),
-        current_id=current,
-        mode=mode,  # type: ignore[arg-type]
-        last_depth=last_depth,
-        last_vague=last_vague,
-        coach_count=int(meta.get("coach_count") or 0),
-    )
-    graph, node, added = await resolve_target(
-        graph,
-        target or proposed.target_concept or current or "",
-        str(meta.get("track_id") or ""),
-        user_id=getattr(session, "user_id", None),
-    )
-    question = proposed.next_question
-    coach_explanation = ""
-    if move == "coach":
-        if proposed.move != "coach":
-            if payload is None:
-                payload = build_payload(
-                    graph=graph,
-                    states=new_states,
-                    agenda=agenda,
-                    turns=turns or [],
-                    last_answer=str(last_answer or ""),
-                    mode=mode,
-                    persona_id=meta.get("persona_id"),
-                    time_left_ratio=float(meta.get("time_left_ratio") or 1),
-                    remaining_turns=int(meta.get("remaining_turns") or 5),
-                    candidate_snapshot=meta.get("candidate_snapshot"),
-                    relevant_experience=meta.get("relevant_experience") or [],
-                    nudges=nudges(graph, new_states, float(meta.get("time_left_ratio") or 1)),
-                    current_id=node.id,
+    if opening:
+        evaluation = AnswerEvaluation(coverage="none")
+        updates: list[ConceptUpdate] = []
+        new_states = dict(states)
+        move, target, override = "opening", current, None
+        graph, node, added = await resolve_target(
+            graph,
+            target or current or "",
+            str(meta.get("track_id") or ""),
+            user_id=getattr(session, "user_id", None),
+        )
+        question = (proposed.next_question or "").strip() or (
+            seed_question(graph, node.id, asked) or "Walk through one example."
+        )
+        decision = TurnDecision(
+            evaluation=evaluation,
+            decision="next_area",
+            next_question=question,
+            question_area=(node.area or node.name)[:255],
+        )
+        policy_changes: list[str] = []
+    else:
+        evaluation = cap_unsupported_coverage(proposed.evaluation, str(last_answer or ""))
+        updates = list(proposed.concept_updates)
+        if not updates and current:
+            updates = [
+                ConceptUpdate(
+                    concept_id=current,
+                    demonstrated_depth=_DEPTH.get(evaluation.coverage, 0),
+                    vague=proposed.vague,
+                    evidence_quote=proposed.concept_updates[0].evidence_quote
+                    if proposed.concept_updates
+                    else "",
                 )
-            coach_rendered = render_prompt(
-                "interviewer_explorative", "interview-chat", section="guided"
-            )
-            coach_payload = {
-                **payload,
-                "forced_move": "coach",
-                "target_concept": node.id,
-                "coach_instruction": _COACH_INSTRUCTION,
-            }
-            try:
-                coach_decision = await structured_completion(
-                    system=f"{coach_rendered.system}\n\n{_COACH_INSTRUCTION}",
-                    user_payload=coach_payload,
-                    schema=ExplorativeDecision,
-                    meta={"agent": "interviewer", "move": "coach"},
-                    user_id=getattr(session, "user_id", None),
-                    max_tokens=400,
-                    timeout_s=20,
-                    max_attempts=1,
-                    repair_attempts=1,
+            ]
+        new_states = apply_updates(
+            states,
+            updates,
+            turn_index=len(turns or []),
+            answer=str(last_answer or ""),
+            assisted=bool(meta.get("assisted")),
+        )
+        primary_update = next(
+            (u for u in updates if current and u.concept_id == current),
+            updates[0] if updates else None,
+        )
+        last_depth = primary_update.demonstrated_depth if primary_update is not None else None
+        if short is not None and last_depth is None:
+            last_depth = 0
+        last_vague = (
+            bool(primary_update.vague) if primary_update is not None else bool(proposed.vague)
+        )
+        move, target, override = guard_move(
+            proposed.move,
+            proposed.target_concept or current,
+            graph=graph,
+            states=new_states,
+            time_left_ratio=float(meta.get("time_left_ratio") or 1),
+            consecutive_same=int(meta.get("consecutive_same") or 0),
+            current_id=current,
+            mode=mode,  # type: ignore[arg-type]
+            last_depth=last_depth,
+            last_vague=last_vague,
+            coach_count=int(meta.get("coach_count") or 0),
+        )
+        graph, node, added = await resolve_target(
+            graph,
+            target or proposed.target_concept or current or "",
+            str(meta.get("track_id") or ""),
+            user_id=getattr(session, "user_id", None),
+        )
+        question = proposed.next_question
+        coach_explanation = ""
+        if move == "coach":
+            if proposed.move != "coach":
+                if payload is None:
+                    payload = build_payload(
+                        graph=graph,
+                        states=new_states,
+                        agenda=agenda,
+                        turns=turns or [],
+                        last_answer=str(last_answer or ""),
+                        mode=mode,
+                        persona_id=meta.get("persona_id"),
+                        time_left_ratio=float(meta.get("time_left_ratio") or 1),
+                        remaining_turns=int(meta.get("remaining_turns") or 5),
+                        candidate_snapshot=meta.get("candidate_snapshot"),
+                        relevant_experience=meta.get("relevant_experience") or [],
+                        nudges=nudges(graph, new_states, float(meta.get("time_left_ratio") or 1)),
+                        current_id=node.id,
+                    )
+                coach_rendered = render_prompt(
+                    "interviewer_explorative", "interview-chat", section="guided"
                 )
-                coach_explanation = coach_decision.evaluation.expected_answer_explanation
-                question = (coach_decision.next_question or "").strip() or _deterministic_hint(node)
-            except Exception:  # noqa: BLE001 — deterministic hint keeps guided coaching reliable
+                coach_payload = {
+                    **payload,
+                    "forced_move": "coach",
+                    "target_concept": node.id,
+                    "coach_instruction": _COACH_INSTRUCTION,
+                }
+                try:
+                    coach_decision = await structured_completion(
+                        system=f"{coach_rendered.system}\n\n{_COACH_INSTRUCTION}",
+                        user_payload=coach_payload,
+                        schema=ExplorativeDecision,
+                        meta={"agent": "interviewer", "move": "coach"},
+                        user_id=getattr(session, "user_id", None),
+                        max_tokens=400,
+                        timeout_s=20,
+                        max_attempts=1,
+                        repair_attempts=1,
+                    )
+                    coach_explanation = coach_decision.evaluation.expected_answer_explanation
+                    question = (coach_decision.next_question or "").strip() or _deterministic_hint(
+                        node
+                    )
+                except Exception:  # noqa: BLE001 — deterministic hint keeps guided coaching reliable
+                    question = _deterministic_hint(node)
+            if not question or _leaks_expected_answer(
+                question, evaluation.expected_answer_explanation, coach_explanation
+            ):
                 question = _deterministic_hint(node)
-        if not question or _leaks_expected_answer(
-            question, evaluation.expected_answer_explanation, coach_explanation
-        ):
-            question = _deterministic_hint(node)
-    elif override and node.name.lower() not in question.lower():
-        question = seed_question(graph, node.id, asked) or question
-    decision = TurnDecision(
-        evaluation=evaluation,
-        decision=_LEGACY.get(move, "follow_up"),  # type: ignore[arg-type]
-        next_question=question or "Walk through one example.",
-        question_area=node.area or node.name,
-    )
-    policy_payload = {
-        "mode": mode,
-        "last_answer": last_answer,
-        "turns_in_current_area": int(meta.get("turns_in_area") or 0),
-        "questions_remaining": int(meta.get("remaining_turns") or 5),
-        "current_area": node.area,
-    }
-    before = decision.next_question
-    if move != "coach":
-        decision = apply_local_policy(decision, policy_payload)
-    policy_changes = [] if before == decision.next_question else ["question_rewritten"]
+        elif override and node.name.lower() not in question.lower():
+            question = seed_question(graph, node.id, asked) or question
+        decision = TurnDecision(
+            evaluation=evaluation,
+            decision=_LEGACY.get(move, "follow_up"),  # type: ignore[arg-type]
+            next_question=question or "Walk through one example.",
+            question_area=node.area or node.name,
+        )
+        policy_payload = {
+            "mode": mode,
+            "last_answer": last_answer,
+            "turns_in_current_area": int(meta.get("turns_in_area") or 0),
+            "questions_remaining": int(meta.get("remaining_turns") or 5),
+            "current_area": node.area,
+        }
+        before = decision.next_question
+        if move != "coach":
+            decision = apply_local_policy(decision, policy_payload)
+        policy_changes = [] if before == decision.next_question else ["question_rewritten"]
     if current and node.id != current:
         emit(
             "concept_drift",

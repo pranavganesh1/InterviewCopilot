@@ -1,5 +1,6 @@
 """Start and continue an explorative session. Legacy sessions never enter here."""
 
+import asyncio
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -123,10 +124,46 @@ async def start_explorative(
     flag_modified(session, "concept_state")
     flag_modified(session, "agenda")
     flag_modified(session, "question_plan")
-    question = seed_question(graph, agenda.opening_concept_id, []) or "Walk through one example."
     node = next(
         (item for item in graph.nodes if item.id == agenda.opening_concept_id), graph.nodes[0]
     )
+    snapshot = {
+        "name": getattr(user, "name", None) or "",
+        "professional_title": getattr(user, "professional_title", None) or "",
+        "skills": list(getattr(user, "skills", None) or [])[:12],
+        "candidate_angle_notes": (brief_content or {}).get("candidate_angle_notes") or "",
+    }
+    try:
+        result = await asyncio.wait_for(
+            run_explorative_turn(
+                session=session,
+                graph=graph,
+                states={},
+                agenda=agenda,
+                turns=[],
+                last_answer=None,
+                meta={
+                    "current_id": agenda.opening_concept_id,
+                    "mode": getattr(session, "mode", None) or "strict",
+                    "persona_id": persona_id,
+                    "track_id": str(session.track_id),
+                    "candidate_snapshot": snapshot,
+                    "timeout_s": 12.0,
+                },
+                mongo_db=mongo_db,
+                opening=True,
+            ),
+            timeout=12.0,
+        )
+        question = (result.decision.next_question or "").strip()
+        if question:
+            decision = result.decision
+            object.__setattr__(decision, "move", "opening")
+            object.__setattr__(decision, "target_concept", result.concept_id or node.id)
+            return decision
+    except Exception:  # noqa: BLE001 — opening always falls back to seed on failure or timeout
+        pass
+    question = seed_question(graph, agenda.opening_concept_id, []) or "Walk through one example."
     decision = TurnDecision(
         evaluation=AnswerEvaluation(coverage="none"),
         decision="next_area",

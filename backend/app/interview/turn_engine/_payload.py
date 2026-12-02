@@ -30,9 +30,36 @@ def build_payload(
     relevant_experience: list,
     nudges: list[str],
     current_id: str | None = None,
+    opening: bool = False,
+    prior_questions: list[str] | None = None,
 ) -> dict:
     by_id = {node.id: node for node in graph.nodes}
     current = by_id.get(current_id or "")
+    if opening:
+        opening_concept = (
+            None
+            if current is None
+            else {
+                "id": current.id,
+                "name": current.name,
+                "area": current.area,
+                "core_for_this_role": current.bar_depth >= 2,
+                "probes": list(current.probes)[:4],
+            }
+        )
+        payload = {
+            "mode": mode,
+            "persona_id": persona_id,
+            "move_hint": "opening",
+            "opening_concept": opening_concept,
+            "candidate_snapshot": candidate_snapshot or {},
+            "relevant_experience": relevant_experience,
+            "prior_questions": list(prior_questions or []),
+        }
+        blob = str(payload)
+        if "bar_depth" in blob:
+            raise RuntimeError("payload leaked bar_depth")
+        return payload
     visited = []
     for node in graph.nodes:
         state = states.get(node.id)
@@ -89,6 +116,7 @@ def build_payload(
         "visited": visited,
         "recent_turns": recent,
         "asked": [str(turn.get("question") or "") for turn in turns if isinstance(turn, dict)],
+        "prior_questions": list(prior_questions or []),
         "nudges": nudges,
         "relevant_experience": relevant_experience,
         "candidate_snapshot": candidate_snapshot or {},
