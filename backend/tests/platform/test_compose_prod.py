@@ -43,6 +43,7 @@ _DUMMY_ENV = {
     "GEMINI_API_KEY": "",
     "NVIDIA_NIM_API_KEY": "",
     "FEEDBACK_CATCH_UP_INTERVAL_SECONDS": "300",
+    "SEARXNG_SECRET": "dummy-searxng-secret-for-compose-validation-only",
 }
 
 _REQUIRED_SECRETS = (
@@ -54,6 +55,7 @@ _REQUIRED_SECRETS = (
     "S3_SECRET_KEY",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
+    "SEARXNG_SECRET",
 )
 
 

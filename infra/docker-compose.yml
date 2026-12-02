@@ -212,9 +212,14 @@ services:
       retries: 10
 
   searxng:
-    image: searxng/searxng:latest
+    # Pinned by digest (2026.12.1-21ec6283b) with keep_only engine allow-list.
+    image: searxng/searxng@sha256:d33fb80abb0cfc1fcb131d2d6eb85f9de0db11c6b0c37b173f2131611cc5566e
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'if [ -z "$${SEARXNG_SECRET:-}" ]; then export SEARXNG_SECRET="$(head -c 32 /dev/urandom | base64 | tr -dc a-zA-Z0-9)"; fi; exec /usr/local/searxng/entrypoint.sh'
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:-dev-searxng-secret-change-me}
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     healthcheck:

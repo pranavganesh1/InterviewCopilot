@@ -74,9 +74,7 @@ def track_query(track: object) -> str | None:
         return f"{target} role interview topics"
     if track_type == "company_jd":
         base_parts = [part for part in (company, subject, "interview") if part]
-        exclude = {
-            tok.lower() for part in (company, subject) for tok in _WORD_RE.findall(part)
-        }
+        exclude = {tok.lower() for part in (company, subject) for tok in _WORD_RE.findall(part)}
         keywords = _jd_keywords(jd_text, exclude=exclude, limit=8)
         return " ".join([*base_parts, *keywords])
     target = subject or company

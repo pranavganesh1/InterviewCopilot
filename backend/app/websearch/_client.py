@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from weakref import WeakKeyDictionary
 
 import httpx
@@ -11,7 +13,7 @@ import structlog
 
 from app.cache import get_cache, read_through
 from app.llm.safety import wrap_untrusted
-from app.llm_access import get_app_setting
+from app.llm_access import get_app_settings
 from app.websearch.contracts import (
     DEFAULT_WEBSEARCH_ENABLED,
     DEFAULT_WEBSEARCH_MAX_RESULTS,
@@ -28,20 +30,43 @@ _TIMEOUT_S = 3.0
 _CACHE_TTL_S = 7 * 24 * 3600
 _EMPTY_TTL_S = 10 * 60
 _MAX_CACHED_HITS = 10
-
-_LOOP_LOCKS: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = (
-    WeakKeyDictionary()
+_MAX_TITLE_CHARS = 200
+_MAX_SNIPPET_CHARS = 400
+_SETTINGS_KEYS = (
+    WEBSEARCH_ENABLED_KEY,
+    WEBSEARCH_URL_KEY,
+    WEBSEARCH_MAX_RESULTS_KEY,
 )
 
 
-def _inflight_lock(key: str) -> asyncio.Lock:
+class _RefLock:
+    __slots__ = ("lock", "waiters")
+
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.waiters = 0
+
+
+_LOOP_LOCKS: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, _RefLock]] = WeakKeyDictionary()
+
+
+@asynccontextmanager
+async def _inflight(key: str) -> AsyncIterator[None]:
+    """Per-key single-flight lock that drops entries once all waiters finish."""
     loop = asyncio.get_running_loop()
     locks = _LOOP_LOCKS.setdefault(loop, {})
-    lock = locks.get(key)
-    if lock is None:
-        lock = asyncio.Lock()
-        locks[key] = lock
-    return lock
+    entry = locks.get(key)
+    if entry is None:
+        entry = _RefLock()
+        locks[key] = entry
+    entry.waiters += 1
+    try:
+        async with entry.lock:
+            yield
+    finally:
+        entry.waiters -= 1
+        if entry.waiters == 0 and locks.get(key) is entry:
+            locks.pop(key, None)
 
 
 def _normalise_query(query: str) -> str:
@@ -69,6 +94,14 @@ def _parse_max_results(value: object, default: int) -> int:
     return max(1, min(value, 10))
 
 
+def _clip(text: str, limit: int) -> str:
+    cleaned = " ".join((text or "").split())
+    if len(cleaned) <= limit:
+        return cleaned
+    clipped = cleaned[: max(0, limit - 1)].rstrip()
+    return f"{clipped}…" if clipped else ""
+
+
 def _parse_results(payload: object) -> list[dict]:
     if not isinstance(payload, dict):
         return []
@@ -80,8 +113,11 @@ def _parse_results(payload: object) -> list[dict]:
         if not isinstance(item, dict):
             continue
         url = str(item.get("url") or "").strip()
-        title = " ".join(str(item.get("title") or "").split())
-        snippet = " ".join(str(item.get("content") or item.get("snippet") or "").split())
+        title = _clip(str(item.get("title") or ""), _MAX_TITLE_CHARS)
+        snippet = _clip(
+            str(item.get("content") or item.get("snippet") or ""),
+            _MAX_SNIPPET_CHARS,
+        )
         if not url or (not title and not snippet):
             continue
         hits.append(WebHit(title=title or url, url=url, snippet=snippet).model_dump())
@@ -91,17 +127,13 @@ def _parse_results(payload: object) -> list[dict]:
 
 
 async def _fetch_searxng(base_url: str, query: str) -> list[dict]:
-    try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT_S) as client:
-            resp = await client.get(
-                f"{base_url}/search",
-                params={"q": query, "format": "json"},
-            )
-            resp.raise_for_status()
-            return _parse_results(resp.json())
-    except Exception as exc:  # noqa: BLE001 — degrade to empty on any search failure
-        log.warning("websearch_failed", module="websearch", error_class=exc.__class__.__name__)
-        return []
+    async with httpx.AsyncClient(timeout=_TIMEOUT_S) as client:
+        resp = await client.get(
+            f"{base_url}/search",
+            params={"q": query, "format": "json"},
+        )
+        resp.raise_for_status()
+        return _parse_results(resp.json())
 
 
 async def search(query: str, *, limit: int | None = None) -> list[WebHit]:
@@ -109,46 +141,49 @@ async def search(query: str, *, limit: int | None = None) -> list[WebHit]:
     cleaned = " ".join((query or "").strip().split())
     if not cleaned:
         return []
-    enabled = _parse_bool(
-        await get_app_setting(WEBSEARCH_ENABLED_KEY, DEFAULT_WEBSEARCH_ENABLED),
-        DEFAULT_WEBSEARCH_ENABLED,
-    )
-    if not enabled:
+    try:
+        settings = await get_app_settings(_SETTINGS_KEYS)
+        enabled = _parse_bool(
+            settings.get(WEBSEARCH_ENABLED_KEY, DEFAULT_WEBSEARCH_ENABLED),
+            DEFAULT_WEBSEARCH_ENABLED,
+        )
+        if not enabled:
+            return []
+        base_url = _parse_url(
+            settings.get(WEBSEARCH_URL_KEY, DEFAULT_WEBSEARCH_URL),
+            DEFAULT_WEBSEARCH_URL,
+        )
+        configured_limit = _parse_max_results(
+            settings.get(WEBSEARCH_MAX_RESULTS_KEY, DEFAULT_WEBSEARCH_MAX_RESULTS),
+            DEFAULT_WEBSEARCH_MAX_RESULTS,
+        )
+        effective_limit = configured_limit if limit is None else max(1, min(int(limit), 10))
+
+        key = _cache_key(_normalise_query(cleaned))
+        async with _inflight(key):
+            loaded_empty = False
+
+            async def _loader() -> list[dict]:
+                nonlocal loaded_empty
+                rows = await _fetch_searxng(base_url, cleaned)
+                if not rows:
+                    loaded_empty = True
+                return rows
+
+            cached = await read_through(key, _CACHE_TTL_S, _loader)
+            if loaded_empty:
+                await get_cache().set(key, [], _EMPTY_TTL_S)
+
+        hits: list[WebHit] = []
+        for row in cached[:effective_limit]:
+            if isinstance(row, WebHit):
+                hits.append(row)
+            elif isinstance(row, dict):
+                hits.append(WebHit.model_validate(row))
+        return hits
+    except Exception as exc:  # noqa: BLE001 — degrade to empty on any failure
+        log.warning("websearch_failed", module="websearch", error_class=exc.__class__.__name__)
         return []
-    base_url = _parse_url(
-        await get_app_setting(WEBSEARCH_URL_KEY, DEFAULT_WEBSEARCH_URL),
-        DEFAULT_WEBSEARCH_URL,
-    )
-    configured_limit = _parse_max_results(
-        await get_app_setting(WEBSEARCH_MAX_RESULTS_KEY, DEFAULT_WEBSEARCH_MAX_RESULTS),
-        DEFAULT_WEBSEARCH_MAX_RESULTS,
-    )
-    effective_limit = (
-        configured_limit if limit is None else max(1, min(int(limit), 10))
-    )
-
-    key = _cache_key(_normalise_query(cleaned))
-    async with _inflight_lock(key):
-        loaded_empty = False
-
-        async def _loader() -> list[dict]:
-            nonlocal loaded_empty
-            rows = await _fetch_searxng(base_url, cleaned)
-            if not rows:
-                loaded_empty = True
-            return rows
-
-        cached = await read_through(key, _CACHE_TTL_S, _loader)
-        if loaded_empty:
-            await get_cache().set(key, [], _EMPTY_TTL_S)
-
-    hits: list[WebHit] = []
-    for row in cached[:effective_limit]:
-        if isinstance(row, WebHit):
-            hits.append(row)
-        elif isinstance(row, dict):
-            hits.append(WebHit.model_validate(row))
-    return hits
 
 
 def notes_block(hits: list[WebHit], *, max_chars: int = 1500) -> str:
