@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type VaultItem } from "../../lib/api";
 import {
@@ -69,6 +69,22 @@ export function useVaultSidebar(items: VaultItem[]) {
     },
   });
 
+  // isPending reaches props only after a re-render, so a fast second submit
+  // would slip past it. This ref closes that window synchronously.
+  const createInFlight = useRef(false);
+  const submitCreate = (category: ManualCategory, title: string) => {
+    if (createInFlight.current) return;
+    createInFlight.current = true;
+    create.mutate(
+      { category, title },
+      {
+        onSettled: () => {
+          createInFlight.current = false;
+        },
+      },
+    );
+  };
+
   const grouped = groupItems(items);
   const busy = remove.isPending || save.isPending || create.isPending;
   const createError = createErrorText(create.error, create.isError);
@@ -81,6 +97,7 @@ export function useVaultSidebar(items: VaultItem[]) {
   });
 
   return {
+    submitCreate,
     tab,
     setTab,
     editingId,

@@ -83,7 +83,7 @@ export function VaultSidebar({
         }}
         onCategoryChange={s.setAddCategory}
         onTitleChange={s.setAddTitle}
-        onSubmit={(category, title) => s.create.mutate({ category, title })}
+        onSubmit={s.submitCreate}
         onCancel={() => {
           s.setAdding(false);
           s.setAddTitle("");

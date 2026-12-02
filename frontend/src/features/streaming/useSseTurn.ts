@@ -1,4 +1,5 @@
 import { API_BASE, api } from "../../lib/api";
+import { CSRF_HEADER, ensureCsrfToken } from "../../lib/api/csrf";
 
 function parseBlocks(buffer: string, onToken: (text: string) => void): {
   rest: string;
@@ -27,26 +28,40 @@ function parseBlocks(buffer: string, onToken: (text: string) => void): {
   return { rest, final, saw };
 }
 
+// The streaming flag is read once per page load, not before every turn: a
+// per-turn /config/public round trip delayed each submit. A failed lookup is
+// not cached, so the next turn retries it.
+let streamingEnabled: Promise<boolean> | null = null;
+
+function isStreamingEnabled(): Promise<boolean> {
+  if (!streamingEnabled) {
+    streamingEnabled = api<{ streaming: boolean }>("/config/public")
+      .then((config) => Boolean(config.streaming))
+      .catch(() => {
+        streamingEnabled = null;
+        return false;
+      });
+  }
+  return streamingEnabled;
+}
+
 /** Use the stream when the public flag is on. Null means the caller should POST. */
 export async function submitViaStream<T>(
   path: string,
   body: unknown,
   onToken: (text: string) => void,
 ): Promise<T | null> {
-  let enabled = false;
-  try {
-    const config = await api<{ streaming: boolean }>("/config/public");
-    enabled = config.streaming;
-  } catch {
-    return null;
-  }
-  if (!enabled) return null;
+  if (!(await isStreamingEnabled())) return null;
   let response: Response;
   try {
+    // Cookie-authenticated POST: echo the double-submit CSRF cookie like api().
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const csrf = await ensureCsrfToken();
+    if (csrf) headers[CSRF_HEADER] = csrf;
     response = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
   } catch {

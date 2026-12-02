@@ -93,7 +93,8 @@ test("track type cards change the fields and submit the existing payload", async
   await expect(page.getByText(/10\s*\/\s*20/)).toBeVisible();
   await page.getByRole("button", { name: "Create track" }).click();
 
-  expect(bodies).toEqual([
+  // POSTs are async (CSRF bootstrap first): wait for all three bodies.
+  await expect.poll(() => bodies).toEqual([
     { track_type: "topic", subject: "DBMS", company: null, jd_text: null },
     { track_type: "role", subject: "Backend Intern", company: null, jd_text: null },
     {

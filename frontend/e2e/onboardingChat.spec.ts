@@ -880,9 +880,11 @@ test("blocks double send of identical text while pending", async ({ page }) => {
   await page.getByTestId("onboarding-chat-send").click();
   await page.getByTestId("onboarding-chat-send").click({ force: true });
   await page.getByTestId("onboarding-chat-input").press("Enter");
-  expect(chatCalls).toBe(1);
+  // The send is async: wait for it to land, then prove no second one follows.
+  await expect.poll(() => chatCalls).toBe(1);
   release();
   await expect(page.getByTestId("typing-indicator")).toHaveCount(0);
+  expect(chatCalls).toBe(1);
 });
 
 test("practise reply shows Let's start interview popup", async ({ page }) => {

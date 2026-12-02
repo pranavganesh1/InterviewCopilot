@@ -186,7 +186,10 @@ test("double clicking Start sends one request", async ({ page }) => {
   await expect(dialog).toBeVisible();
   const startBtn = dialog.getByRole("button", { name: /Start interview/i });
   await expect(startBtn).toBeEnabled();
-  await Promise.all([startBtn.click(), startBtn.click()]);
+  // A real double click. Two concurrent .click() calls each scroll the dialog
+  // to the off-screen button and the element never settles.
+  await startBtn.scrollIntoViewIfNeeded();
+  await startBtn.dblclick();
   await expect.poll(() => starts, { timeout: 10_000 }).toBe(1);
   await expect(page).toHaveURL(/\/tracks\/t1\/interview\/s-new/);
 });
