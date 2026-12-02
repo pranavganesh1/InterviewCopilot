@@ -803,6 +803,16 @@ def apply_local_policy(decision: TurnDecision, payload: dict) -> TurnDecision:
                 "scenario": "",
             }
         )
+    answer = str(payload.get("last_answer") or "")
+    if answer:
+        from app.analytics import emit
+        from app.llm.safety import cap_unsupported_coverage, looks_like_injection
+
+        if looks_like_injection(answer):
+            emit("integrity_signal", kind="prompt_injection")
+        decision = decision.model_copy(
+            update={"evaluation": cap_unsupported_coverage(decision.evaluation, answer)}
+        )
     if decision.decision == "complete":
         return _apply_closing(decision)
     return decision
@@ -839,6 +849,10 @@ def _prompt_payload(payload: dict) -> dict:
         if len(brief_bank) > 12:
             brief["question_bank"] = brief_bank[:12]
         visible["brief"] = brief
+    from app.llm.safety import wrap_untrusted
+
+    if visible.get("last_answer"):
+        visible["last_answer"] = wrap_untrusted("answer", str(visible["last_answer"]))
     return {
         **visible,
         "prior_areas": areas[-12:],

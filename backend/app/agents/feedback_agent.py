@@ -92,10 +92,16 @@ class EvidenceState(TypedDict, total=False):
 
 async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> FeedbackReportContent:
     # Background worker — shared client; still two steps (evidence → assess).
+    from app.llm.safety import wrap_untrusted
+
     meta = {**(meta or {}), "agent": "feedback"}
+    safe_payload = dict(payload)
+    for key in ("answer", "transcript", "resume_text"):
+        if isinstance(safe_payload.get(key), str) and safe_payload[key]:
+            safe_payload[key] = wrap_untrusted(key, safe_payload[key])
     evidence = await structured_completion(
         system=EVIDENCE_PROMPT,
-        user_payload=payload,
+        user_payload=safe_payload,
         schema=_EvidenceList,
         meta=meta,
         max_tokens=900,
@@ -103,7 +109,7 @@ async def run_feedback_agent(*, payload: dict, meta: dict | None = None) -> Feed
     )
     return await structured_completion(
         system=ASSESS_PROMPT,
-        user_payload={**payload, "extracted_evidence": evidence.model_dump()["items"]},
+        user_payload={**safe_payload, "extracted_evidence": evidence.model_dump()["items"]},
         schema=FeedbackReportContent,
         meta=meta,
         max_tokens=1200,

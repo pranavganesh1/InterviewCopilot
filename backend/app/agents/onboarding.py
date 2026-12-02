@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
+from app.llm.safety import wrap_untrusted
 from app.services.preparation_goals import (
     EMPTY_PREFERENCES,
     GOAL_INTEREST_LABELS,
@@ -1865,7 +1866,7 @@ async def run_onboarding_turn(
         "goal_interest_labels": GOAL_INTEREST_LABELS,
         "conversation_mode": mode,
         "conversation_so_far": trim_history_for_llm(prior),
-        "new_user_message": message,
+        "new_user_message": wrap_untrusted("message", message),
         "already_finished": already_finished,
         "phase": current_phase,
         "reply_style": (

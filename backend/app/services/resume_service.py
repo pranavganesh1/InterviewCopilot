@@ -18,6 +18,7 @@ from app.core.logging import get_logger
 from app.db.s3 import RESUME_BUCKET
 from app.gateway.llm import LLMCause, LLMGatewayError
 from app.gateway.structured import structured_completion
+from app.llm.safety import wrap_untrusted
 from app.models.user import User
 from app.services.vault_service import sync_resume_items
 
@@ -273,7 +274,7 @@ async def process_resume(
                 extraction = await structured_completion(
                     client,
                     system=RESUME_SYSTEM_PROMPT,
-                    user_payload={"resume_text": text},
+                    user_payload={"resume_text": wrap_untrusted("resume", text)},
                     schema=ResumeExtraction,
                     meta={"agent": "onboarding"},
                     request_id=request_id,
@@ -391,7 +392,7 @@ async def reprocess_latest_resume(
             extraction = await structured_completion(
                 client,
                 system=RESUME_SYSTEM_PROMPT,
-                user_payload={"resume_text": text},
+                user_payload={"resume_text": wrap_untrusted("resume", text)},
                 schema=ResumeExtraction,
                 meta={"agent": "onboarding"},
                 request_id=request_id,

@@ -101,8 +101,8 @@
 - `def cap_unsupported_coverage(evaluation: AnswerEvaluation, answer: str) -> AnswerEvaluation` — if coverage is `excellent`/`good` and no strength quotes a ≥ 6-word span present in the answer (case-insensitive, whitespace-normalised), downgrade one level and add gap `"claims not evidenced in answer"`; apply in `apply_local_policy`.
 - `def looks_like_injection(text: str) -> bool` (regex set: ignore previous/system prompt/you are now/mark (this|me) as/score .* excellent) → logs `integrity_signal` analytics event (admin-only), never blocks.
 
-- [ ] **Step 1: Failing tests:** `test_wrap_escapes_closing_tag`, `test_all_templates_contain_untrusted_rule`, `test_cap_downgrades_unevidenced_excellent`, `test_cap_keeps_evidenced_excellent`, `test_injection_answer_flagged_and_not_inflated` (mock LLM returns excellent for injection answer → final coverage downgraded one level and gap "claims not evidenced in answer" present).
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(llm): untrusted-input delimiting and evidence caps`.
+- [x] **Step 1: Failing tests:** `test_wrap_escapes_closing_tag`, `test_all_templates_contain_untrusted_rule`, `test_cap_downgrades_unevidenced_excellent`, `test_cap_keeps_evidenced_excellent`, `test_injection_answer_flagged_and_not_inflated` (mock LLM returns excellent for injection answer → final coverage downgraded one level and gap "claims not evidenced in answer" present).
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(llm): untrusted-input delimiting and evidence caps`.
 
 ### Task 6: Admin model/provider view
 
