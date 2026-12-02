@@ -129,6 +129,6 @@
 
 ### Task 7: Plan 3 close-out
 
-- [ ] All checks green (INDEX rule 11). README for `onboarding/deep_dive` lists categories, facets, and "If deep-dive questions repeat → `_plan.next_question_target`; if extraction is empty → template `deep_dive.md` + `_turn.py`; if vault not updated → `_apply.py`".
-- [ ] Update `docs/HLD DOC.md` §9 with a "Resume deep-dive" subsection (sequence diagram in mermaid, like §9.1).
-- [ ] "Plan 3 done" in PROGRESS.md; commit `docs: plan 3 progress`.
+- [x] All checks green (INDEX rule 11). README for `onboarding/deep_dive` lists categories, facets, and "If deep-dive questions repeat → `_plan.next_question_target`; if extraction is empty → template `deep_dive.md` + `_turn.py`; if vault not updated → `_apply.py`".
+- [x] Update `docs/HLD DOC.md` §9 with a "Resume deep-dive" subsection (sequence diagram in mermaid, like §9.1).
+- [x] "Plan 3 done" in PROGRESS.md; commit `docs: plan 3 progress`.

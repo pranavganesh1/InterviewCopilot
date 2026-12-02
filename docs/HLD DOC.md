@@ -771,6 +771,42 @@ flowchart LR
   suggest a status but cannot escape the allowed set.
 - **Cost control.** Results are cached by vault content hash and rate-limited per user.
 
+### 9.4 Resume deep-dive
+
+After a resume is stored, the candidate can optionally explain what the resume does not say:
+personal contribution, impact, challenges, decisions, and unlisted achievements. It never blocks
+tracks or interviews. Dismissing the dashboard card hides it until the next resume upload.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Candidate
+    participant UI as Dashboard
+    participant API as deep-dive router
+    participant PLAN as deep_dive plan
+    participant VAULT as PostgreSQL vault
+    participant MG as MongoDB
+
+    C->>UI: Upload a resume
+    API->>MG: supersede active run, show prompt
+    UI->>API: GET /onboarding/deep-dive/status
+    API-->>UI: prompt show
+    C->>UI: Start
+    UI->>API: POST /onboarding/deep-dive/start
+    API->>PLAN: build plan from vault items
+    API->>MG: new conversation, mode deep_dive
+    API-->>UI: first question
+    C->>UI: Answer
+    UI->>API: POST /onboarding/chat
+    API->>PLAN: code chooses the next facet
+    API->>VAULT: append facet text
+    C->>UI: Not now or Skip
+    API->>MG: prompt hidden until the next resume
+```
+
+Code chooses the facet. The model only extracts. A skip moves to the next item. A stop ends the
+run. Answers are appended to the vault and embedded for later retrieval.
+
 ---
 
 ## 10. Workflow: tracks and brief authoring

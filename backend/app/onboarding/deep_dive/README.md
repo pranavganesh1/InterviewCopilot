@@ -25,5 +25,7 @@ Mongo `deep_dive_runs`, indexed by `(user_id, status)`. Mongo `deep_dive_prompts
 | Symptom | Look at |
 |---|---|
 | Deep-dive questions repeat | `_plan.next_question_target` |
+| Extraction is empty | template `deep_dive.md` and `_turn.py` |
+| Vault not updated | `_apply.py` |
 | The dashboard card stays hidden after a new resume | `set_latest_resume` was not called with the new id |
 | A run is still active after a new upload | `supersede_active` |

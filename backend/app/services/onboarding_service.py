@@ -253,9 +253,7 @@ async def chat(
                     request_id=request_id,
                 )
                 if mid:
-                    await conversation_store.save_idempotent_chat_reply(
-                        mongo_db, uid, mid, payload
-                    )
+                    await conversation_store.save_idempotent_chat_reply(mongo_db, uid, mid, payload)
                 return payload
         items = await list_items(db, user.id)
         summary = await vault_summary(db, user.id)

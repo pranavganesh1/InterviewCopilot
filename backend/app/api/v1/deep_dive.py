@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user, get_request_mongo
 from app.db.sqlalchemy import get_db
 from app.models.user import User
-from app.onboarding.deep_dive._lifecycle import (
+from app.onboarding.deep_dive import (
     DeepDiveStart,
     DeepDiveStatus,
     dismiss,

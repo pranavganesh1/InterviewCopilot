@@ -1,7 +1,15 @@
 """Resume deep-dive. Other modules import only from this package."""
 
 from app.onboarding.deep_dive._apply import apply_reply
-from app.onboarding.deep_dive._lifecycle import on_resume_processed
+from app.onboarding.deep_dive._lifecycle import (
+    DeepDiveStart,
+    DeepDiveStatus,
+    dismiss,
+    on_resume_processed,
+    skip,
+    start,
+    status,
+)
 from app.onboarding.deep_dive._plan import build_plan, next_question_target
 from app.onboarding.deep_dive._retrieve import relevant_experience
 from app.onboarding.deep_dive._store import (
@@ -31,12 +39,15 @@ __all__ = [
     "DeepDiveItem",
     "DeepDiveReply",
     "DeepDiveRun",
+    "DeepDiveStart",
+    "DeepDiveStatus",
     "ExtractedFacet",
     "FACET_QUESTION_TEMPLATES",
     "Facet",
     "NewAchievement",
     "apply_reply",
     "build_plan",
+    "dismiss",
     "get_active",
     "handle_message",
     "mark_prompt_dismissed",
@@ -46,5 +57,8 @@ __all__ = [
     "relevant_experience",
     "save",
     "set_latest_resume",
+    "skip",
+    "start",
+    "status",
     "supersede_active",
 ]
