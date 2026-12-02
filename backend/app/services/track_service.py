@@ -13,6 +13,7 @@ from app.models.interview import InterviewSession
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
 from app.services.vault_service import vault_summary
+from app.websearch import notes_block, search, track_query
 
 log = get_logger(__name__)
 
@@ -48,6 +49,7 @@ async def build_track_creator_brief(
     meta: dict | None = None,
     candidate_intelligence: dict | None = None,
     user_id: uuid.UUID | None = None,
+    web_notes: str = "",
 ) -> dict:
     """Author the brief + validated question bank (no DB). Testable in isolation.
 
@@ -72,15 +74,16 @@ async def build_track_creator_brief(
         judge_runner=run_bank_judge_turn,
         regen_runner=run_bank_regeneration_turn,
     )
-    result = await graph.ainvoke(
-        {
-            "objective": objective,
-            "vault_summary": vault_summary,
-            "meta": meta or {},
-            "candidate_intelligence": candidate_intelligence,
-            "user_id": user_id,
-        }
-    )
+    state: dict = {
+        "objective": objective,
+        "vault_summary": vault_summary,
+        "meta": meta or {},
+        "candidate_intelligence": candidate_intelligence,
+        "user_id": user_id,
+    }
+    if web_notes:
+        state["web_notes"] = web_notes
+    result = await graph.ainvoke(state)
     return result["brief"]
 
 
@@ -160,14 +163,18 @@ async def author_brief_for_track(db: AsyncSession, track_id: uuid.UUID) -> dict 
     from app.interview.concept_graph import author_concept_graph, index_graph_vectors, save_graph
 
     try:
+        query = track_query(track)
+        web_notes = notes_block(await search(query)) if query else ""
+        note_kwargs = {"web_notes": web_notes} if web_notes else {}
         content = await build_track_creator_brief(
             objective=objective,
             vault_summary=await vault_summary(db, track.user_id),
             meta={"user_id": str(track.user_id), "track_id": str(track.id)},
             candidate_intelligence=prep_context,
             user_id=track.user_id,
+            **note_kwargs,
         )
-        graph = await author_concept_graph(content, track, prep_context)
+        graph = await author_concept_graph(content, track, prep_context, **note_kwargs)
     except LlmNotConfigured:
         await db.rollback()
         track = await db.get(Track, track_id)
