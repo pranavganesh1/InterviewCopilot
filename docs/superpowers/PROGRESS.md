@@ -74,3 +74,4 @@ Plan 3 done
 - [x] Task 12 guided concept confidence summary
 - [x] Task 13 admin session insights
 - [x] Task 14 coding logic consolidated into interview.coding
+- [x] Task 15 coding workspace moved into a frontend feature

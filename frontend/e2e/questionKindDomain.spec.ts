@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resolveKind } from "../src/lib/questionKind";
+import { resolveKind } from "../src/features/coding-workspace/questionKind";
 
 /**
  * Fix 7: coding workspace detection must respect domain_profile.uses_code.

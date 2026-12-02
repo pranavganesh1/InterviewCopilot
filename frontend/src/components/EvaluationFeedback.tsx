@@ -1,4 +1,4 @@
-import { AI_REVIEWED_NOT_EXECUTED } from "../lib/codingReview";
+import { AI_REVIEWED_NOT_EXECUTED } from "../features/coding-workspace";
 import Badge from "./ui/Badge";
 import { COVERAGE_TONE } from "../lib/status";
 import type { TurnResult } from "../lib/api";

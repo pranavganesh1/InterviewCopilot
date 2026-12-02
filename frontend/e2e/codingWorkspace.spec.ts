@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { classifyQuestion } from "../src/lib/questionKind";
-import { formatCodeAnswer } from "../src/lib/codeTemplates";
+import { classifyQuestion } from "../src/features/coding-workspace/questionKind";
+import { formatCodeAnswer } from "../src/features/coding-workspace/templates";
 
 const USER = {
   id: "u1",

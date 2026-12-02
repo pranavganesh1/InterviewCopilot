@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, api, type Report } from "../lib/api";
-import { AI_REVIEWED_NOT_EXECUTED } from "../lib/codingReview";
+import { AI_REVIEWED_NOT_EXECUTED } from "../features/coding-workspace";
 import {
   deriveReportViewState,
   nextReportPollInterval,

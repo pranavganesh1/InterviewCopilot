@@ -5,13 +5,13 @@ import {
   STARTER_CODE,
   formatCodeAnswer,
   type CodeLanguage,
-} from "../lib/codeTemplates";
+} from "./templates";
 import {
   AI_REVIEWED_NOT_EXECUTED,
   CODE_EXECUTION_UNAVAILABLE_NOTE,
-} from "../lib/codingReview";
-import { parseProblemSections } from "../lib/questionKind";
-import type { AssistanceResult } from "../lib/api";
+} from "./codingReview";
+import { parseProblemSections } from "./questionKind";
+import type { AssistanceResult } from "../../lib/api";
 
 const CODING_HELP_LABELS: Record<number, string> = {
   0: "Get a hint",

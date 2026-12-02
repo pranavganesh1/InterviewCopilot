@@ -272,7 +272,7 @@
 - Create: `frontend/src/features/coding-workspace/README.md` (owns, public API, "if editor breaks look at…", future hooks: run button slot hidden behind `false` constant `RUNNER_ENABLED`, diagram slot)
 - Test: existing `frontend/e2e/codingWorkspace.spec.ts` must pass unchanged
 
-- [ ] Steps: move → `npm run build && npm run lint && npx playwright test` → PASS → commit `refactor(frontend): move coding workspace into feature module`.
+- [x] Steps: move → `npm run build && npm run lint && npx playwright test` → PASS → commit `refactor(frontend): move coding workspace into feature module`.
 
 ### Task 16: Plan 4 close-out
 

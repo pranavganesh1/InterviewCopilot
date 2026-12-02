@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import CodingWorkspace from "../components/CodingWorkspace";
+import { CodingWorkspace } from "../features/coding-workspace";
 import EvaluationFeedback from "../components/EvaluationFeedback";
 import {
   ApiError,
@@ -14,7 +14,7 @@ import {
 } from "../lib/api";
 import { requestLeave, setLeaveGuard } from "../lib/leaveGuard";
 import { isTurnRetryable, withTurnRetry } from "../lib/turnRetry";
-import { isCodeFriendly, resolveKind } from "../lib/questionKind";
+import { isCodeFriendly, resolveKind } from "../features/coding-workspace";
 
 const DEFAULT_MAX_TURNS = 15;
 

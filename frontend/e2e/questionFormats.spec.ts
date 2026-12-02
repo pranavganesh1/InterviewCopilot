@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { isCodeFriendly, resolveKind } from "../src/lib/questionKind";
+import { isCodeFriendly, resolveKind } from "../src/features/coding-workspace/questionKind";
 
 const USER = { id: "u1", email: "s@example.com", name: "S", picture_url: null };
 
