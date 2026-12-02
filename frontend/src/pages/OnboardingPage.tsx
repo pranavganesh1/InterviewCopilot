@@ -12,6 +12,7 @@ import {
   type Track,
 } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { DeepDiveProgress, fetchDeepDiveStatus } from "../features/onboarding-deep-dive";
 import ConversationStarters from "../components/ConversationStarters";
 import EmojiPicker from "../components/EmojiPicker";
 import GoalDiscovery from "../components/GoalDiscovery";
@@ -379,9 +380,15 @@ export default function OnboardingPage() {
     setToasts((prev) => prev.filter((x) => x.id !== id));
   };
 
+  const queryClient = useQueryClient();
   const state = useQuery({
     queryKey: ["onboarding-state"],
     queryFn: () => api<OnboardingState>("/onboarding/state"),
+  });
+  const deepDive = useQuery({
+    queryKey: ["deep-dive-status"],
+    queryFn: fetchDeepDiveStatus,
+    enabled: state.data?.conversation_mode === "deep_dive",
   });
 
   const chat = useMutation({
@@ -403,6 +410,7 @@ export default function OnboardingPage() {
       ),
     onSuccess: (data) => {
       setTakingMoment(false);
+      void queryClient.invalidateQueries({ queryKey: ["deep-dive-status"] });
       setFailedMessage(null);
       setPendingUser(null);
       setStillThinking(false);
@@ -1355,6 +1363,9 @@ export default function OnboardingPage() {
           className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border border-line/70 bg-surface shadow-card ${mobilePane === "chat" ? "flex" : "hidden lg:flex"
             }`}
         >
+          {state.data?.conversation_mode === "deep_dive" && deepDive.data ? (
+            <DeepDiveProgress status={deepDive.data} />
+          ) : null}
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/70 px-4 py-3 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
               <div className="relative">

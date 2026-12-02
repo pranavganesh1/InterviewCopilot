@@ -11,6 +11,7 @@ import ProgressRing from "../components/ui/ProgressRing";
 import SectionHeader from "../components/ui/SectionHeader";
 import DashboardProgressChart from "../components/DashboardProgressChart";
 import PreparationReviewPanel from "../components/PreparationReviewPanel";
+import { DeepDivePrompt } from "../features/onboarding-deep-dive";
 import CompetencyOverview from "../components/CompetencyOverview";
 import ProjectPrepPanel from "../components/ProjectPrepPanel";
 import {
@@ -586,6 +587,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <DeepDivePrompt />
       {user?.onboarding_completed && (
         <PreparationReviewPanel
           review={review}

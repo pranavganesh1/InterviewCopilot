@@ -114,8 +114,8 @@
 
 **Copy:** card title "Tell us more about your work"; body "Your resume shows what you did. A few quick questions about how you did it make your mock interviews much more personal. Takes about 5 minutes."; buttons "Start" / "Not now".
 
-- [ ] **Step 1:** Playwright specs (API mocked): `prompt shows and Start opens deep-dive chat`, `Not now hides card permanently`, `progress header updates after reply`, `Skip deep-dive returns to dashboard and hides card`, `continue card shown for active run`.
-- [ ] **Step 2:** FAIL → implement → build/lint/e2e PASS → commit `feat(frontend): deep-dive dashboard prompt and progress`.
+- [x] **Step 1:** Playwright specs (API mocked): `prompt shows and Start opens deep-dive chat`, `Not now hides card permanently`, `progress header updates after reply`, `Skip deep-dive returns to dashboard and hides card`, `continue card shown for active run`.
+- [x] **Step 2:** FAIL → implement → build/lint/e2e PASS → commit `feat(frontend): deep-dive dashboard prompt and progress`.
 
 ### Task 6: Interviewer consumes enrichments
 
