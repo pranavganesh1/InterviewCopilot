@@ -9,7 +9,15 @@ from __future__ import annotations
 
 import re
 
+# deprecated: use app.interview.coding
+from app.interview.coding import AI_REVIEWED_NOT_EXECUTED, CODING_STATIC_REVIEW_RULES
 from app.llm.prompts import render_prompt
+
+__all__ = [
+    "AI_REVIEWED_NOT_EXECUTED",
+    "CODING_STATIC_REVIEW_RULES",
+    "quality_system_prompt",
+]
 
 
 def quality_system_prompt() -> str:
@@ -23,17 +31,6 @@ sentences, plus an optional code snippet or a set of options. No stacked
 sub-questions and no "and also".
 BAD: "How do you access, slice and handle out-of-bounds errors in Python versus Java?"
 GOOD: "In Python, what happens if you slice a list beyond its length, and why?"
-"""
-
-AI_REVIEWED_NOT_EXECUTED = "AI-reviewed, not executed"
-
-CODING_STATIC_REVIEW_RULES = """
-Coding answers (NOT executed):
-- The candidate's code was NOT run in any sandbox or interpreter.
-- Reason about correctness statically from the source text only.
-- Never claim specific program outputs, test results, or measured runtimes.
-- Give time/space complexity as estimates; say when you are uncertain.
-- Do not invent compile or runtime errors you cannot justify from the code text.
 """
 
 QuestionType = str

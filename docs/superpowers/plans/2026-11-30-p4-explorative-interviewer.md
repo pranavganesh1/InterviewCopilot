@@ -262,7 +262,7 @@
 
 **Interfaces:** `def classify_question_kind(text: str, question_type: str | None, domain_profile: dict | None) -> Literal["coding","code_read","conceptual","other"]`, `def coding_review_rules() -> str` (rubric text inserted into prompts), `def coding_assist_level_spec(level: int) -> str`, `class CodeRunner(Protocol): async def run(self, language: str, source: str, tests: list[dict]) -> RunResult` with `class NoopRunner` raising `NotImplementedError("execution sandbox not enabled; see docs/design/coding-sandbox-requirements.md")`; `class DiagramArtifact(BaseModel): kind: Literal["mermaid","excalidraw","image"]; content: str; caption: str = ""` (used for `question_assets` / `answer_assets` JSON — schema only).
 
-- [ ] Steps: write `test_classify_matches_previous_behaviour` (parametrize ~15 examples captured from current functions **before** moving), `test_noop_runner_refuses`, `test_diagram_artifact_schema` → FAIL → move code → PASS (all old tests green) → commit `refactor(coding): consolidate coding logic into interview.coding module`.
+- [x] Steps: write `test_classify_matches_previous_behaviour` (parametrize ~15 examples captured from current functions **before** moving), `test_noop_runner_refuses`, `test_diagram_artifact_schema` → FAIL → move code → PASS (all old tests green) → commit `refactor(coding): consolidate coding logic into interview.coding module`.
 
 ### Task 15: Coding consolidation — frontend feature
 

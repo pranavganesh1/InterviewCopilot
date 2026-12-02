@@ -11,7 +11,7 @@ from app.interview.confidence import ConceptConfidence
 from app.interview.hire_signal import compute
 from app.models.interview import SessionTurn
 from app.models.metrics import SessionMetrics, UserConceptMastery
-from app.resilience._runner import record_incident
+from app.resilience.incidents import record as record_incident
 
 
 async def on_session_completed(db, session, *, mongo_db) -> None:

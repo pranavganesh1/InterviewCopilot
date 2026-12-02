@@ -13,6 +13,7 @@ from app.agents.feedback_agent import (
     QuestionEvidence,
 )
 from app.agents.question_quality import AI_REVIEWED_NOT_EXECUTED
+from app.interview.coding import normalize_complexity
 from app.models.interview import InterviewSession, SessionTurn
 
 _COVERAGE_RANK = {"none": 0, "partial": 1, "good": 2, "excellent": 3}
@@ -92,9 +93,9 @@ def enrich_assessments_with_turns(content: dict, answered_turns: list[SessionTur
             if not row.get("corrected_code"):
                 row["corrected_code"] = str(detail.get("corrected_code") or "")
             if not row.get("time_complexity"):
-                row["time_complexity"] = str(detail.get("time_complexity") or "")
+                row["time_complexity"] = normalize_complexity(detail.get("time_complexity"))
             if not row.get("space_complexity"):
-                row["space_complexity"] = str(detail.get("space_complexity") or "")
+                row["space_complexity"] = normalize_complexity(detail.get("space_complexity"))
             # Scores always come from coverage labels in code — never from the LLM.
             row["score"] = _COVERAGE_SCORE.get(coverage)
             if not row.get("evidence_excerpt"):

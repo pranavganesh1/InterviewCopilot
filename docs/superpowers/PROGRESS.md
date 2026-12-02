@@ -73,3 +73,4 @@ Plan 3 done
 - [x] Task 11 candidate endpoints do not leak admin fields
 - [x] Task 12 guided concept confidence summary
 - [x] Task 13 admin session insights
+- [x] Task 14 coding logic consolidated into interview.coding
