@@ -9,7 +9,9 @@ import {
   type TurnResult,
 } from "../../lib/api";
 import { requestLeave, setLeaveGuard } from "../../lib/leaveGuard";
-import { resolveKind } from "../../lib/questionKind";
+import { isTurnRetryable, withTurnRetry } from "../../lib/turnRetry";
+import { resolveKind } from "../coding-workspace";
+import { submitViaStream } from "../streaming";
 import {
   DEFAULT_MAX_TURNS,
   isUnansweredTurn,
@@ -22,6 +24,7 @@ export function useInterviewSession() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [answer, setAnswer] = useState("");
+  const [takingMoment, setTakingMoment] = useState(false);
   const [codeDirty, setCodeDirty] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
@@ -56,13 +59,40 @@ export function useInterviewSession() {
     return Math.max(0, Math.round((end - now) / 60_000));
   })();
 
+  const [streamPreview, setStreamPreview] = useState("");
+  const timing = useRef({
+    paste_count: 0,
+    chars_pasted: 0,
+    shownAt: 0,
+    firstKey: 0,
+  });
+  const integrityBody = () => ({
+    paste_count: timing.current.paste_count,
+    chars_pasted: timing.current.chars_pasted,
+    ms_to_first_key: timing.current.firstKey,
+    ms_to_submit: Date.now() - timing.current.shownAt,
+  });
   const submit = useMutation({
-    mutationFn: (payload: { answer: string; turnIndex: number }) =>
-      api<TurnResult>(`/sessions/${sessionId}/turns`, {
-        method: "POST",
-        body: JSON.stringify({ answer: payload.answer }),
-      }),
+    mutationFn: async (payload: { answer: string; turnIndex: number }) => {
+      setStreamPreview("");
+      const integrity = integrityBody();
+      const streamed = await submitViaStream<TurnResult>(
+        `/sessions/${sessionId}/turns/stream`,
+        { answer: payload.answer, integrity },
+        (token) => setStreamPreview((current) => current + token),
+      );
+      if (streamed) return streamed;
+      return withTurnRetry(
+        () =>
+          api<TurnResult>(`/sessions/${sessionId}/turns`, {
+            method: "POST",
+            body: JSON.stringify({ answer: payload.answer, integrity }),
+          }),
+        () => setTakingMoment(true),
+      );
+    },
     onSuccess: (d, vars) => {
+      setTakingMoment(false);
       setLastEvaluation({ turnIndex: vars.turnIndex, evaluation: d.evaluation });
       // Stay on this question so feedback + Next are visible (one screen at a time).
       setViewTurnIndex(vars.turnIndex);
@@ -75,6 +105,7 @@ export function useInterviewSession() {
       );
       void session.refetch();
     },
+    onError: () => setTakingMoment(false),
   });
 
   // Only show the "still evaluating" hint while the mutation is in flight.
@@ -155,6 +186,9 @@ export function useInterviewSession() {
   const focusIndex = viewTurnIndex ?? openQuestion?.turn_index ?? latestTurn?.turn_index ?? 1;
   const focusTurn =
     turns.find((t) => t.turn_index === focusIndex) ?? openQuestion ?? null;
+  useEffect(() => {
+    timing.current = { paste_count: 0, chars_pasted: 0, shownAt: Date.now(), firstKey: 0 };
+  }, [focusTurn?.turn_index]);
 
   const awaitingAnswer = !interviewDone && !!focusTurn && isUnansweredTurn(focusTurn);
   // Answer was saved but evaluation / next question never landed (e.g. LLM
@@ -218,6 +252,28 @@ export function useInterviewSession() {
     }
   }
 
+  // Retryable turn failures get a "Please try again" button; anything else
+  // surfaces the error message.
+  const submitRetryable = submit.isError && isTurnRetryable(submit.error);
+  const submitErrorMessage =
+    submit.isError && !submitRetryable
+      ? submit.error instanceof Error
+        ? submit.error.message
+        : "Submission failed. Try again."
+      : null;
+
+  // Integrity signals (paste count / typing latency) for the free-text composer.
+  const recordPaste = (text: string) => {
+    timing.current.paste_count += 1;
+    timing.current.chars_pasted += text.length;
+  };
+  const editAnswer = (value: string) => {
+    if (timing.current.firstKey === 0) {
+      timing.current.firstKey = Date.now() - timing.current.shownAt;
+    }
+    setAnswer(value);
+  };
+
   const sendText = () => {
     const a = answer.trim();
     if (!a || submit.isPending || !canSubmitAnswer || !focusTurn) return;
@@ -268,6 +324,12 @@ export function useInterviewSession() {
     showFeedback,
     focusEvaluation,
     showStillEvaluating,
+    takingMoment,
+    streamPreview,
+    recordPaste,
+    editAnswer,
+    submitRetryable,
+    submitErrorMessage,
     submit,
     assist,
     finishEarly,

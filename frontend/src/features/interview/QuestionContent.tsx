@@ -1,5 +1,6 @@
 import EvaluationFeedback from "../../components/EvaluationFeedback";
 import type { AssistanceResult, Turn, TurnEvaluation } from "../../lib/api";
+import { StreamingText } from "../streaming";
 import AnswerComposer from "./AnswerComposer";
 import { isUnansweredTurn } from "./helpers";
 
@@ -12,6 +13,9 @@ interface Props {
   setAnswer: (value: string) => void;
   submitPending: boolean;
   submitError: string | null;
+  submitRetryable: boolean;
+  takingMoment: boolean;
+  streamPreview: string;
   needsSubmitRetry: boolean;
   showStillEvaluating: boolean;
   showFeedback: boolean;
@@ -23,6 +27,8 @@ interface Props {
   latestHint: AssistanceResult["assistance"] | null;
   assistError: string | null;
   onSubmit: () => void;
+  onPasteText: (text: string) => void;
+  onEditText: (value: string) => void;
 }
 
 export default function QuestionContent({
@@ -34,6 +40,9 @@ export default function QuestionContent({
   setAnswer,
   submitPending,
   submitError,
+  submitRetryable,
+  takingMoment,
+  streamPreview,
   needsSubmitRetry,
   showStillEvaluating,
   showFeedback,
@@ -45,6 +54,8 @@ export default function QuestionContent({
   latestHint,
   assistError,
   onSubmit,
+  onPasteText,
+  onEditText,
 }: Props) {
   return (
     <>
@@ -77,6 +88,7 @@ export default function QuestionContent({
         </div>
         <p className="text-lg font-medium leading-relaxed text-ink sm:text-xl">
           {turn.question}
+          <StreamingText text={streamPreview} />
         </p>
         {(turn.objective || turn.project_name) && (
           <p className="mt-2 text-xs text-ink-soft">
@@ -99,9 +111,11 @@ export default function QuestionContent({
           className="rounded-lg border border-dashed border-line bg-page px-4 py-3 text-sm text-ink-soft"
           data-testid="interview-evaluating"
         >
-          {showStillEvaluating
-            ? "Still evaluating… this can take a moment."
-            : "Evaluating your answer… please wait."}
+          {takingMoment
+            ? "Taking a moment…"
+            : showStillEvaluating
+              ? "Still evaluating… this can take a moment."
+              : "Evaluating your answer… please wait."}
         </div>
       )}
 
@@ -162,9 +176,21 @@ export default function QuestionContent({
           submitPending={submitPending}
           needsSubmitRetry={needsSubmitRetry}
           onSubmit={onSubmit}
+          onPasteText={onPasteText}
+          onEditText={onEditText}
         />
       )}
 
+      {submitRetryable && (
+        <button
+          type="button"
+          className="shrink-0 text-sm font-medium text-accent hover:underline"
+          data-testid="turn-retry"
+          onClick={onSubmit}
+        >
+          Please try again
+        </button>
+      )}
       {submitError && (
         <p className="shrink-0 text-sm text-red-600">{submitError}</p>
       )}

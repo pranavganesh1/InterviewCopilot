@@ -1,5 +1,5 @@
 import type { Turn } from "../../lib/api";
-import { isCodeFriendly } from "../../lib/questionKind";
+import { isCodeFriendly } from "../coding-workspace";
 import McqOptions from "./McqOptions";
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   submitPending: boolean;
   needsSubmitRetry: boolean;
   onSubmit: () => void;
+  onPasteText: (text: string) => void;
+  onEditText: (value: string) => void;
 }
 
 export default function AnswerComposer({
@@ -22,6 +24,8 @@ export default function AnswerComposer({
   submitPending,
   needsSubmitRetry,
   onSubmit,
+  onPasteText,
+  onEditText,
 }: Props) {
   if (turn.question_type === "mcq") {
     return (
@@ -101,7 +105,8 @@ export default function AnswerComposer({
       )}
       <textarea
         value={answer}
-        onChange={(e) => setAnswer(e.target.value)}
+        onPaste={(event) => onPasteText(event.clipboardData.getData("text") || "")}
+        onChange={(e) => onEditText(e.target.value)}
         onKeyDown={(e) => {
           if (!codeFriendly) return;
           if (e.key === "Tab") {

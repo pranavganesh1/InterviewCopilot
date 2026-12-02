@@ -7,6 +7,7 @@ import {
   type StartInterviewOffer,
   type Track,
 } from "../../lib/api";
+import { fetchDeepDiveStatus } from "../onboarding-deep-dive";
 import {
   DEDUPE_WINDOW_MS,
   newMessageId,
@@ -44,6 +45,7 @@ export function useOnboardingState() {
   const [mobilePane, setMobilePane] = useState<"chat" | "profile">("chat");
   const [vaultChips, setVaultChips] = useState<{ id: string; title: string }[]>([]);
   const [stillThinking, setStillThinking] = useState(false);
+  const [takingMoment, setTakingMoment] = useState(false);
   const [pendingUser, setPendingUser] = useState<{
     content: string;
     status: "sending" | "failed";
@@ -109,6 +111,12 @@ export function useOnboardingState() {
     queryFn: () => api<OnboardingState>("/onboarding/state"),
   });
 
+  const deepDive = useQuery({
+    queryKey: ["deep-dive-status"],
+    queryFn: fetchDeepDiveStatus,
+    enabled: state.data?.conversation_mode === "deep_dive",
+  });
+
   const mutations = useOnboardingMutations({
     qc,
     pushToast,
@@ -116,6 +124,7 @@ export function useOnboardingState() {
     setFailedMessage,
     setPendingUser,
     setStillThinking,
+    setTakingMoment,
     setErrorBanner,
     setRetryCountdown,
     setEmptyFallback,
@@ -329,6 +338,7 @@ export function useOnboardingState() {
     navigate,
     toasts,
     state,
+    deepDive,
     chat,
     starter,
     saveGoals,
@@ -370,6 +380,8 @@ export function useOnboardingState() {
     setVaultChips,
     stillThinking,
     setStillThinking,
+    takingMoment,
+    setTakingMoment,
     pendingUser,
     setPendingUser,
     emptyFallback,

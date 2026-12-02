@@ -17,6 +17,11 @@ export const PROJECT_DETAIL_KEYS = [
   "technologies",
   "architecture",
   "contribution",
+  "impact",
+  "challenges",
+  "decisions",
+  "achievements",
+  "unlisted_notes",
   "outcome",
   "features",
 ] as const;
@@ -29,7 +34,12 @@ export const PROJECT_FIELD_LABELS: Record<string, string> = {
   dataset: "Dataset",
   data: "Dataset",
   outcome: "Outcome",
-  contribution: "Contribution",
+  contribution: "Your contribution",
+  impact: "Impact",
+  challenges: "Challenges",
+  decisions: "Key decisions",
+  achievements: "Achievements",
+  unlisted_notes: "Notes",
   features: "Features",
 };
 

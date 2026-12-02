@@ -4,9 +4,24 @@ import CareerAnalysis from "./CareerAnalysis";
 import CareerNextSteps from "./CareerNextSteps";
 import CareerStats from "./CareerStats";
 import type { Track } from "../../lib/api";
+import { DeepDivePrompt } from "../onboarding-deep-dive";
+import { RevisionDueCard } from "../revision/RevisionDueCard";
 import { useDashboard } from "./DashboardContext";
 
+/** Deep-dive prompt and revision-due card show for every user; the review and
+ * career panels only once onboarding is complete. */
 export default function DashboardOverview() {
+  const { user } = useAuth();
+  return (
+    <>
+      <DeepDivePrompt />
+      <RevisionDueCard />
+      {user?.onboarding_completed && <OnboardedOverview />}
+    </>
+  );
+}
+
+function OnboardedOverview() {
   const { user } = useAuth();
   const { a, d } = useDashboard();
 

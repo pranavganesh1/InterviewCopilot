@@ -11,6 +11,8 @@ import {
 } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { syncSummary } from "../../lib/resumeSync";
+import { isTurnRetryable, withTurnRetry } from "../../lib/turnRetry";
+import { submitViaStream } from "../streaming";
 import {
   CHAT_TIMEOUT_MS,
   coachErrorCopy,
@@ -26,6 +28,7 @@ interface Args {
   setFailedMessage: (value: string | null) => void;
   setPendingUser: (value: { content: string; status: "sending" | "failed" } | null) => void;
   setStillThinking: (value: boolean) => void;
+  setTakingMoment: (value: boolean) => void;
   setErrorBanner: (value: string | null) => void;
   setRetryCountdown: (value: number | null) => void;
   setEmptyFallback: (value: string | null) => void;
@@ -53,6 +56,7 @@ export function useOnboardingMutations(deps: Args) {
     setFailedMessage,
     setPendingUser,
     setStillThinking,
+    setTakingMoment,
     setErrorBanner,
     setRetryCountdown,
     setEmptyFallback,
@@ -71,12 +75,26 @@ export function useOnboardingMutations(deps: Args) {
 
   const chat = useMutation({
     mutationFn: ({ message, messageId }: { message: string; messageId: string }) =>
-      api<ChatResult>("/onboarding/chat", {
-        method: "POST",
-        body: JSON.stringify({ message, message_id: messageId }),
-        signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-      }),
+      (async () => {
+        const streamed = await submitViaStream<ChatResult>(
+          "/onboarding/chat/stream",
+          { message, message_id: messageId },
+          () => undefined,
+        );
+        if (streamed) return streamed;
+        return withTurnRetry(
+          () =>
+            api<ChatResult>("/onboarding/chat", {
+              method: "POST",
+              body: JSON.stringify({ message, message_id: messageId }),
+              signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+            }),
+          () => setTakingMoment(true),
+        );
+      })(),
     onSuccess: (data) => {
+      setTakingMoment(false);
+      void qc.invalidateQueries({ queryKey: ["deep-dive-status"] });
       setFailedMessage(null);
       setPendingUser(null);
       setStillThinking(false);
@@ -117,7 +135,16 @@ export function useOnboardingMutations(deps: Args) {
       requestAnimationFrame(() => textareaRef.current?.focus());
     },
     onError: (err, vars) => {
+      setTakingMoment(false);
       const failedText = vars.message;
+      if (isTurnRetryable(err)) {
+        setFailedMessage(failedText);
+        setPendingUser({ content: failedText, status: "failed" });
+        setStillThinking(false);
+        setErrorBanner("Please try again");
+        setInput(failedText);
+        return;
+      }
       const copy = coachErrorCopy(err);
       // Client abort: the backend may still have finished under message_id —
       // refresh state before showing Not delivered.

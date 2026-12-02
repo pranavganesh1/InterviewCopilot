@@ -11,6 +11,7 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
     messages,
     historyAnchor,
     stillThinking,
+    takingMoment,
     chat,
     finished,
     vaultItems,
@@ -111,6 +112,11 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
                 {m.role === "pending" ? (
                   <div>
                     <TypingIndicator />
+                    {takingMoment && chat.isPending && (
+                      <p className="mt-1.5 text-[11px] text-ink-soft" data-testid="taking-a-moment">
+                        Taking a moment…
+                      </p>
+                    )}
                     {stillThinking && chat.isPending && (
                       <p className="mt-1.5 text-[11px] text-ink-soft" data-testid="still-thinking">
                         Still thinking… this can take a moment
