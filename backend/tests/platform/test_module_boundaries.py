@@ -24,6 +24,8 @@ NEW_MODULES = [
     "app/notifications",
     "app/resilience",
     "app/onboarding/coach_state",
+    "app/llm",
+    "app/llm/providers",
 ]
 
 

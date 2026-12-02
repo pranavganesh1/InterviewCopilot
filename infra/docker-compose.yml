@@ -71,8 +71,16 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       NVIDIA_NIM_API_KEY: ${NVIDIA_NIM_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_CHAT_MODEL: ${OPENROUTER_CHAT_MODEL:-meta-llama/llama-3.3-70b-instruct}
+      OPENROUTER_JSON_MODEL: ${OPENROUTER_JSON_MODEL:-meta-llama/llama-3.3-70b-instruct}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-llama3.1:8b}
+      LOCAL_EMBED_MODEL: ${LOCAL_EMBED_MODEL:-nomic-embed-text}
       # Supported LiteLLM flag — hides the GitHub feedback box only (no functional change).
       LITELLM_DONT_SHOW_FEEDBACK_BOX: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "4000:4000"
     volumes:
@@ -111,6 +119,9 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-${JWT_SECRET}}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
       RUN_MIGRATIONS: "false"
     volumes:
       - ../backend:/app

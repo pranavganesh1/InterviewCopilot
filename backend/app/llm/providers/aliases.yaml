@@ -1,0 +1,142 @@
+# Provider aliases. Chain order is env (LLM_CHAIN_CHAT / LLM_CHAIN_JSON), not this file.
+aliases:
+  - alias: interview-chat
+    provider: groq
+    role: chat
+    requires_env: [GROQ_API_KEY]
+    profile: default
+    capabilities:
+      json_schema: true
+      json_mode: true
+      streaming: true
+      max_context: 131072
+      timeout_s: 30
+      cost_per_1k_in: 0.00015
+      cost_per_1k_out: 0.00075
+      tier: cheap
+  - alias: interview-chat-gemini
+    provider: gemini
+    role: chat
+    requires_env: [GEMINI_API_KEY]
+    profile: default
+    capabilities:
+      json_schema: true
+      json_mode: true
+      streaming: true
+      max_context: 1000000
+      timeout_s: 40
+      cost_per_1k_in: 0.0003
+      cost_per_1k_out: 0.0025
+      tier: standard
+  - alias: structured-json
+    provider: groq
+    role: json
+    requires_env: [GROQ_API_KEY]
+    profile: default
+    capabilities:
+      json_schema: true
+      json_mode: true
+      streaming: true
+      max_context: 131072
+      timeout_s: 30
+      cost_per_1k_in: 0.00015
+      cost_per_1k_out: 0.00075
+      tier: cheap
+  - alias: structured-json-gemini
+    provider: gemini
+    role: json
+    requires_env: [GEMINI_API_KEY]
+    profile: default
+    capabilities:
+      json_schema: true
+      json_mode: true
+      streaming: true
+      max_context: 1000000
+      timeout_s: 40
+      cost_per_1k_in: 0.0003
+      cost_per_1k_out: 0.0025
+      tier: standard
+  - alias: interview-chat-openrouter
+    provider: openrouter
+    role: chat
+    requires_env: [OPENROUTER_API_KEY]
+    profile: compact
+    capabilities:
+      json_schema: false
+      json_mode: true
+      streaming: true
+      max_context: 131072
+      timeout_s: 45
+      cost_per_1k_in: 0.0006
+      cost_per_1k_out: 0.0006
+      tier: standard
+  - alias: structured-json-openrouter
+    provider: openrouter
+    role: json
+    requires_env: [OPENROUTER_API_KEY]
+    profile: compact
+    capabilities:
+      json_schema: false
+      json_mode: true
+      streaming: true
+      max_context: 131072
+      timeout_s: 45
+      cost_per_1k_in: 0.0006
+      cost_per_1k_out: 0.0006
+      tier: standard
+  - alias: interview-chat-local
+    provider: local
+    role: chat
+    requires_env: [LOCAL_LLM_BASE_URL, LOCAL_LLM_MODEL]
+    profile: local-small
+    capabilities:
+      json_schema: false
+      json_mode: false
+      streaming: false
+      max_context: 8192
+      timeout_s: 90
+      cost_per_1k_in: 0
+      cost_per_1k_out: 0
+      tier: local
+  - alias: structured-json-local
+    provider: local
+    role: json
+    requires_env: [LOCAL_LLM_BASE_URL, LOCAL_LLM_MODEL]
+    profile: local-small
+    capabilities:
+      json_schema: false
+      json_mode: false
+      streaming: false
+      max_context: 8192
+      timeout_s: 90
+      cost_per_1k_in: 0
+      cost_per_1k_out: 0
+      tier: local
+  - alias: embedding
+    provider: gemini
+    role: embedding
+    requires_env: [GEMINI_API_KEY]
+    profile: default
+    capabilities:
+      json_schema: false
+      json_mode: false
+      streaming: false
+      max_context: 2048
+      timeout_s: 30
+      cost_per_1k_in: 0.00001
+      cost_per_1k_out: 0
+      tier: cheap
+  - alias: embedding-local
+    provider: local
+    role: embedding
+    requires_env: [LOCAL_LLM_BASE_URL, LOCAL_EMBED_MODEL]
+    profile: local-small
+    capabilities:
+      json_schema: false
+      json_mode: false
+      streaming: false
+      max_context: 8192
+      timeout_s: 60
+      cost_per_1k_in: 0
+      cost_per_1k_out: 0
+      tier: local

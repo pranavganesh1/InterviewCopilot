@@ -362,12 +362,15 @@ async def chat_completion(
             # Reserve time for later fallbacks so a slow primary cannot burn the budget.
             fallbacks_left = len(chain) - idx - 1
             if timeout_s is None:
-                # Default interview-turn budget: fail the primary quickly so one
-                # fallback still gets a real attempt inside ~28s.
-                reserve = 4.0 * fallbacks_left
-                usable = max(3.0, remaining - reserve)
-                cap = 9.0 if idx == 0 and fallbacks_left else 10.0
-                candidate_timeout = min(usable, cap)
+                from app.llm.providers import get_alias
+
+                try:
+                    candidate_timeout = float(get_alias(candidate).capabilities.timeout_s)
+                except KeyError:
+                    reserve = 4.0 * fallbacks_left
+                    usable = max(3.0, remaining - reserve)
+                    cap = 9.0 if idx == 0 and fallbacks_left else 10.0
+                    candidate_timeout = min(usable, cap)
             else:
                 # Explicit budgets (resume / feedback / track authoring) need the
                 # primary to finish — the 9s cap was aborting Groq mid-generation

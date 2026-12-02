@@ -25,11 +25,34 @@ model_list:
     litellm_params:
       model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
+  - model_name: interview-chat-openrouter
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: structured-json-openrouter
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct
+      api_key: os.environ/OPENROUTER_API_KEY
+  - model_name: interview-chat-local
+    litellm_params:
+      model: openai/llama3.1:8b
+      api_base: os.environ/LOCAL_LLM_BASE_URL
+      api_key: "local"
+  - model_name: structured-json-local
+    litellm_params:
+      model: openai/llama3.1:8b
+      api_base: os.environ/LOCAL_LLM_BASE_URL
+      api_key: "local"
   - model_name: embedding
     litellm_params:
       # text-embedding-004 default width is 768 (Settings.embedding_dim).
       model: gemini/text-embedding-004
       api_key: os.environ/GEMINI_API_KEY
+  - model_name: embedding-local
+    litellm_params:
+      model: openai/nomic-embed-text
+      api_base: os.environ/LOCAL_LLM_BASE_URL
+      api_key: "local"
 
 litellm_settings:
   # Our gateway owns 429 backoff / fallback fan-out. LiteLLM-internal retries

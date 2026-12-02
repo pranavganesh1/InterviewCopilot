@@ -34,3 +34,7 @@ Plan 0 done
 - [x] Task 10: Close-out
 
 Plan 1 done
+
+## Plan 2
+
+- [x] Task 1: Provider registry, capability flags, config-driven chains

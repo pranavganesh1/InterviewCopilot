@@ -45,8 +45,8 @@
 - `def get_alias(alias: str) -> AliasSpec`, `def chain_for(role_alias: str) -> list[str]` — chain from env `LLM_CHAIN_CHAT="interview-chat,interview-chat-gemini,interview-chat-openrouter,interview-chat-local"` and `LLM_CHAIN_JSON=...` (defaults = current two-tier), filtered to enabled aliases. `def enabled_aliases() -> list[str]` — alias disabled when any `requires_env` var is empty (log warning once).
 - `gateway.chains.FALLBACK_CHAINS` becomes a function `fallback_chain(alias) -> list[str]` backed by `chain_for`; update Plan 1 call sites.
 
-- [ ] **Step 1: Failing tests:** `test_default_chain_matches_current_two_tier`, `test_env_chain_order_respected`, `test_alias_disabled_without_env`, `test_unknown_alias_raises_keyerror`, `test_capability_timeout_used_by_gateway` (spy on httpx timeout), `test_litellm_config_has_all_registry_aliases` (parse both YAMLs; every non-mock alias in registry exists in LiteLLM config).
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(llm): provider registry with capabilities and config-driven chains`.
+- [x] **Step 1: Failing tests:** `test_default_chain_matches_current_two_tier`, `test_env_chain_order_respected`, `test_alias_disabled_without_env`, `test_unknown_alias_raises_keyerror`, `test_capability_timeout_used_by_gateway` (spy on httpx timeout), `test_litellm_config_has_all_registry_aliases` (parse both YAMLs; every non-mock alias in registry exists in LiteLLM config).
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(llm): provider registry with capabilities and config-driven chains`.
 
 ### Task 2: Structured output adapts to model capabilities
 
