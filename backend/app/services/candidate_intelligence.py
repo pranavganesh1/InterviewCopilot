@@ -140,6 +140,7 @@ def compose_candidate_intelligence(
         "composition_notes": _dedupe_notes(notes),
         "profile": profile,
         "projects": projects,
+        "enriched_experience": _enriched_experience(vault),
         "knowledge_evidence": evidence,
         "interview_history": history,
         "preparation_preferences": prep,
@@ -320,6 +321,43 @@ def _compose_profile(
         },
         "source_conflicts": conflicts,
     }
+
+
+_ENRICH_FACETS = ("contribution", "impact", "challenges", "decisions", "achievements")
+_ENRICH_CATEGORIES = {"project", "internship", "experience", "work", "achievement"}
+
+
+def _clip_text(value, limit: int = 400) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _enriched_experience(vault_items: list[dict], *, limit: int = 8) -> list[dict]:
+    rows: list[dict] = []
+    for item in vault_items:
+        if not isinstance(item, dict):
+            continue
+        category = str(item.get("category") or "").lower()
+        if category not in _ENRICH_CATEGORIES:
+            continue
+        details = item.get("details") if isinstance(item.get("details"), dict) else {}
+        facets = {
+            key: _clip_text(details.get(key))
+            for key in _ENRICH_FACETS
+            if _clip_text(details.get(key))
+        }
+        if category != "achievement" and not facets:
+            continue
+        rows.append(
+            {
+                "id": item.get("id"),
+                "title": _clip_text(item.get("title"), 120),
+                "category": category,
+                "facets": facets,
+            }
+        )
+        if len(rows) >= limit:
+            break
+    return rows
 
 
 def _compose_projects(vault_items: list[dict]) -> list[dict]:
@@ -1166,7 +1204,17 @@ def build_interview_prep_context(
             {
                 "name": proj.get("name"),
                 "technologies": proj.get("technologies"),
-                "contribution": proj.get("contribution"),
+                "contribution": _clip_text(proj.get("contribution")),
+                "impact": _clip_text(
+                    next(
+                        (
+                            (row.get("facets") or {}).get("impact")
+                            for row in (snap.get("enriched_experience") or [])
+                            if row.get("title") == proj.get("name")
+                        ),
+                        "",
+                    )
+                ),
                 "architecture": proj.get("architecture"),
                 "outcomes": proj.get("outcomes"),
                 "needs_clarification": list(proj.get("needs_clarification") or [])[:6],

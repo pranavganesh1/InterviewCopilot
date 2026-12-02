@@ -124,8 +124,8 @@
 - Create: `backend/app/onboarding/deep_dive/_retrieve.py` → exported `async def relevant_experience(user_id: str, query: str, limit: int = 4) -> list[dict]` — Qdrant search on `vault_items` filtered by `user_id`; fallback keyword overlap on vault titles/details when store is null.
 - Test: `backend/tests/onboarding/deep_dive/test_retrieve.py`, extend `backend/tests/test_candidate_intelligence.py`
 
-- [ ] **Step 1: Failing tests:** `test_snapshot_includes_contribution_and_impact`, `test_snapshot_size_bounded`, `test_relevant_experience_qdrant_ranking` (fake store), `test_relevant_experience_keyword_fallback`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): feed enrichments into candidate intelligence`. (Plan 4's turn engine calls `relevant_experience` per concept.)
+- [x] **Step 1: Failing tests:** `test_snapshot_includes_contribution_and_impact`, `test_snapshot_size_bounded`, `test_relevant_experience_qdrant_ranking` (fake store), `test_relevant_experience_keyword_fallback`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): feed enrichments into candidate intelligence`. (Plan 4's turn engine calls `relevant_experience` per concept.)
 
 ### Task 7: Plan 3 close-out
 

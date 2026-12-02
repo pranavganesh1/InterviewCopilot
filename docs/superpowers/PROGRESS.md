@@ -53,3 +53,4 @@ Plan 2 done
 - [x] Task 3: Persist enrichments to vault and vector index
 - [x] Task 4: Lifecycle API and resume trigger
 - [x] Task 5: Dashboard prompt and deep-dive chat
+- [x] Task 6: Feed enrichments into candidate intelligence

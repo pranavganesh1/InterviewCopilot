@@ -416,3 +416,50 @@ def test_multi_source_composition_separates_claims_and_demo():
     assert "Caching" in by_track["not_assessed"]
     assert snap["feedback_history"]["reports"][0]["summary_overview"]
     assert snap["provenance_policy"]["claims_are_not_proof"] is True
+
+
+def test_snapshot_includes_contribution_and_impact():
+    snap = ci.compose_candidate_intelligence(
+        user_profile=None,
+        vault_items=[
+            _vault_project(
+                "Robot",
+                details={"contribution": "I built the planner", "impact": "latency dropped"},
+            )
+        ],
+        preferences=None,
+        profile_review=None,
+        coach_context=None,
+        tracks=[],
+        turn_rows=[],
+        report_rows=[],
+    )
+    row = snap["enriched_experience"][0]
+    assert row["facets"]["contribution"] == "I built the planner"
+    assert row["facets"]["impact"] == "latency dropped"
+
+
+def test_snapshot_size_bounded():
+    items = [
+        _vault_project(
+            f"P{i}",
+            item_id=str(i),
+            details={"contribution": "word " * 200, "impact": "y" * 900},
+        )
+        for i in range(10)
+    ]
+    snap = ci.compose_candidate_intelligence(
+        user_profile=None,
+        vault_items=items,
+        preferences=None,
+        profile_review=None,
+        coach_context=None,
+        tracks=[],
+        turn_rows=[],
+        report_rows=[],
+    )
+    rows = snap["enriched_experience"]
+    assert len(rows) <= 8
+    for row in rows:
+        assert len(row["facets"]["contribution"]) <= 400
+        assert len(row["facets"]["impact"]) <= 400
