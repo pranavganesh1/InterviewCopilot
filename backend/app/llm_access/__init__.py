@@ -1,0 +1,55 @@
+"""Public API for LLM access resolution. Import from ``app.llm_access`` only."""
+
+from ._load import (
+    FREE_ONBOARDING_KEY,
+    get_access,
+    get_app_setting,
+    load_embedding_choice,
+    load_order,
+    resolve_chain,
+    resolve_embedding,
+    save_order,
+    set_app_setting,
+    set_onboarding_access,
+    set_paid,
+)
+from ._policy import decide_access, litellm_model, select_entries
+from .contracts import (
+    AccessDecision,
+    AccessProfile,
+    AppSettingValue,
+    EmbeddingChoice,
+    KeyMaterial,
+    LlmNotConfigured,
+    OnboardingAccess,
+    OrderEntry,
+    Purpose,
+    ResolvedEntry,
+)
+
+__all__ = [
+    "FREE_ONBOARDING_KEY",
+    "AccessDecision",
+    "AccessProfile",
+    "AppSettingValue",
+    "EmbeddingChoice",
+    "KeyMaterial",
+    "LlmNotConfigured",
+    "OnboardingAccess",
+    "OrderEntry",
+    "Purpose",
+    "ResolvedEntry",
+    "decide_access",
+    "get_access",
+    "get_app_setting",
+    "litellm_model",
+    "load_embedding_choice",
+    "load_order",
+    "resolve_chain",
+    "resolve_embedding",
+    "save_order",
+    "select_entries",
+    "set_app_setting",
+    "set_onboarding_access",
+    "set_paid",
+]

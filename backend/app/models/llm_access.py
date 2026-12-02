@@ -7,6 +7,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
+# Any JSON scalar or container an admin setting may hold (bools and ints included).
+JsonValue = bool | int | float | str | list | dict
+
 
 class LlmModelOrderRow(Base):
     """Ordered provider/model fallback list for one user, or the admin default.
@@ -49,7 +52,7 @@ class AppSettingRow(Base):
     __tablename__ = "app_settings"
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
-    value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    value: Mapped[JsonValue] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
