@@ -51,8 +51,8 @@
 - `def flat_graph_from_brief(brief_content: dict) -> ConceptGraph` — one node per `question_areas[*]` (name = area name, `bar_depth=2`, seed questions from `question_bank` entries whose area soft-matches via `agents.session_pool.areas_soft_match`), no edges, `is_flat=True`, `origin="flat"`.
 - `def resolve_or_add(g: ConceptGraph, name: str, *, area: str | None = None) -> tuple[ConceptGraph, ConceptNode, bool]` — match by `concept_key` equality first; else returns a new graph with a `dynamic` node (`bar_depth=0`, `weight=1.0`), `added=True`. (Similarity matching via Qdrant happens in the turn engine, Task 8, before calling this.)
 
-- [ ] **Step 1: Failing tests:** `test_concept_key_normalises_variants` (parametrize 6 pairs), `test_graph_drops_dangling_edges`, `test_graph_rejects_duplicate_ids`, `test_neighbours_both_directions_with_relation`, `test_flat_graph_from_brief_has_area_nodes_and_seeds`, `test_resolve_existing_by_key`, `test_resolve_adds_dynamic_node_bar_zero`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(concept-graph): contracts and pure graph core`.
+- [x] **Step 1: Failing tests:** `test_concept_key_normalises_variants` (parametrize 6 pairs), `test_graph_drops_dangling_edges`, `test_graph_rejects_duplicate_ids`, `test_neighbours_both_directions_with_relation`, `test_flat_graph_from_brief_has_area_nodes_and_seeds`, `test_resolve_existing_by_key`, `test_resolve_adds_dynamic_node_bar_zero`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(concept-graph): contracts and pure graph core`.
 
 ### Task 2: Track creator authors `concept_graph` (bar + seeds); persistence + vector index
 

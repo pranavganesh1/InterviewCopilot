@@ -57,3 +57,7 @@ Plan 2 done
 - [x] Task 7: Close-out
 
 Plan 3 done
+
+## Plan 4 — Explorative interviewer
+
+- [x] Task 1 concept graph contracts and pure core

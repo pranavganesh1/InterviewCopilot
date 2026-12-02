@@ -32,6 +32,8 @@ NEW_MODULES = [
     "app/admin",
     "app/admin/insights",
     "app/onboarding/deep_dive",
+    "app/interview/concept_graph",
+    "app/interview/concept_graph/core",
 ]
 
 
