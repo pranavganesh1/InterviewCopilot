@@ -11,6 +11,8 @@ if not _existing.rstrip("/").endswith("interviewcopilot_test"):
 # Mongo: force a dedicated test DB name. Never allow the application DB
 # ``interviewcopilot`` (same host may hold both DBs).
 _TEST_MONGO_DB = "interviewcopilot_test"
+# Local defaults this flag on. The suite was written for the legacy loop.
+os.environ["FLAG_EXPLORATIVE_INTERVIEWER"] = "false"
 _existing_mongo = os.environ.get("MONGO_DB", "")
 if _existing_mongo == "interviewcopilot" or not _existing_mongo.endswith("_test"):
     os.environ["MONGO_DB"] = _TEST_MONGO_DB

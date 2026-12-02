@@ -68,3 +68,4 @@ Plan 3 done
 - [x] Task 6 explorative session state, metrics, and mastery
 - [x] Task 7 soft agenda and wrap guards
 - [x] Task 8 explorative turn engine
+- [x] Task 9 route new sessions through the explorative engine

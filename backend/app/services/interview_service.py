@@ -797,19 +797,36 @@ async def start_session(
     # the user retries cleanly and nothing is stuck on "Preparing…".
     try:
         t_q1 = time.monotonic()
-        decision = _opening_from_question_bank(
-            brief_content,
-            plan=plan,
-            session_id=session.id,
-            mode=mode,
-            history=history,
-        )
-        q1_path = "question_bank"
-        if decision is None:
-            q1_path = "llm"
-            decision = await _decide(
-                db, session, brief_content, last_answer=None, mongo_db=mongo_db
+        from app.flags import Flag, is_enabled
+
+        if is_enabled(Flag.EXPLORATIVE_INTERVIEWER):
+            from app.interview.turn_engine import start_explorative
+
+            q1_path = "explorative_seed"
+            decision = await start_explorative(
+                db,
+                session,
+                brief_content,
+                user=user,
+                mongo_db=mongo_db,
+                weak_names=weak_names,
+                persona_id=persona_id,
+                defense_mode=defense_mode,
             )
+        else:
+            decision = _opening_from_question_bank(
+                brief_content,
+                plan=plan,
+                session_id=session.id,
+                mode=mode,
+                history=history,
+            )
+            q1_path = "question_bank"
+            if decision is None:
+                q1_path = "llm"
+                decision = await _decide(
+                    db, session, brief_content, last_answer=None, mongo_db=mongo_db
+                )
         turn = await _append_turn(db, session, decision)
         log.info(
             "interview_start_timing",
@@ -1075,6 +1092,10 @@ async def submit_answer(
         else None,
         questions_asked=len([t for t in answered_snapshot if t.answer]),
     ).get("knowledge_state")
+    explorative = getattr(decision, "_explorative_meta", None)
+    if isinstance(explorative, dict):
+        detail["concept_updates"] = explorative.get("concept_updates") or []
+        detail["llm"] = explorative.get("llm") or {}
     if knowledge:
         detail["knowledge_state"] = knowledge
     opts_now = probe_service.session_opts_from_plan(getattr(session, "question_plan", None))
@@ -1409,6 +1430,12 @@ async def _decide(
     last_answer: str | None,
     mongo_db: object = None,
 ) -> "TurnDecision":
+    if getattr(session, "engine", None) == "explorative" and session.concept_state is not None:
+        from app.interview.turn_engine import decide_explorative
+
+        return await decide_explorative(
+            db, session, brief_content, last_answer=last_answer, mongo_db=mongo_db
+        )
     turns = await _turns(db, session.id)
     last_question = turns[-1].question if turns else None
     current_area = turns[-1].question_area if turns else None
@@ -1712,6 +1739,8 @@ async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> Ses
         question=decision.next_question,
         question_type=decision.question_type,
         evaluation_detail={"question_meta": meta} if meta else None,
+        move=getattr(decision, "move", None),
+        concept_id=(getattr(decision, "target_concept", None) or None),
     )
     db.add(turn)
     await db.commit()

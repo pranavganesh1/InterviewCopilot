@@ -201,8 +201,8 @@
 - Deadline/turn cap/guided locks/assistance: unchanged code paths.
 - Flag off → everything legacy.
 
-- [ ] **Step 1: Failing tests:** `test_new_session_explorative_engine_and_agenda`, `test_opening_from_seed_no_llm`, `test_submit_updates_concept_state_atomically` (force failure after engine → nothing persisted), `test_legacy_session_stays_legacy_after_flag_on`, `test_flag_off_creates_legacy`, `test_turn_cap_and_deadline_still_complete`, `test_guided_assistance_still_works_on_explorative`, plus re-run all `tests/test_interview*.py tests/test_session_*.py tests/test_open_sessions.py tests/test_timer_quota.py`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(interview): route new sessions through explorative engine`.
+- [x] **Step 1: Failing tests:** `test_new_session_explorative_engine_and_agenda`, `test_opening_from_seed_no_llm`, `test_submit_updates_concept_state_atomically` (force failure after engine → nothing persisted), `test_legacy_session_stays_legacy_after_flag_on`, `test_flag_off_creates_legacy`, `test_turn_cap_and_deadline_still_complete`, `test_guided_assistance_still_works_on_explorative`, plus re-run all `tests/test_interview*.py tests/test_session_*.py tests/test_open_sessions.py tests/test_timer_quota.py`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(interview): route new sessions through explorative engine`.
 
 ### Task 10: Completion — hire signal, session metrics, mastery roll-forward
 
