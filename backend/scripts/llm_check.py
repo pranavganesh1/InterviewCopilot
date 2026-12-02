@@ -21,7 +21,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_settings  # noqa: E402
-from app.gateway.llm import MODEL_FALLBACKS, LLMCause, classify_http_failure  # noqa: E402
+from app.gateway.llm import LLMCause, classify_http_failure  # noqa: E402
 
 
 def _model_groups(config_path: Path) -> list[str]:
@@ -32,10 +32,6 @@ def _model_groups(config_path: Path) -> list[str]:
         for match in re.finditer(r"^\s*-\s*model_name:\s*([^\s#]+)", text, re.M):
             name = match.group(1).strip().strip("\"'")
             if name and name not in names:
-                names.append(name)
-    for primary, fallbacks in MODEL_FALLBACKS.items():
-        for name in (primary, *fallbacks):
-            if name not in names:
                 names.append(name)
     return names
 

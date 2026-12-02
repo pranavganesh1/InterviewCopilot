@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.onboarding import ITEM_CATEGORIES_SET, ExtractedItem
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.s3 import RESUME_BUCKET
 from app.gateway.llm import LLMCause, LLMGatewayError
@@ -270,8 +271,10 @@ async def process_resume(
                     request_id=request_id,
                     timeout_s=model_timeout,
                     user_id=user.id,
+                    purpose="onboarding",
                 )
-        except LLMGatewayError:
+        except (LLMGatewayError, AppError):
+            # AppError carries ``llm_not_configured``: the user needs the actionable 409.
             raise
         except Exception as exc:
             raise ResumeUploadError(
@@ -394,6 +397,7 @@ async def reprocess_latest_resume(
                 request_id=request_id,
                 timeout_s=model_timeout,
                 user_id=user.id,
+                purpose="onboarding",
             )
         stage = "persist"
         sync = await sync_resume_items(db, user.id, extraction.items)

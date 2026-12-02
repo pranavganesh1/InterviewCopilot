@@ -34,9 +34,7 @@ def _profile_name(alias: str) -> str:
     override = os.environ.get(env_key, "").strip()
     if override:
         return override
-    from app.llm.providers import get_alias
-
-    return get_alias(alias).profile
+    return "default"
 
 
 def render_prompt(agent: str, alias: str, **vars) -> RenderedPrompt:

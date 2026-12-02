@@ -4,6 +4,12 @@ from pydantic import BaseModel
 
 from app.gateway.llm import LLMGatewayError
 from app.gateway.structured import structured_completion
+from tests.llm_stub import stub_resolved_chain
+
+
+@pytest.fixture(autouse=True)
+def _resolved_chain(monkeypatch):
+    stub_resolved_chain(monkeypatch)
 
 
 class Out(BaseModel):

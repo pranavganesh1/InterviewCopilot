@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import time
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -11,18 +12,26 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.pricing import estimate_cost_usd
-from app.providers_gateway import apply_credential, provider_for_model
+from app.llm_access import (
+    LlmNotConfigured,
+    Purpose,
+    ResolvedEntry,
+    get_access,
+    resolve_chain,
+    resolve_embedding,
+)
 
 log = get_logger(__name__)
 
-# Mirrors infra/litellm/config.yaml so a failed primary is visible to tests
-# and the model that actually answered can be stored on the evaluation.
-# NVIDIA NIM aliases are intentionally omitted — no key / not in use.
-MODEL_FALLBACKS: dict[str, list[str]] = {
-    "interview-chat": ["interview-chat-gemini"],
-    "structured-json": ["structured-json-gemini"],
-}
+# ``model`` arguments are call profiles (chat vs structured JSON), not provider routes:
+# the provider, model and key always come from the resolved order.
+CALL_PROFILES = frozenset({"interview-chat", "structured-json"})
+
+# ``response_format`` may depend on the route that serves the call (a Gemini schema is
+# flattened, a Groq one is not), so callers may pass a function of the litellm model.
+ResponseFormat = dict | Callable[[str], dict | None] | None
 
 # Set on each successful chat_completion. Interview turns copy this onto
 # evaluation_detail so reports can say which model scored the answer.
@@ -168,6 +177,43 @@ def gateway_error_detail(exc: LLMGatewayError) -> dict:
     }
 
 
+def _cooldown_key(entry: ResolvedEntry) -> str:
+    """Cooldown scope for one route.
+
+    Admin-key routes share one cooldown per model. A user's own key is scoped to that
+    key, so one user hitting their personal rate limit never cools the model for
+    everyone else (and never for the admin key).
+    """
+    if entry.source == "admin":
+        return entry.litellm_model
+    secret = entry.api_key or entry.api_base or ""
+    return f"{entry.litellm_model}@{hashlib.sha256(secret.encode()).hexdigest()[:8]}"
+
+
+async def _apply_budget(
+    entries: list[ResolvedEntry],
+    *,
+    user_id: UUID | None,
+    mongo_db: AsyncIOMotorDatabase | None,
+) -> list[ResolvedEntry]:
+    """Daily budget applies only to spend on admin keys, and never to admins.
+
+    Over the degrade threshold the call moves to the last (cheapest-by-convention)
+    entry of the order. An exhausted budget also degrades here: it blocks *new* work
+    at the API edge, but a session already in progress must keep going.
+    """
+    if user_id is None or not entries or entries[0].source != "admin":
+        return entries
+    if (await get_access(user_id)).is_admin:
+        return entries
+    from app.llm.budget import apply_budget, budget_state
+
+    state = await budget_state(str(user_id), mongo_db)
+    if state == "exhausted":
+        state = "degrade"
+    return apply_budget(entries, state)
+
+
 def _cooldown_active(model: str) -> bool:
     return _cooldown_remaining(model) > 0
 
@@ -305,19 +351,27 @@ async def _chat_completion_body(
     mongo_db: AsyncIOMotorDatabase | None = None,
     request_id: str | None = None,
     temperature: float | None = None,
-    response_format: dict | None = None,
+    response_format: ResponseFormat = None,
     meta: dict | None = None,
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
     user_id: UUID | None = None,
+    purpose: Purpose = "default",
+    start_index: int = 0,
+    entries: list[ResolvedEntry] | None = None,
 ) -> str:
     """Call the LiteLLM proxy (OpenAI-compatible) and return the assistant content.
 
+    ``model`` only names the call profile (``interview-chat`` / ``structured-json``).
+    The provider, model and key come from ``llm_access.resolve_chain`` (the caller's
+    own order, or the admin default): entries are tried in order, each with its own
+    per-request ``api_key`` (and ``api_base`` for local models). ``start_index`` skips
+    the first entries so the resilience ladder can escalate down the order; ``entries``
+    lets a caller that already resolved the chain avoid a second lookup.
+
     Every successful call is logged to Mongo llm_call_logs (metadata only,
-    never full prompts, per spec §7). When ``user_id`` resolves to a stored
-    credential, the key is injected as a per-request ``api_key`` body field and
-    fallbacks are restricted to the same provider.
+    never full prompts, per spec §7).
     """
     from app.gateway.mock import complete_mock, mock_mode_enabled
 
@@ -328,7 +382,9 @@ async def _chat_completion_body(
             mongo_db=mongo_db,
             request_id=request_id,
             meta=meta,
-            response_format=response_format,
+            response_format=response_format(model)
+            if callable(response_format)
+            else response_format,
         )
         from app.core.metrics import LLM_CALLS
 
@@ -336,15 +392,12 @@ async def _chat_completion_body(
         return content
 
     http = client or await get_http_client()
-    resolution = await apply_credential(
-        model, [model, *MODEL_FALLBACKS.get(model, [])], user_id=user_id
-    )
-    # Trust providers_gateway's scoped result: chain[0] is the primary
-    # (a provider-scoped BYOK alias when a key is injected). Fall back to
-    # resolution.model before the original alias so an injected key is never
-    # retried on an un-scoped deployment.
-    chain = list(resolution.chain) or ([resolution.model] if resolution.model else [model])
-    injected_key = resolution.api_key
+    resolved = entries if entries is not None else await resolve_chain(user_id, purpose=purpose)
+    if not resolved:
+        raise LlmNotConfigured()
+    resolved = list(resolved[min(max(int(start_index), 0), len(resolved) - 1) :])
+    resolved = await _apply_budget(resolved, user_id=user_id, mongo_db=mongo_db)
+    chain = [entry.litellm_model for entry in resolved]
     last_error: LLMGatewayError | None = None
     chain_started = time.monotonic()
     total_budget = (
@@ -354,32 +407,35 @@ async def _chat_completion_body(
     causes_seen: list[str] = []
     models_tried: list[str] = []
     models_skipped_cooldown: list[str] = []
+    skipped_keys: list[str] = []
     saw_rate_limit = False
     async with _llm_sem:
-        for idx, candidate in enumerate(chain):
+        for idx, entry in enumerate(resolved):
+            candidate = entry.litellm_model
+            cooldown_key = _cooldown_key(entry)
             remaining = total_budget - (time.monotonic() - chain_started)
             if remaining < 2.0:
                 break
-            if _cooldown_active(candidate):
+            if _cooldown_active(cooldown_key):
                 # Never bypass overload/rate-limit cooldowns — that re-hammered
                 # Gemini with HTTP 503 and amplified provider load.
-                cool_cause = _model_cooldown_cause.get(candidate, LLMCause.overloaded.value)
+                cool_cause = _model_cooldown_cause.get(cooldown_key, LLMCause.overloaded.value)
                 models_skipped_cooldown.append(candidate)
+                skipped_keys.append(cooldown_key)
                 log.info(
                     "llm_model_cooldown_skip",
                     model=candidate,
                     cause=cool_cause,
-                    remaining_seconds=round(_cooldown_remaining(candidate), 1),
+                    remaining_seconds=round(_cooldown_remaining(cooldown_key), 1),
                 )
                 continue
             # Reserve time for later fallbacks so a slow primary cannot burn the budget.
             fallbacks_left = len(chain) - idx - 1
             if timeout_s is None:
-                from app.llm.providers import get_alias
-
-                try:
-                    candidate_timeout = float(get_alias(candidate).capabilities.timeout_s)
-                except KeyError:
+                known_timeout = capabilities_for(candidate).timeout_s
+                if known_timeout is not None:
+                    candidate_timeout = float(known_timeout)
+                else:
                     reserve = 4.0 * fallbacks_left
                     usable = max(3.0, remaining - reserve)
                     cap = 9.0 if idx == 0 and fallbacks_left else 10.0
@@ -400,18 +456,21 @@ async def _chat_completion_body(
                     mongo_db=mongo_db,
                     request_id=request_id,
                     temperature=temperature,
-                    response_format=response_format,
+                    response_format=(
+                        response_format(candidate) if callable(response_format) else response_format
+                    ),
                     meta=meta,
                     max_attempts=max_attempts,
                     max_tokens=max_tokens,
-                    api_key=injected_key,
+                    api_key=entry.api_key,
+                    api_base=entry.api_base,
                 )
             except LLMGatewayError as exc:
                 last_error = exc
                 causes_seen.append(exc.cause.value)
                 cool = _cooldown_for_error(exc)
                 if cool is not None:
-                    _set_cooldown(candidate, cool, cause=exc.cause.value)
+                    _set_cooldown(cooldown_key, cool, cause=exc.cause.value)
                 log.warning(
                     "llm_model_failed",
                     model=candidate,
@@ -450,14 +509,14 @@ async def _chat_completion_body(
             )
             from app.core.metrics import LLM_CALLS
 
-            LLM_CALLS.labels(alias=candidate, outcome="ok").inc()
+            LLM_CALLS.labels(alias=entry.provider, outcome="ok").inc()
             return content
 
     if not models_tried and models_skipped_cooldown:
-        wait = max((_cooldown_remaining(m) for m in chain), default=_COOLDOWN_S)
+        wait = max((_cooldown_remaining(k) for k in skipped_keys), default=_COOLDOWN_S)
         wait = min(max(wait, 8.0), _COOLDOWN_MAX_S)
         skipped_causes = [
-            _model_cooldown_cause.get(m, LLMCause.overloaded.value) for m in models_skipped_cooldown
+            _model_cooldown_cause.get(k, LLMCause.overloaded.value) for k in skipped_keys
         ]
         if LLMCause.rate_limited.value in skipped_causes:
             preferred = LLMCause.rate_limited
@@ -516,7 +575,7 @@ _REASONING_PROVIDERS = ("gemini", "openrouter")
 
 def generation_params(model: str, max_tokens: int | None) -> dict:
     """Provider-specific token cap and reasoning controls for one deployment."""
-    provider = provider_for_model(model)
+    provider = provider_of(model)
     params: dict = {}
     if max_tokens is not None:
         headroom = _REASONING_HEADROOM if provider in _REASONING_PROVIDERS else 0
@@ -541,13 +600,16 @@ async def _chat_once(
     max_attempts: int,
     max_tokens: int | None = None,
     api_key: str | None = None,
+    api_base: str | None = None,
 ) -> str:
     settings = get_settings()
     payload: dict = {"model": model, "messages": messages}
-    # Per-request key for DB-backed credentials. The proxy Authorization header
-    # still carries LITELLM_MASTER_KEY — unchanged for env-backed traffic.
+    # Per-request credentials from the resolved entry. The proxy Authorization header
+    # still carries LITELLM_MASTER_KEY.
     if api_key:
         payload["api_key"] = api_key
+    if api_base:
+        payload["api_base"] = api_base
     if temperature is not None:
         payload["temperature"] = temperature
     if response_format is not None:
@@ -689,7 +751,7 @@ async def _chat_once(
         )
         from app.core.metrics import LLM_CALLS
 
-        LLM_CALLS.labels(alias=model, outcome="error").inc()
+        LLM_CALLS.labels(alias=provider_of(model) or model, outcome="error").inc()
         raise err
 
     latency_ms = int((time.monotonic() - started) * 1000)
@@ -747,7 +809,7 @@ async def _chat_once(
         )
     from app.core.metrics import LLM_CALLS
 
-    LLM_CALLS.labels(alias=model, outcome="ok").inc()
+    LLM_CALLS.labels(alias=provider_of(model) or model, outcome="ok").inc()
     return content
 
 
@@ -759,12 +821,15 @@ async def chat_completion(
     mongo_db: AsyncIOMotorDatabase | None = None,
     request_id: str | None = None,
     temperature: float | None = None,
-    response_format: dict | None = None,
+    response_format: ResponseFormat = None,
     meta: dict | None = None,
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
     user_id: UUID | None = None,
+    purpose: Purpose = "default",
+    start_index: int = 0,
+    entries: list[ResolvedEntry] | None = None,
 ) -> str:
     """Gateway span around the completion. Attributes: alias, profile, latency, outcome."""
     from app.core.tracing import span
@@ -787,6 +852,9 @@ async def chat_completion(
                 max_tokens=max_tokens,
                 timeout_s=timeout_s,
                 user_id=user_id,
+                purpose=purpose,
+                start_index=start_index,
+                entries=entries,
             )
         except Exception:
             outcome = "error"
@@ -799,52 +867,51 @@ async def chat_completion(
                 current.set_attribute("latency", int((time.monotonic() - started) * 1000))
 
 
-def embeddings_available(model: str | None = None) -> bool:
-    """True when the embedding alias can actually be served.
+async def embeddings_available(user_id: UUID | None = None) -> bool:
+    """True when an embedding model with a usable key can serve this caller.
 
-    Mock mode always can. A registered alias is servable only when the provider
-    registry has it enabled (its ``requires_env`` keys are set), so callers skip
-    embedding instead of sending requests the proxy is certain to reject. An
-    unregistered raw model name is left for the proxy to decide.
+    Mock mode always can. Otherwise the admin-chosen embedding model needs the
+    owner's key, or the admin key when the owner may use it (``user_id=None`` is the
+    system / admin route), so callers skip embedding instead of sending requests that
+    are certain to be rejected.
     """
-    alias = model or get_settings().embedding_model
     from app.gateway.mock import mock_mode_enabled
 
-    if mock_mode_enabled(alias):
+    if mock_mode_enabled("embedding"):
         return True
-    from app.llm.providers import enabled_aliases, get_alias
-
-    try:
-        get_alias(alias)
-    except KeyError:
-        return True
-    return alias in set(enabled_aliases())
+    return await resolve_embedding(user_id) is not None
 
 
 async def embedding_completion(
     texts: list[str],
-    model: str | None = None,
+    *,
+    user_id: UUID | None = None,
 ) -> list[list[float]]:
-    """Embed via the LiteLLM `embedding` alias. Mock mode never leaves the process."""
+    """Embed with the admin-chosen embedding model. Mock mode never leaves the process."""
     if not texts:
         return []
     settings = get_settings()
-    alias = model or settings.embedding_model
     from app.gateway.mock import mock_embedding, mock_mode_enabled
 
-    if mock_mode_enabled(alias):
+    if mock_mode_enabled("embedding"):
         dim = settings.embedding_dim
         return [await mock_embedding(text, dim) for text in texts]
-    if not embeddings_available(alias):
+    entry = await resolve_embedding(user_id)
+    if entry is None:
         raise LLMGatewayError(
-            f"embedding alias not configured: {alias}",
+            "embedding model not configured",
             cause=LLMCause.auth_failed,
-            model=alias,
+            model="embedding",
         )
+    payload: dict = {"model": entry.litellm_model, "input": texts}
+    if entry.api_key:
+        payload["api_key"] = entry.api_key
+    if entry.api_base:
+        payload["api_base"] = entry.api_base
     client = await get_http_client()
     resp = await client.post(
         f"{settings.litellm_url.rstrip('/')}/v1/embeddings",
-        json={"model": alias, "input": texts},
+        json=payload,
         headers={"Authorization": f"Bearer {settings.litellm_master_key}"},
         timeout=10.0,
     )
@@ -852,7 +919,9 @@ async def embedding_completion(
     data = resp.json()
     rows = data.get("data") if isinstance(data, dict) else None
     if not isinstance(rows, list):
-        raise LLMGatewayError("malformed embeddings", cause=LLMCause.unknown, model=alias)
+        raise LLMGatewayError(
+            "malformed embeddings", cause=LLMCause.unknown, model=entry.litellm_model
+        )
     ordered = sorted(rows, key=lambda row: row.get("index", 0))
     return [list(row["embedding"]) for row in ordered]
 

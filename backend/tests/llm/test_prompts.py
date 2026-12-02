@@ -58,9 +58,10 @@ def test_default_profile_snapshot_question_quality():
     ).read_text(encoding="utf-8")
 
 
-def test_compact_profile_changes_text():
+def test_compact_profile_changes_text(monkeypatch):
     default = render_prompt("interviewer", "interview-chat").system
-    compact = render_prompt("interviewer", "interview-chat-openrouter").system
+    monkeypatch.setenv("PROMPT_PROFILE_INTERVIEW_CHAT", "compact")
+    compact = render_prompt("interviewer", "interview-chat").system
     assert compact != default
     assert "Be concise." in compact
     assert "Return only JSON." in compact

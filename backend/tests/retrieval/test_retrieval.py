@@ -131,7 +131,7 @@ async def test_null_store_when_no_embedding_provider(monkeypatch):
     assert isinstance(store, NullStore)
 
 
-async def test_embedding_completion_refuses_disabled_alias(monkeypatch):
+async def test_embedding_completion_refuses_without_a_configured_model(monkeypatch):
     from app.gateway.llm import LLMCause, LLMGatewayError, embedding_completion
 
     monkeypatch.setenv("LLM_MODE", "live")
@@ -141,9 +141,8 @@ async def test_embedding_completion_refuses_disabled_alias(monkeypatch):
     assert info.value.cause == LLMCause.auth_failed
 
 
-def test_embeddings_available_in_mock_mode(monkeypatch):
+async def test_embeddings_available_in_mock_mode(monkeypatch):
     from app.retrieval import embeddings_available
 
     monkeypatch.setenv("LLM_MODE", "mock")
-    monkeypatch.setenv("GEMINI_API_KEY", "")
-    assert embeddings_available()
+    assert await embeddings_available()

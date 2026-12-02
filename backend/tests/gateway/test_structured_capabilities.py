@@ -1,4 +1,4 @@
-"""Structured output follows the alias capabilities."""
+"""Structured output follows the capabilities of the resolved model."""
 
 import json
 
@@ -6,8 +6,9 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
+from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.structured import response_format_for, structured_completion
-from app.llm.providers import get_alias
+from tests.llm_stub import entry, stub_resolved_chain
 
 
 class Out(BaseModel):
@@ -19,30 +20,38 @@ def _body(content: str):
     return {"choices": [{"message": {"content": content}}]}
 
 
-def test_groq_uses_json_schema():
-    spec = get_alias("structured-json")
-    fmt = response_format_for(spec, Out, repair_mode=False)
-    assert fmt is not None
-    assert fmt["type"] == "json_schema"
-    assert "reply" in json.dumps(fmt)
+def test_known_models_use_json_schema():
+    for model in ("groq/openai/gpt-oss-120b", "gemini/gemini-flash-latest"):
+        fmt = response_format_for(model, Out, repair_mode=False)
+        assert fmt is not None
+        assert fmt["type"] == "json_schema"
+        assert "reply" in json.dumps(fmt)
 
 
-def test_openrouter_uses_json_object():
-    spec = get_alias("structured-json-openrouter")
-    fmt = response_format_for(spec, Out, repair_mode=False)
-    assert fmt == {"type": "json_object"}
+def test_unknown_models_use_json_mode_without_schema():
+    for model in ("openrouter/meta-llama/llama-3.3-70b-instruct", "nim/x/y", "openai/llama3.1:8b"):
+        assert response_format_for(model, Out, repair_mode=False) == {"type": "json_object"}
 
 
 def test_repair_mode_forces_prompt_only():
-    spec = get_alias("structured-json")
-    assert response_format_for(spec, Out, repair_mode=True) is None
+    assert response_format_for("groq/openai/gpt-oss-120b", Out, repair_mode=True) is None
+
+
+def test_capabilities_lookup():
+    assert capabilities_for("gemini/anything").json_schema is True
+    unknown = capabilities_for("somewhere/model")
+    assert (unknown.json_mode, unknown.json_schema, unknown.timeout_s) == (True, False, None)
+    assert provider_of("openai/llama3.1:8b") == "local"
+    assert provider_of("nim/nvidia/x") == "nim"
+    assert provider_of("plain") is None
 
 
 @pytest.mark.asyncio
-async def test_local_uses_prompt_only_and_parses_prose_wrapped_json(monkeypatch):
-    monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
-    monkeypatch.setenv("LOCAL_LLM_MODEL", "llama3.1:8b")
+async def test_local_model_gets_json_mode_and_parses_prose_wrapped_json(monkeypatch):
     monkeypatch.setenv("LLM_MODE", "live")
+    stub_resolved_chain(
+        monkeypatch, entry("local", "llama3.1:8b", key=None, api_base="http://127.0.0.1:11434/v1")
+    )
     seen: dict = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -56,12 +65,12 @@ async def test_local_uses_prompt_only_and_parses_prose_wrapped_json(monkeypatch)
             system="Be brief.",
             user_payload={"q": 1},
             schema=Out,
-            model="structured-json-local",
             max_attempts=1,
         )
     assert out.reply == "kept"
     assert out.count == 4
-    assert seen["body"].get("response_format") is None
+    assert seen["body"]["response_format"] == {"type": "json_object"}
+    assert seen["body"]["api_base"] == "http://127.0.0.1:11434/v1"
+    assert "api_key" not in seen["body"]
     system = seen["body"]["messages"][0]["content"]
-    assert "Return only JSON" in system
     assert "reply" in system

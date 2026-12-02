@@ -10,11 +10,11 @@ import yaml
 
 from app.evals._scoring import hire_calibration_accuracy, score_turns
 from app.evals.contracts import CandidateScript, EvalRun, zero_scores
+from app.gateway.llm import CALL_PROFILES
 from app.gateway.mock import MockMatch, mock_mode_enabled, register_mock_response
 from app.interview.agenda import build_agenda
 from app.interview.concept_graph.contracts import ConceptGraph, ConceptNode
 from app.interview.turn_engine import run_explorative_turn
-from app.llm.providers import get_alias
 
 _PROFILE_DIR = Path(__file__).resolve().parents[1] / "llm" / "prompts" / "profiles"
 
@@ -88,11 +88,9 @@ def _graph() -> ConceptGraph:
 
 
 def _known_alias(alias: str) -> str | None:
-    try:
-        get_alias(alias)
-    except KeyError:
-        return f"unknown alias: {alias}"
-    return None
+    if alias in CALL_PROFILES or alias.startswith("mock"):
+        return None
+    return f"unknown alias: {alias}"
 
 
 def _known_profile(profile: str) -> str | None:

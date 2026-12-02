@@ -47,7 +47,7 @@ async def _reachable(url: str) -> bool:
 async def get_store() -> QdrantStore | NullStore:
     if not is_enabled(Flag.QDRANT_RETRIEVAL):
         return NullStore()
-    if not embeddings_available():
+    if not await embeddings_available():
         # No embedding provider configured: vectors cannot be built or queried,
         # so degrade to empty results like an unreachable Qdrant.
         return NullStore()

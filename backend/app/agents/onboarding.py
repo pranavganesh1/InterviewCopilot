@@ -1902,6 +1902,7 @@ async def run_onboarding_turn(
         timeout_s=18.0,
         repair_attempts=1,
         user_id=caller_user_id,
+        purpose="onboarding",
     )
     log.info(
         "onboarding_llm_timing",

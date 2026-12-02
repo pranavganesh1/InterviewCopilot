@@ -122,6 +122,7 @@ async def _ask_model(run: DeepDiveRun, message: str, item, facet: Facet) -> Deep
             meta={"agent": "onboarding"},
             user_id=uuid.UUID(run.user_id) if run.user_id else None,
             max_attempts=1,
+            purpose="onboarding",
         )
 
     async def _fallback() -> DeepDiveReply:

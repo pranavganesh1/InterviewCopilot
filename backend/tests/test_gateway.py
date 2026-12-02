@@ -13,6 +13,19 @@ from app.gateway.llm import (
     gateway_error_detail,
 )
 from app.gateway.structured import gemini_safe_schema, parse_json_content
+from tests.llm_stub import GROQ_MODEL, entry, stub_resolved_chain
+
+GEMINI_MODEL = "gemini/gemini-flash-latest"
+
+
+@pytest.fixture(autouse=True)
+def _two_route_chain(monkeypatch):
+    """Groq first, Gemini second, both on admin keys (shared per-model cooldown scope)."""
+    stub_resolved_chain(
+        monkeypatch,
+        entry("groq", key="groq-key", source="admin"),
+        entry("gemini", "gemini-flash-latest", key="gem-key", source="admin"),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +89,7 @@ async def test_chat_completion_returns_content_and_logs():
     log = await mongo_db.llm_call_logs.find_one({"request_id": "req-1"})
     assert log is not None
     assert log["total_tokens"] == 7
-    assert log["model"] == "interview-chat"
+    assert log["model"] == GROQ_MODEL
 
 
 @pytest.mark.asyncio
@@ -86,7 +99,7 @@ async def test_explicit_timeout_gives_primary_longer_than_default_cap(monkeypatc
 
     async def fake_once(client, *, timeout_s, model, **kwargs):
         seen_timeouts.append(timeout_s)
-        if model == "structured-json":
+        if model == GROQ_MODEL:
             raise LLMGatewayError("timeout: structured-json", cause=LLMCause.timeout, model=model)
         return '{"ok": true}'
 
@@ -124,7 +137,7 @@ async def test_schema_rejected_does_not_burn_fallbacks():
                 max_attempts=1,
             )
     assert ei.value.cause == LLMCause.schema_rejected
-    assert seen == ["structured-json"]
+    assert seen == [GROQ_MODEL]
 
 
 @pytest.mark.asyncio
@@ -134,7 +147,7 @@ async def test_primary_failure_uses_fallback_model():
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen.append(body["model"])
-        if body["model"] == "structured-json":
+        if body["model"] == GROQ_MODEL:
             return httpx.Response(503, json={"error": "quota"})
         return httpx.Response(
             200,
@@ -176,8 +189,8 @@ async def test_primary_failure_uses_fallback_model():
         )
     assert isinstance(result, AnswerEvaluation)
     assert result.coverage == "partial"
-    assert seen == ["structured-json", "structured-json-gemini"]
-    assert llm_model_used.get() == "structured-json-gemini"
+    assert seen == [GROQ_MODEL, GEMINI_MODEL]
+    assert llm_model_used.get() == GEMINI_MODEL
 
 
 @pytest.mark.asyncio
@@ -210,7 +223,7 @@ async def test_rate_limited_surfaces_retry_after_and_cause():
         with pytest.raises(LLMGatewayError) as ei:
             await chat_completion(
                 client,
-                model="structured-json-gemini",
+                model="structured-json",
                 messages=[{"role": "user", "content": "hi"}],
                 max_attempts=1,
             )
@@ -227,7 +240,7 @@ async def test_rate_limited_falls_back_then_succeeds():
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen.append(body["model"])
-        if body["model"] == "structured-json":
+        if body["model"] == GROQ_MODEL:
             return httpx.Response(
                 429,
                 headers={"Retry-After": "30"},
@@ -249,8 +262,8 @@ async def test_rate_limited_falls_back_then_succeeds():
             max_attempts=1,
         )
     assert content == "ok"
-    assert seen[0] == "structured-json"
-    assert seen[1] == "structured-json-gemini"
+    assert seen[0] == GROQ_MODEL
+    assert seen[1] == GEMINI_MODEL
 
 
 @pytest.mark.asyncio
@@ -278,8 +291,8 @@ async def test_second_rate_limit_stops_before_third_provider():
     assert ei.value.cause == LLMCause.rate_limited
     assert ei.value.retry_after_seconds == 15.0
     # Primary + one Gemini fallback; second 429 stops the chain (no NIM).
-    assert seen == ["structured-json", "structured-json-gemini"]
-    assert "structured-json-nim" not in seen
+    assert seen == [GROQ_MODEL, GEMINI_MODEL]
+    assert len(seen) == 2
 
 
 def test_gateway_error_detail_is_customer_safe():
@@ -347,7 +360,7 @@ async def test_cooldown_skips_failing_deployment_next_request():
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen.append(body["model"])
-        if body["model"] == "structured-json":
+        if body["model"] == GROQ_MODEL:
             return httpx.Response(429, json={"error": {"code": "RESOURCE_EXHAUSTED"}})
         return httpx.Response(
             200,
@@ -372,8 +385,8 @@ async def test_cooldown_skips_failing_deployment_next_request():
             max_attempts=1,
         )
     # Second request should skip cooled-down primary.
-    assert "structured-json" not in seen
-    assert seen[0] == "structured-json-gemini"
+    assert GROQ_MODEL not in seen
+    assert seen[0] == GEMINI_MODEL
 
 
 @pytest.mark.asyncio
@@ -381,7 +394,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_timeout(monkeypat
     """Primary timeout must not re-hit Gemini while it is already overload-cooling."""
     from app.gateway import llm as llm_mod
 
-    llm_mod._set_cooldown("structured-json-gemini", 20.0, cause=LLMCause.overloaded.value)
+    llm_mod._set_cooldown(GEMINI_MODEL, 20.0, cause=LLMCause.overloaded.value)
     seen: list[str] = []
 
     async def fake_once(client, *, timeout_s, model, **kwargs):
@@ -396,7 +409,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_timeout(monkeypat
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
-    assert seen == ["structured-json"]
+    assert seen == [GROQ_MODEL]
     assert ei.value.cause == LLMCause.timeout
 
 
@@ -404,7 +417,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_timeout(monkeypat
 async def test_skips_gemini_on_overload_cooldown_after_primary_429(monkeypatch):
     from app.gateway import llm as llm_mod
 
-    llm_mod._set_cooldown("structured-json-gemini", 20.0, cause=LLMCause.overloaded.value)
+    llm_mod._set_cooldown(GEMINI_MODEL, 20.0, cause=LLMCause.overloaded.value)
     seen: list[str] = []
 
     async def fake_once(client, *, timeout_s, model, **kwargs):
@@ -425,7 +438,7 @@ async def test_skips_gemini_on_overload_cooldown_after_primary_429(monkeypatch):
             messages=[{"role": "user", "content": "hi"}],
             max_attempts=1,
         )
-    assert seen == ["structured-json"]
+    assert seen == [GROQ_MODEL]
     assert ei.value.cause == LLMCause.rate_limited
     assert ei.value.retry_after_seconds == 30.0
 
@@ -435,8 +448,8 @@ async def test_entire_chain_cooling_fails_fast_without_bypass(monkeypatch):
     """Do not bypass cooldowns when every deployment is cooling — that hammered Gemini."""
     from app.gateway import llm as llm_mod
 
-    llm_mod._set_cooldown("structured-json", 25.0, cause=LLMCause.rate_limited.value)
-    llm_mod._set_cooldown("structured-json-gemini", 25.0, cause=LLMCause.overloaded.value)
+    llm_mod._set_cooldown(GROQ_MODEL, 25.0, cause=LLMCause.rate_limited.value)
+    llm_mod._set_cooldown(GEMINI_MODEL, 25.0, cause=LLMCause.overloaded.value)
     seen: list[str] = []
 
     async def fake_once(client, *, timeout_s, model, **kwargs):
@@ -467,7 +480,7 @@ async def test_second_request_does_not_bypass_gemini_after_overload():
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen.append(body["model"])
-        if body["model"] == "structured-json":
+        if body["model"] == GROQ_MODEL:
             return httpx.Response(
                 429,
                 headers={"Retry-After": "30"},
@@ -484,7 +497,7 @@ async def test_second_request_does_not_bypass_gemini_after_overload():
                 max_attempts=1,
             )
         assert first.value.cause == LLMCause.rate_limited
-        assert seen == ["structured-json", "structured-json-gemini"]
+        assert seen == [GROQ_MODEL, GEMINI_MODEL]
         seen.clear()
         with pytest.raises(LLMGatewayError) as second:
             await chat_completion(
@@ -518,7 +531,7 @@ async def test_overloaded_and_model_not_found_causes():
             with pytest.raises(LLMGatewayError) as ei:
                 await chat_completion(
                     client,
-                    model="structured-json-gemini",
+                    model="structured-json",
                     messages=[{"role": "user", "content": "hi"}],
                     max_attempts=1,
                 )

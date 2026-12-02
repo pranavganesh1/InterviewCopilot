@@ -1,4 +1,4 @@
-"""Daily cost counter. Degrade to cheap models, then block new work."""
+"""Daily cost counter. Degrade to the last entry of the order, then block new work."""
 
 from datetime import UTC, datetime
 from typing import Literal
@@ -7,7 +7,6 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.llm.providers import enabled_aliases, get_alias
 
 log = get_logger(__name__)
 
@@ -63,37 +62,18 @@ async def budget_state(user_id: str, mongo_db: AsyncIOMotorDatabase | None = Non
     return "ok"
 
 
-def apply_budget(chain: list[str], state: BudgetName) -> list[str]:
+def apply_budget[T](entries: list[T], state: BudgetName) -> list[T]:
+    """Spend control over the caller's ordered routes.
+
+    ``degrade`` keeps only the last enabled entry: the order's budget fallback, which
+    the admin is told to put the cheapest model on. ``exhausted`` raises so API entry
+    points can refuse new work.
+    """
     if state == "exhausted":
         raise BudgetExhausted("daily_limit_reached")
-    if state != "degrade":
-        return list(chain)
-    enabled = set(enabled_aliases())
-    cheap = []
-    for alias in chain:
-        try:
-            spec = get_alias(alias)
-        except KeyError:
-            continue
-        if spec.alias in enabled and spec.capabilities.tier in {"cheap", "local"}:
-            cheap.append(alias)
-    return cheap or list(chain)
-
-
-def cheapest_alias(chain: list[str]) -> str | None:
-    """Used so an in-progress interview keeps going on the cheapest enabled alias."""
-    ranked: list[tuple[int, str]] = []
-    order = {"local": 0, "cheap": 1, "standard": 2, "premium": 3}
-    for alias in chain:
-        try:
-            spec = get_alias(alias)
-        except KeyError:
-            continue
-        ranked.append((order.get(spec.capabilities.tier, 9), alias))
-    if not ranked:
-        return None
-    ranked.sort()
-    return ranked[0][1]
+    if state == "degrade" and entries:
+        return entries[-1:]
+    return list(entries)
 
 
 async def open_budget_incident(user_id: str, state: BudgetName) -> None:

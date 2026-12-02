@@ -4,19 +4,14 @@ import httpx
 import pytest
 
 from app.llm.budget import apply_budget, budget_state, open_budget_incident
-from app.llm.providers import get_alias
 from tests.interview.test_submit_atomic import _start
-
-
-def _keys(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "groq-test")
-    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+from tests.llm_stub import GROQ_MODEL, entry, stub_resolved_chain
 
 
 @pytest.mark.asyncio
 async def test_cost_recorded_per_call(monkeypatch):
     monkeypatch.setenv("LLM_MODE", "live")
+    stub_resolved_chain(monkeypatch)
     from mongomock_motor import AsyncMongoMockClient
 
     from app.gateway.llm import chat_completion, clear_model_cooldowns
@@ -42,21 +37,24 @@ async def test_cost_recorded_per_call(monkeypatch):
             meta={"user_id": "user-budget"},
             max_attempts=1,
         )
-    log = await mongo.llm_call_logs.find_one({"model": "interview-chat"})
+    log = await mongo.llm_call_logs.find_one({"model": GROQ_MODEL})
     assert log["estimated_cost_usd"] > 0
     usage = await mongo.usage_daily.find_one({"user_id": "user-budget"})
     assert usage["tokens_in"] == 1000
     assert usage["cost_usd"] > 0
 
 
-def test_degrade_switches_to_cheap_chain(monkeypatch):
-    _keys(monkeypatch)
-    chain = apply_budget(
-        ["interview-chat-gemini", "interview-chat-openrouter", "interview-chat"],
-        "degrade",
-    )
-    assert chain == ["interview-chat"]
-    assert get_alias(chain[0]).capabilities.tier == "cheap"
+def test_degrade_keeps_only_the_last_entry():
+    chain = [entry("gemini", "g"), entry("openrouter", "o"), entry("groq", "r")]
+    assert apply_budget(chain, "degrade") == [chain[-1]]
+    assert apply_budget(chain, "ok") == chain
+
+
+def test_exhausted_raises():
+    from app.llm.budget import BudgetExhausted
+
+    with pytest.raises(BudgetExhausted):
+        apply_budget([entry()], "exhausted")
 
 
 @pytest.mark.asyncio

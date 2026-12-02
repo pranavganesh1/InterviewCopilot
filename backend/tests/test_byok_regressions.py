@@ -78,8 +78,7 @@ def test_brief_tolerates_null_optional_fields():
 @pytest.mark.parametrize(
     ("model", "expected_tokens", "effort"),
     [
-        ("structured-json", 100, None),
-        ("structured-json-gemini", 4196, "low"),
+        ("groq/openai/gpt-oss-120b", 100, None),
         ("gemini/gemini-3.5-flash", 4196, "low"),
         ("openrouter/nvidia/nemotron-3-ultra-550b-a55b:free", 4196, None),
     ],

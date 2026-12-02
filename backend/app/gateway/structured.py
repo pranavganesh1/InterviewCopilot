@@ -8,7 +8,9 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, ValidationError
 
 from app.core.logging import get_logger
+from app.gateway._capabilities import capabilities_for, provider_of
 from app.gateway.llm import LLMCause, LLMGatewayError, chat_completion, get_http_client
+from app.llm_access import Purpose, resolve_chain
 
 log = get_logger(__name__)
 
@@ -60,14 +62,20 @@ def gemini_safe_schema(schema: dict) -> dict:
     return _walk(copy.deepcopy(schema))  # type: ignore[return-value]
 
 
-def response_format_for(spec, schema: type[BaseModel], repair_mode: bool) -> dict | None:
-    """json_schema, json_object, or None (prompt-only) from the alias capabilities."""
-    caps = spec.capabilities
+def response_format_for(
+    litellm_model: str | None, schema: type[BaseModel], repair_mode: bool
+) -> dict | None:
+    """json_schema, json_object, or None (prompt-only) for one resolved model.
+
+    Known models (see ``_capabilities``) get a JSON schema; any other model gets JSON
+    mode without schema enforcement. Repair mode is always prompt-only.
+    """
+    caps = capabilities_for(litellm_model)
     if repair_mode or (not caps.json_schema and not caps.json_mode):
         return None
     if caps.json_schema:
         raw = schema.model_json_schema()
-        if spec.provider == "gemini":
+        if provider_of(litellm_model) == "gemini":
             raw = gemini_safe_schema(raw)
         return {
             "type": "json_schema",
@@ -119,6 +127,7 @@ async def structured_completion(
     repair_attempts: int = 2,
     ctx: object | None = None,
     user_id: UUID | None = None,
+    purpose: Purpose = "default",
 ) -> BaseModel:
     """Ask for JSON, validate against schema, repair once, then give up.
 
@@ -126,31 +135,29 @@ async def structured_completion(
     the model cannot produce schema-valid JSON. Repair calls use max_attempts=1
     so a formatting miss does not fan out across the full fallback chain twice.
     """
-    http = client or await get_http_client()
-    if ctx is not None:
-        from app.gateway.chains import model_for
+    from app.gateway.mock import mock_mode_enabled
 
-        model = model_for(model, int(getattr(ctx, "model_index", 0) or 0))
+    http = client or await get_http_client()
+    start_index = 0
+    if ctx is not None:
+        # The resilience ladder escalates down the caller's model order.
+        start_index = int(getattr(ctx, "model_index", 0) or 0)
         if getattr(ctx, "repair_mode", False):
             repair_attempts = max(int(repair_attempts), 2)
             system = f"{system}\nRepair mode: return only schema-valid JSON. No markdown fences."
-    from app.llm.providers import get_alias
-
-    try:
-        spec = get_alias(model)
-    except KeyError:
-        spec = None
     repair = bool(getattr(ctx, "repair_mode", False)) if ctx is not None else False
-    raw_schema = schema.model_json_schema()
-    shown = (
-        gemini_safe_schema(raw_schema)
-        if spec is not None and spec.provider == "gemini"
-        else raw_schema
+    # Resolve once: the first route decides the prompt's schema style, and the same
+    # entries are reused by every attempt (and by the gateway) so there is no second lookup.
+    entries = None if mock_mode_enabled(model) else await resolve_chain(user_id, purpose=purpose)
+    first_model = (
+        entries[min(max(start_index, 0), len(entries) - 1)].litellm_model if entries else None
     )
+    raw_schema = schema.model_json_schema()
+    shown = gemini_safe_schema(raw_schema) if provider_of(first_model) == "gemini" else raw_schema
     schema_json = json.dumps(shown, separators=(",", ":"))
     reminder = (
         "Return only JSON."
-        if spec is None or response_format_for(spec, schema, repair) is None
+        if response_format_for(first_model, schema, repair) is None
         else "Respond with ONLY valid JSON matching this JSON schema."
     )
     messages: list[dict] = [
@@ -165,10 +172,11 @@ async def structured_completion(
     repairs = max(1, min(int(repair_attempts), 2))
 
     for attempt in range(repairs):
-        if spec is None:
-            response_format: dict | None = None if used_plain_json else {"type": "json_object"}
-        else:
-            response_format = response_format_for(spec, schema, repair or used_plain_json)
+        plain = repair or used_plain_json
+
+        def response_format(litellm_model: str, plain: bool = plain) -> dict | None:
+            return response_format_for(litellm_model, schema, plain)
+
         # First try may use caller's max_attempts; repair tries once on primary chain.
         attempt_budget = max_attempts if attempt == 0 else 1
         try:
@@ -185,6 +193,9 @@ async def structured_completion(
                 max_tokens=max_tokens,
                 timeout_s=timeout_s,
                 user_id=user_id,
+                purpose=purpose,
+                start_index=start_index,
+                entries=entries,
             )
         except LLMGatewayError as exc:
             if exc.cause == LLMCause.schema_rejected and not used_plain_json:
