@@ -69,7 +69,7 @@
 
 **Detectors (pure, deterministic; combined with LLM tags by OR):** `no_example` (answer ≥ 40 words, no "for example|e.g.|for instance|in my project|when I|we built" and no digits), `no_complexity` (coding/DSA question and no `O(` / "complexity" / "time|space"), `rambling` (> 250 words and coverage ≤ partial), `hedging` (≥ 3 of "I think|maybe|probably|not sure|I guess" per 100 words). `opportunities` counts turns where the pattern was applicable (e.g. `no_complexity` only on coding turns).
 
-- [ ] Steps: failing tests (detector parametrized cases; `test_aggregate_rates_and_threshold`; report includes habits; Playwright section rendered) → implement → PASS → commit `feat(patterns): answer-pattern coaching across sessions`.
+- [x] Steps: failing tests (detector parametrized cases; `test_aggregate_rates_and_threshold`; report includes habits; Playwright section rendered) → implement → PASS → commit `feat(patterns): answer-pattern coaching across sessions`.
 
 ### Task 4: Spaced revision
 

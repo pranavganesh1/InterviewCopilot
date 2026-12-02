@@ -259,7 +259,11 @@ async def get_report_for_session(db: AsyncSession, user_id, session_id) -> dict 
     ).scalar_one_or_none()
     if report is None:
         return None
-    return _report_dict(report)
+    payload = _report_dict(report)
+    from app.interview.answer_patterns import habits_for_user
+
+    payload["habits"] = await habits_for_user(db, user_id)
+    return payload
 
 
 async def get_progression_for_track(db: AsyncSession, user_id, track_id) -> dict | None:

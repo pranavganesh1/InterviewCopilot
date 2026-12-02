@@ -25,6 +25,9 @@ async def on_session_completed(db, session, *, mongo_db) -> None:
     try:
         await _write_metrics(db, session, signal, graph)
         await _roll_mastery(db, session, graph, states)
+        from app.interview.answer_patterns import persist_session_patterns
+
+        await persist_session_patterns(db, session)
     except Exception as exc:
         with contextlib.suppress(Exception):
             await record_incident(

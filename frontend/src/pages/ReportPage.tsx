@@ -8,6 +8,7 @@ import {
   nextReportPollInterval,
 } from "../lib/feedbackStatus";
 import Badge from "../components/ui/Badge";
+import { HabitsPanel } from "../features/answer-patterns/HabitsPanel";
 import { GuidedSummaryPanel } from "../features/guided-summary";
 import DiagnosticSection from "../components/DiagnosticSection";
 import StartInterviewModal from "../components/StartInterviewModal";
@@ -191,6 +192,7 @@ export default function ReportPage() {
       </div>
 
       {sessionId && <GuidedSummaryPanel sessionId={sessionId} />}
+      <HabitsPanel habits={data.habits} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-line bg-surface p-4 text-center shadow-card sm:col-span-2 lg:col-span-1">

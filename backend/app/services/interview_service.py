@@ -1096,6 +1096,7 @@ async def submit_answer(
     if isinstance(explorative, dict):
         detail["concept_updates"] = explorative.get("concept_updates") or []
         detail["llm"] = explorative.get("llm") or {}
+        detail["answer_tags"] = list(explorative.get("answer_tags") or [])
     if knowledge:
         detail["knowledge_state"] = knowledge
     opts_now = probe_service.session_opts_from_plan(getattr(session, "question_plan", None))

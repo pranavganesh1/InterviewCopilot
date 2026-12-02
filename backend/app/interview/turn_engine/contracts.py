@@ -25,6 +25,17 @@ class ExplorativeDecision(TurnDecision):
     concept_updates: list[ConceptUpdate] = Field(default_factory=list)
     vague: bool = False
     press_reason: str = ""
+    answer_tags: list[
+        Literal[
+            "no_example",
+            "no_tradeoff",
+            "no_complexity",
+            "rambling",
+            "hedging",
+            "jargon_without_explanation",
+            "strong_structure",
+        ]
+    ] = Field(default_factory=list)
 
     def legacy_decision(self) -> str:
         return _LEGACY.get(self.move, "follow_up")

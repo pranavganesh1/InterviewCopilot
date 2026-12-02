@@ -217,6 +217,7 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
                 "ladder_level": result.ladder_level,
                 "schema_version": "explorative_turn@1",
             },
+            "answer_tags": result.trace.get("answer_tags") or [],
         },
     )
     return decision

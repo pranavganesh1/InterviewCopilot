@@ -41,6 +41,8 @@ NEW_MODULES = [
     "app/interview/coding",
     "app/streaming",
     "app/evals",
+    "app/interview/answer_patterns",
+    "app/interview/answer_patterns/detectors",
 ]
 
 

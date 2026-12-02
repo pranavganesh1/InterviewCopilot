@@ -231,6 +231,7 @@ async def run_explorative_turn(
         "confidence_after": new_states.get(node.id).confidence if node.id in new_states else 0,
         "policy_changes": policy_changes,
         "schema_version": "explorative_turn@1",
+        "answer_tags": list(getattr(proposed, "answer_tags", None) or []),
     }
     try:
         await write_trace(mongo_db, trace)

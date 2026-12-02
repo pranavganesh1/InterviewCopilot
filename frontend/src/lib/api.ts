@@ -857,6 +857,12 @@ export interface Report {
   questions_attempted?: number;
   max_turns?: number;
   created_at: string;
+  habits?: {
+    pattern: string;
+    occurrences: number;
+    opportunities: number;
+    rate: number;
+  }[];
 }
 
 // ---------- admin (M11) ----------
