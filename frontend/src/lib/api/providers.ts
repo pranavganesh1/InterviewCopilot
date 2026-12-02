@@ -1,7 +1,7 @@
 import { api } from "./client";
 
 /** Provider ids from the P1 catalog — authoritative for API paths. */
-export type ProviderId = "groq" | "gemini" | "openrouter" | "nim";
+export type ProviderId = "groq" | "gemini" | "openrouter" | "nim" | "local";
 
 export interface ProviderMeta {
   id: ProviderId;
@@ -41,12 +41,26 @@ export const PROVIDERS: readonly ProviderMeta[] = [
     keyPrefix: "nvapi-",
     docsUrl: "https://build.nvidia.com/settings/api-keys",
   },
+  {
+    id: "local",
+    name: "Local / OpenAI-compatible",
+    defaultAlias: "local/llama3.1:8b",
+    keyPrefix: "",
+    docsUrl: "https://ollama.com",
+  },
 ];
+
+/** Default model id (without the provider prefix) suggested for a provider. */
+export function defaultModelFor(provider: ProviderId): string {
+  const alias = PROVIDERS.find((p) => p.id === provider)?.defaultAlias ?? "";
+  return alias.includes("/") ? alias.slice(alias.indexOf("/") + 1) : alias;
+}
 
 /** Masked credential view — the API never sends a plaintext key. */
 export interface ProviderCredential {
   provider: string;
   key_hint: string;
+  base_url?: string | null;
   model_alias: string | null;
   enabled: boolean;
   created_at: string | null;
@@ -55,11 +69,15 @@ export interface ProviderCredential {
 
 export interface ProviderCredentialList {
   credentials: ProviderCredential[];
+  /** Decided by the backend: the providers this caller may save a credential for. */
+  configurable_providers?: ProviderId[];
 }
 
 export interface ProviderUpsert {
   /** Omit to keep the saved key. */
   api_key?: string;
+  /** Local provider only (admin). */
+  base_url?: string;
   model_alias?: string | null;
   enabled?: boolean;
 }
@@ -67,6 +85,7 @@ export interface ProviderUpsert {
 /** Test accepts a supplied key or, when omitted, the stored key. */
 export interface ProviderTestRequest {
   api_key?: string;
+  base_url?: string;
   model_alias?: string | null;
   enabled?: boolean;
 }
@@ -115,5 +134,90 @@ export const deleteMyProvider = (provider: ProviderId) =>
 export const testMyProvider = (provider: ProviderId, body: ProviderTestRequest) =>
   api<ProviderTestResult>(`/providers/me/${provider}/test`, {
     method: "POST",
+    body: JSON.stringify(body),
+  });
+
+// Model orders. Every flag here is decided by the backend; the UI only renders it.
+export interface OrderEntry {
+  provider: ProviderId;
+  model: string;
+  enabled: boolean;
+}
+
+export interface EmbeddingChoice {
+  provider: ProviderId;
+  model: string;
+}
+
+export interface UserOrderView {
+  entries: OrderEntry[];
+  uses_admin_default: boolean;
+  can_use_admin: boolean;
+  selectable_providers: ProviderId[];
+  has_usable_model: boolean;
+}
+
+export interface ReindexState {
+  status: "idle" | "pending" | "running" | "done" | "failed" | "skipped";
+  target: string | null;
+  stored: number;
+  attempts: number;
+  error: string | null;
+  updated_at: string | null;
+}
+
+export interface AdminOrderView {
+  entries: OrderEntry[];
+  embedding: EmbeddingChoice;
+  embedding_options: EmbeddingChoice[];
+  reindex: ReindexState;
+}
+
+export interface OrderEntryTest {
+  provider: ProviderId;
+  ok: boolean;
+  error: string | null;
+}
+
+export const getMyOrder = () => api<UserOrderView>("/providers/me/order");
+
+export const saveMyOrder = (entries: OrderEntry[]) =>
+  api<UserOrderView>("/providers/me/order", {
+    method: "PUT",
+    body: JSON.stringify({ entries }),
+  });
+
+export const testMyOrderEntry = (entry: OrderEntry) =>
+  api<OrderEntryTest>("/providers/me/order/test", {
+    method: "POST",
+    body: JSON.stringify(entry),
+  });
+
+export const getAdminOrder = () => api<AdminOrderView>("/admin/providers/order");
+
+export const saveAdminOrder = (entries: OrderEntry[], embedding: EmbeddingChoice) =>
+  api<AdminOrderView>("/admin/providers/order", {
+    method: "PUT",
+    body: JSON.stringify({ entries, embedding }),
+  });
+
+export const testAdminOrderEntry = (entry: OrderEntry) =>
+  api<OrderEntryTest>("/admin/providers/order/test", {
+    method: "POST",
+    body: JSON.stringify(entry),
+  });
+
+export const startReindex = () =>
+  api<ReindexState>("/admin/providers/reindex", { method: "POST" });
+
+export interface LlmSettings {
+  free_onboarding_enabled: boolean;
+}
+
+export const getLlmSettings = () => api<LlmSettings>("/admin/settings/llm");
+
+export const saveLlmSettings = (body: LlmSettings) =>
+  api<LlmSettings>("/admin/settings/llm", {
+    method: "PUT",
     body: JSON.stringify(body),
   });

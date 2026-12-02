@@ -69,6 +69,14 @@ export default function TrackCard({
                 Authoring brief…
               </span>
             )}
+            {t.recovery === "add_key" && (
+              <span
+                data-testid="track-needs-key"
+                className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+              >
+                Needs a key
+              </span>
+            )}
             {t.brief_status === "failed" && (
               <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
                 Brief failed
@@ -131,6 +139,14 @@ export default function TrackCard({
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/60 border-t-white" />
               Preparing Brief…
             </button>
+          ) : t.brief_status === "needs_key" ? (
+            <Link
+              to="/profile#ai-providers"
+              data-testid="track-add-key"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Add a key in Profile
+            </Link>
           ) : t.brief_status === "failed" ? (
             <button
               type="button"

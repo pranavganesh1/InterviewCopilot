@@ -1,3 +1,4 @@
+import { isLlmNotConfigured } from "../../components/llmNotConfigured";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -54,6 +55,12 @@ export function useStartInterviewController({
   const [focusWeak, setFocusWeak] = useState(initialFocusWeak);
   const [personaId, setPersonaId] = useState<PersonaId>(() => readStoredPersonaId());
   const [error, setError] = useState<string | null>(null);
+  // The backend says no model is configured: the modal links to Profile instead of retrying.
+  const [errorNeedsKey, setErrorNeedsKey] = useState(false);
+  const failWith = (err: unknown) => {
+    setError(friendly(err));
+    setErrorNeedsKey(isLlmNotConfigured(err));
+  };
   const [retry, setRetry] = useState<"start" | "finish" | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [finishId, setFinishId] = useState<string | null>(null);
@@ -179,7 +186,7 @@ export function useStartInterviewController({
     },
     onError: (err) => {
       setRetry("start");
-      setError(friendly(err));
+      failWith(err);
     },
     onSettled: () => {
       startLock.current = false;
@@ -201,7 +208,7 @@ export function useStartInterviewController({
       await openSession.refetch();
     },
     onError: (err) => {
-      setError(friendly(err));
+      failWith(err);
     },
   });
 
@@ -273,7 +280,7 @@ export function useStartInterviewController({
       navigate(`/tracks/${track!.id}/report/${id}`);
     } catch (err) {
       setRetry("finish");
-      setError(friendly(err));
+      failWith(err);
     } finally {
       setFinishing(false);
     }
@@ -317,6 +324,7 @@ export function useStartInterviewController({
     personaId,
     setPersonaId,
     error,
+    errorNeedsKey,
     retry,
     setFinishId,
     olderOpen,

@@ -8,7 +8,7 @@ export default function ProviderCards({ scope }: { scope: ProviderScope }) {
 
   // Feature flag off => backend 404: hide the whole surface cleanly.
   if (featureDisabled) return null;
-  if (list.isLoading) return <p className="text-sm text-stone-500">Loading providers…</p>;
+  if (list.isLoading) return <p className="text-sm text-ink-soft">Loading providers…</p>;
   if (list.isError)
     return (
       <p role="alert" className="text-sm text-red-600">
@@ -17,9 +17,14 @@ export default function ProviderCards({ scope }: { scope: ProviderScope }) {
     );
 
   const credentials = list.data?.credentials ?? [];
+  // The backend decides which providers this caller may configure (local is admin-only).
+  const configurable = list.data?.configurable_providers;
+  const shown = configurable
+    ? PROVIDERS.filter((provider) => configurable.includes(provider.id))
+    : PROVIDERS;
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      {PROVIDERS.map((provider) => {
+      {shown.map((provider) => {
         const credential = credentialByProvider(credentials, provider.id);
         return (
           <ProviderCard

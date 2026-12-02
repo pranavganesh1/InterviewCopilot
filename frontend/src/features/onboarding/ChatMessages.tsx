@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { isLlmNotConfigured } from "../../components/llmNotConfigured";
 import GoalDiscovery from "../../components/GoalDiscovery";
 import CoachAvatar, { TypingIndicator } from "./CoachAvatar";
 import { coachErrorCopy, isNearBottom, messageKey } from "./helpers";
@@ -200,6 +202,15 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
           className="ml-10 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
         >
           <p>{errorBanner || (coachError ? coachErrorCopy(coachError).text : "")}</p>
+          {isLlmNotConfigured(coachError) && (
+            <Link
+              to="/profile#ai-providers"
+              data-testid="onboarding-add-key"
+              className="mt-1 inline-block text-xs font-semibold text-accent-ink underline"
+            >
+              Add a key in Profile
+            </Link>
+          )}
           {retryCountdown != null && (
             <p className="mt-1 text-xs text-amber-900/80" data-testid="retry-countdown">
               Retrying in {retryCountdown} second

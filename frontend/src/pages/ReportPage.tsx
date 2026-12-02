@@ -191,6 +191,34 @@ export default function ReportPage() {
         </div>
       </div>
 
+      {data.status === "needs_key" && (
+        <p
+          role="status"
+          data-testid="report-needs-key"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          This report only reflects your saved answer evaluations because no AI model is
+          configured for your account.{" "}
+          <Link
+            to="/profile#ai-providers"
+            data-testid="report-add-key"
+            className="font-semibold underline"
+          >
+            Add a key in Profile
+          </Link>{" "}
+          and the full report is generated automatically.
+        </p>
+      )}
+      {data.status === "pending" && (
+        <p
+          role="status"
+          data-testid="report-pending"
+          className="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-soft"
+        >
+          Your full report is being generated now. Reload in a moment.
+        </p>
+      )}
+
       {sessionId && <GuidedSummaryPanel sessionId={sessionId} />}
       <HabitsPanel habits={data.habits} />
 

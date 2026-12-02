@@ -109,6 +109,9 @@ export function coachErrorCopy(err: unknown): {
       text: "You're offline. Reconnect, then try again.",
     };
   }
+  if (err instanceof ApiError && err.code === "llm_not_configured") {
+    return { kind: "ours", text: err.message };
+  }
   if (err instanceof ApiError) {
     const cause = (err.causeCode || "").toLowerCase();
     const retryAfter =

@@ -30,6 +30,7 @@ const EMPTY_ASSESSMENTS = {
 const credential = (provider: string, hint = "9876") => ({
   provider,
   key_hint: hint,
+  base_url: null,
   model_alias: null,
   enabled: true,
   created_at: "2026-11-30T00:00:00Z",
@@ -38,6 +39,32 @@ const credential = (provider: string, hint = "9876") => ({
 
 type Credential = ReturnType<typeof credential>;
 
+const USER_PROVIDERS = ["groq", "gemini", "openrouter", "nim"];
+const ADMIN_PROVIDERS = [...USER_PROVIDERS, "local"];
+
+/** Order, settings and reindex endpoints the provider pages also load. */
+function orderResponse(pathname: string, method: string) {
+  if (pathname.endsWith("/order") && method === "GET") {
+    const admin = pathname.startsWith("/admin");
+    return admin
+      ? {
+          entries: [],
+          embedding: { provider: "gemini", model: "text-embedding-004" },
+          embedding_options: [{ provider: "gemini", model: "text-embedding-004" }],
+          reindex: { status: "idle", target: null, stored: 0, attempts: 0, error: null, updated_at: null },
+        }
+      : {
+          entries: [],
+          uses_admin_default: true,
+          can_use_admin: false,
+          selectable_providers: [],
+          has_usable_model: false,
+        };
+  }
+  if (pathname.endsWith("/settings/llm")) return { free_onboarding_enabled: true };
+  return undefined;
+}
+
 function providerHandler(store: Record<string, Credential>, testOk = true) {
   return async (route: Route) => {
     const request = route.request();
@@ -45,8 +72,17 @@ function providerHandler(store: Record<string, Credential>, testOk = true) {
     const pathname = new URL(request.url()).pathname.replace("/api/v1", "");
     const parts = pathname.split("/").filter(Boolean);
 
+    const order = orderResponse(pathname, method);
+    if (order) return route.fulfill({ json: order });
     if (method === "GET") {
-      return route.fulfill({ json: { credentials: Object.values(store) } });
+      return route.fulfill({
+        json: {
+          credentials: Object.values(store),
+          configurable_providers: pathname.startsWith("/admin")
+            ? ADMIN_PROVIDERS
+            : USER_PROVIDERS,
+        },
+      });
     }
     if (method === "POST" && parts.at(-1) === "test") {
       const provider = parts.at(-2) ?? "";
@@ -59,11 +95,14 @@ function providerHandler(store: Record<string, Credential>, testOk = true) {
     const provider = parts.at(-1) ?? "";
     if (method === "PUT") {
       const body = request.postDataJSON() as {
-        api_key: string;
-        model_alias?: string | null;
+        api_key?: string;
+        base_url?: string;
         enabled?: boolean;
       };
-      const saved = credential(provider, body.api_key.slice(-4));
+      const saved = {
+        ...credential(provider, (body.api_key ?? "").slice(-4)),
+        base_url: body.base_url ?? null,
+      };
       store[provider] = saved;
       return route.fulfill({ json: saved });
     }
@@ -117,19 +156,19 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/providers/me**", providerHandler({}));
 });
 
-test("admin providers page lists all four providers with masked key hints", async ({
+test("admin providers page lists every provider with masked key hints", async ({
   page,
 }) => {
   await page.goto("/admin/providers");
 
   await expect(page.getByRole("heading", { name: "Admin · Providers" })).toBeVisible();
-  for (const id of ["groq", "gemini", "openrouter", "nim"]) {
+  for (const id of ["groq", "gemini", "openrouter", "nim", "local"]) {
     await expect(page.getByTestId(`provider-card-${id}`)).toBeVisible();
     await expect(page.getByTestId(`provider-api-key-${id}`)).toHaveAttribute(
       "type",
       "password",
     );
-    await expect(page.getByTestId(`provider-alias-${id}`)).toBeVisible();
+    await expect(page.getByTestId(`provider-alias-${id}`)).toHaveCount(0); // alias is no longer used
     await expect(page.getByTestId(`provider-enabled-${id}`)).toBeVisible();
     await expect(page.getByTestId(`provider-save-${id}`)).toBeVisible();
     await expect(page.getByTestId(`provider-test-${id}`)).toBeVisible();
@@ -147,12 +186,10 @@ test("admin can save, test and delete a key without echoing it", async ({ page }
   await page.goto("/admin/providers");
 
   await page.getByTestId("provider-api-key-groq").fill(SECRET);
-  await page.getByTestId("provider-alias-groq").fill("groq/custom-model");
   await page.getByTestId("provider-save-groq").click();
   await expect(page.getByTestId("provider-notice-groq")).toHaveText("Key saved.");
   await expect(page.getByTestId("provider-key-hint-groq")).toContainText("…9876");
   await expect(page.getByTestId("provider-api-key-groq")).toHaveValue("");
-  await expect(page.getByTestId("provider-alias-groq")).toHaveValue("groq/custom-model");
   await expect(page.locator("body")).not.toContainText(SECRET);
 
   await page.getByTestId("provider-test-groq").click();
@@ -194,6 +231,8 @@ test("BYOK section on profile uses user endpoints and explains precedence", asyn
     "overrides the admin default",
   );
   await expect(page.getByTestId("provider-card-nim")).toBeVisible();
+  // The backend decides what a user may configure: no local card for users.
+  await expect(page.getByTestId("provider-card-local")).toHaveCount(0);
 
   await page.getByTestId("provider-api-key-nim").fill("nvapi-supersecret5555");
   await page.getByTestId("provider-save-nim").click();

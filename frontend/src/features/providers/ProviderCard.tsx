@@ -4,7 +4,7 @@ import type { ProviderQueryKey, ProviderScope } from "./useProviderCredentials";
 import { useProviderActions } from "./useProviderActions";
 
 const inputClass =
-  "mt-1 w-full rounded-md border border-stone-200 px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+  "mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
 const buttonClass =
   "rounded-md px-3 py-2 text-xs font-semibold disabled:opacity-40";
 
@@ -22,20 +22,20 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
   return (
     <article
       data-testid={`provider-card-${id}`}
-      className="rounded-lg border border-stone-200 bg-surface p-4"
+      className="rounded-lg border border-line bg-surface p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-stone-800">{provider.name}</h3>
-          <p className="mt-0.5 text-[11px] text-stone-400">
-            Key prefix {provider.keyPrefix} ·{" "}
+          <h3 className="text-sm font-semibold text-ink">{provider.name}</h3>
+          <p className="mt-0.5 text-[11px] text-ink-faint">
+            {provider.keyPrefix ? `Key prefix ${provider.keyPrefix} · ` : ""}
             <a
               href={provider.docsUrl}
               target="_blank"
               rel="noreferrer"
               className="text-accent-fg hover:underline"
             >
-              Get a key ↗
+              {provider.id === "local" ? "About local servers ↗" : "Get a key ↗"}
             </a>
           </p>
         </div>
@@ -51,12 +51,17 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
         </span>
       </header>
 
-      {credential && (
+      {credential?.key_hint && (
         <p
           data-testid={`provider-key-hint-${id}`}
-          className="mt-2 text-xs text-stone-500"
+          className="mt-2 text-xs text-ink-soft"
         >
           Saved key: …{credential.key_hint}
+        </p>
+      )}
+      {credential?.base_url && (
+        <p data-testid={`provider-base-url-${id}`} className="mt-2 text-xs text-ink-soft">
+          Server: {credential.base_url}
         </p>
       )}
 
@@ -67,8 +72,21 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
           actions.save();
         }}
       >
-        <label className="block text-xs font-medium text-stone-500">
-          API key
+        {id === "local" && (
+          <label className="block text-xs font-medium text-ink-soft">
+            Base URL
+            <input
+              type="url"
+              value={actions.baseUrl}
+              onChange={(event) => actions.setBaseUrl(event.target.value)}
+              data-testid={`provider-base-url-input-${id}`}
+              placeholder="http://host.docker.internal:11434/v1"
+              className={inputClass}
+            />
+          </label>
+        )}
+        <label className="block text-xs font-medium text-ink-soft">
+          {id === "local" ? "API key (optional)" : "API key"}
           <input
             type="password"
             autoComplete="off"
@@ -76,17 +94,13 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
             value={actions.apiKey}
             onChange={(event) => actions.setApiKey(event.target.value)}
             data-testid={`provider-api-key-${id}`}
-            placeholder={credential ? "Leave blank to keep saved key" : provider.keyPrefix}
-            className={inputClass}
-          />
-        </label>
-        <label className="block text-xs font-medium text-stone-500">
-          Model alias
-          <input
-            type="text"
-            value={actions.modelAlias}
-            onChange={(event) => actions.setModelAlias(event.target.value)}
-            data-testid={`provider-alias-${id}`}
+            placeholder={
+              credential
+                ? "Leave blank to keep saved key"
+                : id === "local"
+                  ? "Only if your server needs one"
+                  : provider.keyPrefix
+            }
             className={inputClass}
           />
         </label>

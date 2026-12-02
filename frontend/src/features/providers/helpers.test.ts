@@ -11,6 +11,7 @@ import {
 const credential = (provider: string): ProviderCredential => ({
   provider,
   key_hint: "9876",
+  base_url: null,
   model_alias: null,
   enabled: true,
   created_at: null,
@@ -66,5 +67,13 @@ describe("provider UI helpers", () => {
     const creds = [credential("groq"), credential("openrouter")];
     expect(credentialByProvider(creds, "openrouter")?.key_hint).toBe("9876");
     expect(credentialByProvider(creds, "nim")).toBeUndefined();
+  });
+});
+
+
+describe("provider errors for the admin-only local provider", () => {
+  it("maps the new envelope codes to generic messages", () => {
+    expect(providerErrorMessage({ code: "provider_admin_only" }, "x")).toMatch(/admin/i);
+    expect(providerErrorMessage({ code: "invalid_base_url" }, "x")).toMatch(/http/);
   });
 });

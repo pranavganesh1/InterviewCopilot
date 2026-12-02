@@ -19,7 +19,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   provider_not_found: "Unknown provider.",
   credential_not_found: "No saved key found for this provider.",
   invalid_key_prefix: "API key format is invalid for this provider.",
-  validation_error: "Please check the key and alias and try again.",
+  validation_error: "Please check the key and base URL and try again.",
+  provider_admin_only: "This provider can only be configured by an admin.",
+  invalid_base_url: "Enter a base URL starting with http:// or https://.",
 };
 
 /** Map an envelope code to a generic message; never echo response text. */

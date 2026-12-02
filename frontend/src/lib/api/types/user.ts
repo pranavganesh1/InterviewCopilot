@@ -79,6 +79,11 @@ export interface User {
   onboarding_completed?: boolean;
   onboarding_completed_at?: string | null;
   is_admin?: boolean;
+  /** Access facts decided by the backend (never derived in the UI). */
+  is_paid?: boolean;
+  onboarding_access?: "default" | "allowed" | "blocked";
+  may_use_admin_keys?: boolean;
+  onboarding_uses_admin_keys?: boolean;
   preparation_preferences?: PreparationPreferences;
   recommended_tracks?: { track_type: string; subject: string }[];
   profile_review?: ProfileReview;

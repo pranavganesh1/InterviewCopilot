@@ -1,3 +1,4 @@
+import { isLlmNotConfigured } from "../../components/llmNotConfigured";
 import type { RefObject } from "react";
 import { Link } from "react-router-dom";
 import type { ApiError, ResumeSyncResult } from "../../lib/api";
@@ -149,6 +150,15 @@ export function ResumeUploadStatus({
           role="alert"
         >
           <p>{uploadError.message}</p>
+          {isLlmNotConfigured(uploadError) && (
+            <Link
+              to="/profile#ai-providers"
+              data-testid="resume-add-key"
+              className="mt-1 inline-block font-semibold text-accent-ink underline"
+            >
+              Add a key in Profile
+            </Link>
+          )}
           {uploadHints && uploadHints.length > 0 && (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-red-600/90">
               {uploadHints.map((hint) => (

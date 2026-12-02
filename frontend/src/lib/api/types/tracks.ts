@@ -4,7 +4,10 @@ export interface Track {
   subject: string;
   company: string | null;
   status: string;
-  brief_status?: "authoring" | "ready" | "failed";
+  brief_status?: "authoring" | "ready" | "failed" | "needs_key";
+  graph_status?: string;
+  /** What the user can do about a stalled track, decided by the backend. */
+  recovery?: "retry" | "add_key" | null;
   archived?: boolean;
   archived_at?: string | null;
   created_at: string;

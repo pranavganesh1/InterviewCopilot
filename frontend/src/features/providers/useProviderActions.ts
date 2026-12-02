@@ -35,9 +35,7 @@ interface Options {
 export function useProviderActions({ scope, provider, credential, queryKey }: Options) {
   const qc = useQueryClient();
   const [apiKey, setApiKey] = useState("");
-  const [modelAlias, setModelAlias] = useState(
-    credential?.model_alias ?? provider.defaultAlias,
-  );
+  const [baseUrl, setBaseUrl] = useState(credential?.base_url ?? "");
   const [enabled, setEnabled] = useState(credential?.enabled ?? true);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [testResult, setTestResult] = useState<ProviderTestResult | null>(null);
@@ -95,17 +93,31 @@ export function useProviderActions({ scope, provider, credential, queryKey }: Op
 
   const save = () => {
     const key = apiKey.trim();
-    if (!key && !credential) {
+    const url = baseUrl.trim();
+    if (provider.id === "local") {
+      if (!url && !credential) {
+        setNotice({ kind: "error", text: "Enter the base URL of your server." });
+        return;
+      }
+    } else if (!key && !credential) {
       setNotice({ kind: "error", text: "Enter an API key to save." });
       return;
     }
     setTestResult(null);
-    saveMut.mutate({ api_key: key || undefined, model_alias: modelAlias.trim() || null, enabled });
+    saveMut.mutate({
+      api_key: key || undefined,
+      base_url: provider.id === "local" ? url || undefined : undefined,
+      enabled,
+    });
   };
 
   const test = () => {
     const key = apiKey.trim();
-    const body: ProviderTestRequest = key ? { api_key: key } : {};
+    const url = baseUrl.trim();
+    const body: ProviderTestRequest = {
+      ...(key ? { api_key: key } : {}),
+      ...(provider.id === "local" && url ? { base_url: url } : {}),
+    };
     setNotice(null);
     testMut.mutate(body);
   };
@@ -119,8 +131,8 @@ export function useProviderActions({ scope, provider, credential, queryKey }: Op
   return {
     apiKey,
     setApiKey,
-    modelAlias,
-    setModelAlias,
+    baseUrl,
+    setBaseUrl,
     enabled,
     setEnabled,
     notice,

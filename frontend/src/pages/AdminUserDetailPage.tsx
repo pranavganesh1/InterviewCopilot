@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { IncidentBanner } from "../features/admin-incidents";
+import UserAccessPanel from "../features/admin-providers/UserAccessPanel";
 import { MasteryPanel } from "../features/admin-insights";
 import { api, type AdminUserDetail } from "../lib/api";
 
@@ -38,6 +39,8 @@ export default function AdminUserDetailPage() {
         <h1 className="mt-1 text-xl font-semibold">{d.user.name || d.user.email}</h1>
         <p className="text-sm text-stone-500">{d.user.email}</p>
       </div>
+
+      <UserAccessPanel detail={d} />
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-lg border border-stone-200 bg-surface p-4">

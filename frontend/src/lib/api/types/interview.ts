@@ -211,6 +211,8 @@ export interface Report {
   performance_level?: string;
   questions_attempted?: number;
   max_turns?: number;
+  /** Decided by the backend: ready | pending (re-queued) | needs_key (no usable model). */
+  status?: "ready" | "pending" | "needs_key";
   created_at: string;
   habits?: {
     pattern: string;

@@ -8,3 +8,5 @@ export {
   type ProviderQueryKey,
   type ProviderScope,
 } from "./useProviderCredentials";
+export { default as ModelOrderEditor } from "./ModelOrderEditor";
+export { useModelOrder } from "./useModelOrder";

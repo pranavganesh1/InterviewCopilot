@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import ConfirmPhase from "../features/start-interview/ConfirmPhase";
 import ResumePhase from "../features/start-interview/ResumePhase";
 import SetupPhase from "../features/start-interview/SetupPhase";
@@ -24,7 +25,7 @@ export default function StartInterviewModal({
   const {
     panelRef, phase, mode, setMode, duration, setDuration, custom, setCustom,
     useCustom, setUseCustom, useResume, setUseResume, defenseMode, setDefenseMode,
-    focusWeak, setFocusWeak, personaId, setPersonaId, error, setFinishId, olderOpen,
+    focusWeak, setFocusWeak, personaId, setPersonaId, error, errorNeedsKey, setFinishId, olderOpen,
     setOlderOpen, starting, start, closeEmpty, finish, requestBusy, isBriefAuthoring,
     guidedUnlocked, openSessions, openSessionsLoading, navigateToSession, unfinished,
     olderSessions, emptyCount, vaultReady, projectReady, weakReady, startMinutes,
@@ -152,14 +153,25 @@ export default function StartInterviewModal({
 
           {error && (
             <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
-              <p>{error}</p>
-              <button
-                type="button"
-                onClick={tryAgain}
-                className="mt-2 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                Try again
-              </button>
+              <p data-testid="start-error">{error}</p>
+              {errorNeedsKey ? (
+                <Link
+                  to="/profile#ai-providers"
+                  data-testid="start-add-key"
+                  onClick={close}
+                  className="mt-2 inline-block font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  Add a key in Profile
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={tryAgain}
+                  className="mt-2 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  Try again
+                </button>
+              )}
             </div>
           )}
         </div>
