@@ -193,6 +193,10 @@ async def lifespan(app: FastAPI):
         from app.onboarding.coach_state import migrate_legacy
 
         await migrate_legacy(app.state.mongo_db)
+    with suppress(Exception):
+        from app.interview.turn_engine import ensure_trace_indexes
+
+        await ensure_trace_indexes(app.state.mongo_db)
     yield
     log.info("api_shutdown")
     if app.state.nats is not None:

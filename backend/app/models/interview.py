@@ -26,6 +26,10 @@ class InterviewSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     heal_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    concept_state: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    agenda: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    hire_signal: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    engine: Mapped[str] = mapped_column(String(16), default="legacy", server_default="legacy")
 
 
 class SessionTurn(Base):
@@ -52,3 +56,8 @@ class SessionTurn(Base):
     assisted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    move: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    concept_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    question_assets: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    answer_assets: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    integrity: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

@@ -127,8 +127,8 @@
   - Verdict: `graph.is_flat` → `insufficient_evidence`; `bar_coverage < min_bar_coverage` → `insufficient_evidence`; `score ≥ strong_hire` and no `not_met` with `weight ≥ critical_weight` → `strong_hire`; `score ≥ hire` → `hire`; `score ≥ lean_no` → `lean_no`; else `no_hire`.
   - Beyond-bar results never affect score or coverage.
 
-- [ ] **Step 1: Failing tests:** `test_all_met_strong_hire`, `test_critical_not_met_blocks_strong_hire`, `test_beyond_bar_failure_does_not_lower_score` (the sliding-window example: two pointers met, sliding window `bar_depth 0` failed → still `strong_hire`/`hire`), `test_low_coverage_insufficient`, `test_zero_touched_insufficient`, `test_flat_graph_insufficient`, `test_dynamic_nodes_beyond_bar`, `test_partial_scoring_half`, `test_low_confidence_not_met_even_if_depth_high`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(hire-signal): code-only verdict against company bar`.
+- [x] **Step 1: Failing tests:** `test_all_met_strong_hire`, `test_critical_not_met_blocks_strong_hire`, `test_beyond_bar_failure_does_not_lower_score` (the sliding-window example: two pointers met, sliding window `bar_depth 0` failed → still `strong_hire`/`hire`), `test_low_coverage_insufficient`, `test_zero_touched_insufficient`, `test_flat_graph_insufficient`, `test_dynamic_nodes_beyond_bar`, `test_partial_scoring_half`, `test_low_confidence_not_met_even_if_depth_high`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(hire-signal): code-only verdict against company bar`.
 
 ### Task 6: Schema — session columns, metrics, mastery, traces
 
@@ -142,8 +142,8 @@
 - Mongo: `interview_traces` collection with index `(session_id, turn_index)` unique and TTL on `created_at` = `TRACE_TTL_DAYS` (180); created in lifespan via `app/interview/turn_engine/_trace.py: ensure_trace_indexes(mongo_db)`.
 - Test: `backend/tests/interview/test_schema_explorative.py`
 
-- [ ] **Step 1: Failing tests:** `test_new_columns_exist` (insert a session with `concept_state` and read back), `test_session_metrics_cascade_on_user_delete`, `test_mastery_pk_upsert`, `test_trace_index_unique`.
-- [ ] **Step 2:** FAIL → migration (upgrade dev + test DB; downgrade works: run `alembic downgrade -1 && alembic upgrade head`) → PASS → commit `feat(db): explorative session state, metrics and mastery tables`.
+- [x] **Step 1: Failing tests:** `test_new_columns_exist` (insert a session with `concept_state` and read back), `test_session_metrics_cascade_on_user_delete`, `test_mastery_pk_upsert`, `test_trace_index_unique`.
+- [x] **Step 2:** FAIL → migration (upgrade dev + test DB; downgrade works: run `alembic downgrade -1 && alembic upgrade head`) → PASS → commit `feat(db): explorative session state, metrics and mastery tables`.
 
 ### Task 7: `interview/agenda` — soft agenda + wrap guard
 

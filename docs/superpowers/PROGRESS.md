@@ -64,3 +64,5 @@ Plan 3 done
 - [x] Task 2 concept graph authoring, rows, and vectors
 - [x] Task 3 background backfill and vector reindex
 - [x] Task 4 per-concept confidence model
+- [x] Task 5 code-only hire signal
+- [x] Task 6 explorative session state, metrics, and mastery
