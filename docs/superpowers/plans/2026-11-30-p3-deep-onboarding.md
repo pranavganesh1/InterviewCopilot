@@ -67,8 +67,8 @@
   5. General mode (no items): ask "What's the piece of work you're proudest of, and what was your part in it?" then "Any achievement, award or result you're proud of that isn't on your resume?" — answers become `achievement` items.
 - Reply passes `guard_coach_reply`.
 
-- [ ] **Step 1: Failing tests** (mock LLM via Plan 0 mock registry, `agent="onboarding"`, `contains="deep_dive"`): `test_skip_marks_item_and_advances`, `test_stop_ends_run`, `test_llm_extraction_flows_to_next_target_chosen_by_code` (LLM tries a different facet in its reply → code's target still recorded as asked), `test_llm_down_uses_template_question`, `test_general_mode_two_questions_then_done`, `test_response_shape_compatible_with_chat` (same top-level keys as a normal chat response).
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): deterministic deep-dive turn with LLM extraction`.
+- [x] **Step 1: Failing tests** (mock LLM via Plan 0 mock registry, `agent="onboarding"`, `contains="deep_dive"`): `test_skip_marks_item_and_advances`, `test_stop_ends_run`, `test_llm_extraction_flows_to_next_target_chosen_by_code` (LLM tries a different facet in its reply → code's target still recorded as asked), `test_llm_down_uses_template_question`, `test_general_mode_two_questions_then_done`, `test_response_shape_compatible_with_chat` (same top-level keys as a normal chat response).
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): deterministic deep-dive turn with LLM extraction`.
 
 ### Task 3: Apply extractions to the vault + embed into Qdrant
 

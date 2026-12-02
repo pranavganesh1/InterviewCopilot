@@ -9,6 +9,13 @@ from app.onboarding.deep_dive._store import (
     set_latest_resume,
     supersede_active,
 )
+from app.onboarding.deep_dive._turn import (
+    FACET_QUESTION_TEMPLATES,
+    DeepDiveReply,
+    ExtractedFacet,
+    NewAchievement,
+    handle_message,
+)
 from app.onboarding.deep_dive.contracts import (
     FACET_ORDER,
     DeepDiveItem,
@@ -19,10 +26,15 @@ from app.onboarding.deep_dive.contracts import (
 __all__ = [
     "FACET_ORDER",
     "DeepDiveItem",
+    "DeepDiveReply",
     "DeepDiveRun",
+    "ExtractedFacet",
+    "FACET_QUESTION_TEMPLATES",
     "Facet",
+    "NewAchievement",
     "build_plan",
     "get_active",
+    "handle_message",
     "mark_prompt_dismissed",
     "next_question_target",
     "prompt_state",

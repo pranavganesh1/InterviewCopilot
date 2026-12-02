@@ -239,6 +239,24 @@ async def chat(
         if not (last and last.get("role") == "user" and str(last.get("content") or "") == message):
             await conversation_store.append_message(mongo_db, uid, "user", message)
             history = await conversation_store.get_messages(mongo_db, uid, limit=24)
+        if (conversation_mode or "").strip() == "deep_dive":
+            from app.onboarding.deep_dive import get_active, handle_message
+
+            active_run = await get_active(mongo_db, uid)
+            if active_run is not None:
+                payload = await handle_message(
+                    db=db,
+                    mongo_db=mongo_db,
+                    user=user,
+                    message=message,
+                    run=active_run,
+                    request_id=request_id,
+                )
+                if mid:
+                    await conversation_store.save_idempotent_chat_reply(
+                        mongo_db, uid, mid, payload
+                    )
+                return payload
         items = await list_items(db, user.id)
         summary = await vault_summary(db, user.id)
         coach_ctx = await conversation_store.get_coach_context(mongo_db, uid)
