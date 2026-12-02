@@ -108,6 +108,7 @@ async def run_explorative_turn(
             relevant_experience=meta.get("relevant_experience") or [],
             nudges=nudges(graph, states, float(meta.get("time_left_ratio") or 1)),
             current_id=current,
+            reference_notes=str(meta.get("reference_notes") or ""),
         )
         rendered = render_prompt("interviewer_explorative", "interview-chat")
 

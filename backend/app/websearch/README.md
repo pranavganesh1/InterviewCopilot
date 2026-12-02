@@ -6,7 +6,7 @@ App-side web search via self-hosted SearXNG with query caching, single-flight re
 
 ## Public API
 
-`WebHit`, `search(query, *, limit=None)`, `notes_block(hits, *, max_chars=1500)`, `track_query(track)`, plus the setting keys and defaults (`WEBSEARCH_ENABLED_KEY`, `WEBSEARCH_URL_KEY`, `WEBSEARCH_MAX_RESULTS_KEY`, `DEFAULT_WEBSEARCH_ENABLED`, `DEFAULT_WEBSEARCH_URL`, `DEFAULT_WEBSEARCH_MAX_RESULTS`).
+`WebHit`, `search(query, *, limit=None)`, `notes_block(hits, *, max_chars=1500)`, `track_query(track)`, `concept_notes(track, node)`, plus the setting keys and defaults (`WEBSEARCH_ENABLED_KEY`, `WEBSEARCH_URL_KEY`, `WEBSEARCH_MAX_RESULTS_KEY`, `DEFAULT_WEBSEARCH_ENABLED`, `DEFAULT_WEBSEARCH_URL`, `DEFAULT_WEBSEARCH_MAX_RESULTS`).
 
 ## Inputs
 
