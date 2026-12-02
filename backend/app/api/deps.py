@@ -127,12 +127,14 @@ async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)
 
 
 async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)) -> User | None:
-    """Resolve the access cookie without raising — used by idempotent logout.
+    """Resolve credentials without raising — used by idempotent logout.
 
-    CSRF middleware (Task 8) can depend on this without changing the auth
-    surface: it sees the same verification rules as ``get_current_user``.
+    Logout clears its own cookies and bumps the token version, so a forged
+    request cannot escalate privileges; it is deliberately outside the CSRF
+    gate. Every other authenticated endpoint goes through ``get_current_user``.
     """
-    return await _user_from_access_cookie(request, db)
+    resolved = await _resolve_request(request, db)
+    return resolved.user if resolved is not None else None
 
 
 async def require_admin(user: User = Depends(get_current_user)) -> User:
