@@ -54,14 +54,14 @@ async def test_admin_order_defaults_and_options(admin_env):
     ]
 
 
-async def test_admin_order_round_trip_and_embedding_change_reindexes(admin_env, monkeypatch):
-    started: list[int] = []
-    monkeypatch.setattr("app.api.v1.admin_providers._start_reindex", lambda: started.append(1))
+async def test_admin_order_round_trip_and_embedding_change_starts_one_durable_reindex(
+    admin_env,
+):
     admin = await _admin()
     saved = await call("PUT", "/admin/providers/order", admin, json={"entries": [ENTRY]})
     assert saved.status_code == 200, saved.text
     assert saved.json()["entries"] == [ENTRY]
-    assert started == []  # embedding untouched: no reindex
+    assert saved.json()["reindex"]["status"] == "idle"  # embedding untouched: no reindex
     same = await call(
         "PUT",
         "/admin/providers/order",
@@ -71,20 +71,39 @@ async def test_admin_order_round_trip_and_embedding_change_reindexes(admin_env, 
             "embedding": {"provider": "gemini", "model": "text-embedding-004"},
         },
     )
-    assert same.status_code == 200 and started == []
+    assert same.status_code == 200 and same.json()["reindex"]["status"] == "idle"
+    local = {"provider": "local", "model": "nomic-embed-text"}
     changed = await call(
         "PUT",
         "/admin/providers/order",
         admin,
-        json={"entries": [ENTRY], "embedding": {"provider": "local", "model": "nomic-embed-text"}},
+        json={"entries": [ENTRY], "embedding": local},
     )
     assert changed.status_code == 200
-    assert changed.json()["embedding"] == {"provider": "local", "model": "nomic-embed-text"}
-    assert started == [1]
-    # Saving only the order keeps the chosen embedding model.
+    assert changed.json()["embedding"] == local
+    run = changed.json()["reindex"]
+    assert (run["status"], run["target"]) == ("pending", "local/nomic-embed-text")
+    # An identical re-save must not start a second run.
+    again = await call(
+        "PUT", "/admin/providers/order", admin, json={"entries": [ENTRY], "embedding": local}
+    )
+    assert again.json()["reindex"]["updated_at"] == run["updated_at"]
+    # Saving only the order keeps the chosen embedding model and the run.
     kept = await call("PUT", "/admin/providers/order", admin, json={"entries": []})
     assert kept.json()["embedding"]["provider"] == "local"
-    assert started == [1]
+    assert kept.json()["reindex"]["updated_at"] == run["updated_at"]
+
+
+async def test_admin_can_trigger_and_read_the_reindex(admin_env):
+    admin = await _admin()
+    idle = (await call("GET", "/admin/providers/reindex", admin)).json()
+    assert idle["status"] == "idle"
+    first = (await call("POST", "/admin/providers/reindex", admin)).json()
+    assert (first["status"], first["target"]) == ("pending", "gemini/text-embedding-004")
+    assert (await call("GET", "/admin/providers/reindex", admin)).json()["status"] == "pending"
+    user = await make_user()
+    assert (await call("POST", "/admin/providers/reindex", user)).status_code == 403
+    assert (await call("GET", "/admin/providers/reindex", user)).status_code == 403
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.llm_access import (
     MAX_ORDER_ENTRIES,
+    AdminOrderView,
     EmbeddingChoice,
     OnboardingAccess,
     OrderEntry,
@@ -46,3 +47,18 @@ class LlmSettingsIO(BaseModel):
 class UserAccessIn(BaseModel):
     is_paid: bool | None = None
     onboarding_access: OnboardingAccess | None = None
+
+
+class ReindexOut(BaseModel):
+    """State of the embedding reindex as decided by the backend (``idle`` = never run)."""
+
+    status: str = "idle"  # idle | pending | running | done | failed | skipped
+    target: str | None = None
+    stored: int = 0
+    attempts: int = 0
+    error: str | None = None
+    updated_at: str | None = None
+
+
+class AdminOrderOut(AdminOrderView):
+    reindex: ReindexOut = ReindexOut()

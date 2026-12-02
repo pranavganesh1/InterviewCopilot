@@ -3,11 +3,9 @@
 import uuid
 
 import pytest
-from sqlalchemy import select
 
 from app.db.sqlalchemy import SessionFactory
 from app.interview.concept_graph import backfill_one, enqueue_backfill
-from app.models.concept import ConceptNodeRow
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
 
@@ -126,38 +124,3 @@ async def test_archived_tracks_not_backfilled(monkeypatch, clean_users_table):
     async with SessionFactory() as session:
         await enqueue_backfill(session, batch=50)
     assert str(track.id) not in published
-
-
-@pytest.mark.asyncio
-async def test_reindex_all_pages(monkeypatch, clean_users_table):
-    from app.retrieval import reindex_all
-
-    track = await _ready_track()
-    async with SessionFactory() as session:
-        brief = (
-            await session.execute(select(InterviewBrief).where(InterviewBrief.track_id == track.id))
-        ).scalar_one()
-        for index in range(3):
-            session.add(
-                ConceptNodeRow(
-                    track_id=track.id,
-                    brief_id=brief.id,
-                    node_id=f"p{index}",
-                    key=f"concept {index}",
-                    name=f"Concept {index}",
-                    area="Arrays",
-                    bar_depth=2,
-                    weight=1.0,
-                    origin="authored",
-                )
-            )
-        await session.commit()
-    pages: list[int] = []
-
-    async def fake_upsert(docs, *, user_id):
-        pages.append(len(docs))
-
-    monkeypatch.setattr("app.retrieval.upsert", fake_upsert)
-    stored = await reindex_all(page_size=2)
-    assert stored >= 3
-    assert pages[0] == 2

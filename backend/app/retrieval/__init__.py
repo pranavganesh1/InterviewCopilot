@@ -5,24 +5,36 @@ from qdrant_client import AsyncQdrantClient
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.flags import Flag, is_enabled
-from app.llm_access import SYSTEM, Owner, require_owner
+from app.llm_access import Owner, require_owner
 from app.retrieval._embed import embed, embeddings_available
 from app.retrieval._null import NullStore
 from app.retrieval._qdrant import QdrantStore
+from app.retrieval._reindex import MAX_ATTEMPTS as REINDEX_MAX_ATTEMPTS
+from app.retrieval._reindex import (
+    ReindexState,
+    get_reindex_state,
+    request_reindex,
+    run_reindex_step,
+)
 from app.retrieval.contracts import Hit, VectorDoc
 
 log = get_logger(__name__)
 
 __all__ = [
+    "REINDEX_MAX_ATTEMPTS",
     "Hit",
     "NullStore",
     "QdrantStore",
+    "ReindexState",
     "VectorDoc",
     "delete_where",
     "embed",
     "embeddings_available",
     "ensure_collections",
+    "get_reindex_state",
     "get_store",
+    "request_reindex",
+    "run_reindex_step",
     "search",
     "upsert",
 ]
@@ -94,60 +106,6 @@ async def search(
 async def delete_where(collection: str, filters: dict) -> None:
     store = await get_store()
     await _guarded(store.delete_where(collection, filters))
-
-
-async def reindex_all(page_size: int = 200) -> int:
-    """Page concept nodes and vault items back into the vector store."""
-    from sqlalchemy import select
-
-    from app.db.sqlalchemy import SessionFactory
-    from app.models.concept import ConceptNodeRow
-    from app.models.vault import VaultItem
-
-    stored = 0
-    async with SessionFactory() as db:
-        for model in (ConceptNodeRow, VaultItem):
-            offset = 0
-            while True:
-                rows = (
-                    (await db.execute(select(model).offset(offset).limit(page_size)))
-                    .scalars()
-                    .all()
-                )
-                if not rows:
-                    break
-                docs = [_reindex_doc(row) for row in rows]
-                # Admin reindex after an embedding-model change: the system's admin key.
-                await upsert(docs, user_id=SYSTEM)
-                stored += len(docs)
-                if len(rows) < page_size:
-                    break
-                offset += page_size
-    return stored
-
-
-def _reindex_doc(row):
-    from app.retrieval.contracts import VectorDoc
-
-    if hasattr(row, "node_id"):
-        return VectorDoc(
-            id=f"{row.track_id}:{row.node_id}",
-            collection="concepts",
-            text=row.name,
-            payload={
-                "track_id": str(row.track_id),
-                "node_id": row.node_id,
-                "key": row.key,
-                "area": row.area,
-                "bar_depth": row.bar_depth,
-            },
-        )
-    return VectorDoc(
-        id=str(row.id),
-        collection="vault_items",
-        text=row.title,
-        payload={"user_id": str(row.user_id)},
-    )
 
 
 async def ensure_collections() -> None:

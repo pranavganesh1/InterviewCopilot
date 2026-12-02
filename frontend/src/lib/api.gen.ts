@@ -200,12 +200,14 @@ export interface paths {
         };
         /**
          * Get Admin Order
-         * @description The admin default model order and the embedding model (with the allowed options).
+         * @description The admin default model order, the embedding model (with the allowed options)
+         *     and the state of the embedding reindex.
          */
         get: operations["get_admin_order_api_v1_admin_providers_order_get"];
         /**
          * Put Admin Order
-         * @description Replace the admin default order. A changed embedding model reindexes the vectors.
+         * @description Replace the admin default order. A changed embedding model starts a durable
+         *     reindex (resumed by the worker after any restart); identical saves start nothing.
          */
         put: operations["put_admin_order_api_v1_admin_providers_order_put"];
         post?: never;
@@ -229,6 +231,27 @@ export interface paths {
          * @description Ping one admin-order entry on the admin keys.
          */
         post: operations["test_admin_order_entry_api_v1_admin_providers_order_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reindex */
+        get: operations["get_reindex_api_v1_admin_providers_reindex_get"];
+        put?: never;
+        /**
+         * Post Reindex
+         * @description Explicitly rebuild every vector with the current embedding model.
+         */
+        post: operations["post_reindex_api_v1_admin_providers_reindex_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1664,13 +1687,21 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["OrderEntryIn"][];
         };
-        /** AdminOrderView */
-        AdminOrderView: {
+        /** AdminOrderOut */
+        AdminOrderOut: {
             embedding: components["schemas"]["EmbeddingChoice"];
             /** Embedding Options */
             embedding_options: components["schemas"]["EmbeddingChoice"][];
             /** Entries */
             entries: components["schemas"]["OrderEntry"][];
+            /**
+             * @default {
+             *       "attempts": 0,
+             *       "status": "idle",
+             *       "stored": 0
+             *     }
+             */
+            reindex: components["schemas"]["ReindexOut"];
         };
         /** AssistanceEvent */
         AssistanceEvent: {
@@ -2255,6 +2286,33 @@ export interface components {
         RefreshTokenIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /**
+         * ReindexOut
+         * @description State of the embedding reindex as decided by the backend (``idle`` = never run).
+         */
+        ReindexOut: {
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Error */
+            error?: string | null;
+            /**
+             * Status
+             * @default idle
+             */
+            status: string;
+            /**
+             * Stored
+             * @default 0
+             */
+            stored: number;
+            /** Target */
+            target?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** ResumeResetRequest */
         ResumeResetRequest: {
@@ -2961,7 +3019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminOrderView"];
+                    "application/json": components["schemas"]["AdminOrderOut"];
                 };
             };
         };
@@ -2985,7 +3043,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminOrderView"];
+                    "application/json": components["schemas"]["AdminOrderOut"];
                 };
             };
             /** @description Validation Error */
@@ -3028,6 +3086,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reindex_api_v1_admin_providers_reindex_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReindexOut"];
+                };
+            };
+        };
+    };
+    post_reindex_api_v1_admin_providers_reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReindexOut"];
                 };
             };
         };

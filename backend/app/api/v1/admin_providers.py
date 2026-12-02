@@ -7,7 +7,6 @@ gate the feature flag before authentication and require an admin account.
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 from typing import Any
 
@@ -16,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin
 from app.api.v1 import providers as _common
-from app.api.v1.schemas.llm_access import AdminOrderIn, OrderEntryIn
+from app.api.v1.schemas.llm_access import AdminOrderIn, AdminOrderOut, OrderEntryIn, ReindexOut
 from app.core.errors import AppError
 from app.db.sqlalchemy import get_db
 from app.llm_access import (
@@ -30,6 +29,7 @@ from app.llm_access import (
 )
 from app.models.user import User
 from app.providers import ProviderStatus
+from app.retrieval import get_reindex_state, request_reindex
 
 router = APIRouter(
     prefix="/admin/providers",
@@ -38,22 +38,49 @@ router = APIRouter(
 )
 
 
-@router.get("/order", response_model=AdminOrderView)
+async def _order_out(view: AdminOrderView) -> AdminOrderOut:
+    return AdminOrderOut(**view.model_dump(), reindex=await _reindex_out())
+
+
+async def _reindex_out() -> ReindexOut:
+    state = await get_reindex_state()
+    if state is None:
+        return ReindexOut()
+    return ReindexOut(**state.model_dump(include=set(ReindexOut.model_fields)))
+
+
+@router.get("/order", response_model=AdminOrderOut)
 async def get_admin_order():
-    """The admin default model order and the embedding model (with the allowed options)."""
-    return await get_admin_order_view()
+    """The admin default model order, the embedding model (with the allowed options)
+    and the state of the embedding reindex."""
+    return await _order_out(await get_admin_order_view())
 
 
-@router.put("/order", response_model=AdminOrderView)
+@router.put("/order", response_model=AdminOrderOut)
 async def put_admin_order(body: AdminOrderIn):
-    """Replace the admin default order. A changed embedding model reindexes the vectors."""
+    """Replace the admin default order. A changed embedding model starts a durable
+    reindex (resumed by the worker after any restart); identical saves start nothing."""
     view, embedding_changed = await save_admin_order(
         [item.to_entry() for item in body.entries], body.embedding
     )
     _common.audit("admin_model_order_saved", entries=len(view.entries))
     if embedding_changed:
-        _start_reindex()
-    return view
+        await request_reindex(f"{view.embedding.provider.value}/{view.embedding.model}")
+    return await _order_out(view)
+
+
+@router.get("/reindex", response_model=ReindexOut)
+async def get_reindex():
+    return await _reindex_out()
+
+
+@router.post("/reindex", response_model=ReindexOut)
+async def post_reindex():
+    """Explicitly rebuild every vector with the current embedding model."""
+    embedding = (await get_admin_order_view()).embedding
+    await request_reindex(f"{embedding.provider.value}/{embedding.model}", force=True)
+    _common.audit("embedding_reindex_requested")
+    return await _reindex_out()
 
 
 @router.post("/order/test", response_model=ProviderStatus)
@@ -180,23 +207,3 @@ async def _requeue_everyone() -> None:
         await requeue_needs_key()
     except Exception as exc:  # noqa: BLE001 — the key is saved; the next admin save retries
         _common.log.warning("needs_key_requeue_all_failed", error_class=type(exc).__name__)
-
-
-_reindex_tasks: set[asyncio.Task] = set()
-
-
-def _start_reindex() -> None:
-    """Re-embed every stored vector after the embedding model changed (background)."""
-
-    async def _run() -> None:
-        from app.retrieval import reindex_all
-
-        try:
-            stored = await reindex_all()
-            _common.log.info("embedding_reindex_done", module="providers", stored=stored)
-        except Exception as exc:  # noqa: BLE001 — logged; an admin can change the model again
-            _common.log.warning("embedding_reindex_failed", error_class=type(exc).__name__)
-
-    task = asyncio.get_running_loop().create_task(_run())
-    _reindex_tasks.add(task)
-    task.add_done_callback(_reindex_tasks.discard)

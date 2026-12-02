@@ -74,7 +74,7 @@
         "title": "AdminOrderIn",
         "type": "object"
       },
-      "AdminOrderView": {
+      "AdminOrderOut": {
         "properties": {
           "embedding": {
             "$ref": "#/components/schemas/EmbeddingChoice"
@@ -92,6 +92,14 @@
             },
             "title": "Entries",
             "type": "array"
+          },
+          "reindex": {
+            "$ref": "#/components/schemas/ReindexOut",
+            "default": {
+              "attempts": 0,
+              "status": "idle",
+              "stored": 0
+            }
           }
         },
         "required": [
@@ -99,7 +107,7 @@
           "embedding",
           "embedding_options"
         ],
-        "title": "AdminOrderView",
+        "title": "AdminOrderOut",
         "type": "object"
       },
       "AssistanceEvent": {
@@ -1570,6 +1578,61 @@
           "refresh_token"
         ],
         "title": "RefreshTokenIn",
+        "type": "object"
+      },
+      "ReindexOut": {
+        "description": "State of the embedding reindex as decided by the backend (``idle`` = never run).",
+        "properties": {
+          "attempts": {
+            "default": 0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "status": {
+            "default": "idle",
+            "title": "Status",
+            "type": "string"
+          },
+          "stored": {
+            "default": 0,
+            "title": "Stored",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "title": "ReindexOut",
         "type": "object"
       },
       "ResumeResetRequest": {
@@ -3116,14 +3179,14 @@
     },
     "/api/v1/admin/providers/order": {
       "get": {
-        "description": "The admin default model order and the embedding model (with the allowed options).",
+        "description": "The admin default model order, the embedding model (with the allowed options)\nand the state of the embedding reindex.",
         "operationId": "get_admin_order_api_v1_admin_providers_order_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminOrderView"
+                  "$ref": "#/components/schemas/AdminOrderOut"
                 }
               }
             },
@@ -3136,7 +3199,7 @@
         ]
       },
       "put": {
-        "description": "Replace the admin default order. A changed embedding model reindexes the vectors.",
+        "description": "Replace the admin default order. A changed embedding model starts a durable\nreindex (resumed by the worker after any restart); identical saves start nothing.",
         "operationId": "put_admin_order_api_v1_admin_providers_order_put",
         "requestBody": {
           "content": {
@@ -3153,7 +3216,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminOrderView"
+                  "$ref": "#/components/schemas/AdminOrderOut"
                 }
               }
             },
@@ -3213,6 +3276,47 @@
           }
         },
         "summary": "Test Admin Order Entry",
+        "tags": [
+          "admin-providers"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/reindex": {
+      "get": {
+        "operationId": "get_reindex_api_v1_admin_providers_reindex_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Reindex",
+        "tags": [
+          "admin-providers"
+        ]
+      },
+      "post": {
+        "description": "Explicitly rebuild every vector with the current embedding model.",
+        "operationId": "post_reindex_api_v1_admin_providers_reindex_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Post Reindex",
         "tags": [
           "admin-providers"
         ]

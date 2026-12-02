@@ -200,6 +200,20 @@ async def _heal_vectors(db: AsyncSession, report: HealReport) -> None:
         await _unlock(db, name)
 
 
+async def _heal_reindex(db: AsyncSession, report: HealReport) -> None:
+    """Advance (or resume after a restart) the embedding reindex by one bounded step."""
+    name = "heal:reindex"
+    if not await _try_lock(db, name):
+        report.skipped_locked += 1
+        return
+    try:
+        from app.retrieval import run_reindex_step
+
+        await run_reindex_step()
+    finally:
+        await _unlock(db, name)
+
+
 async def heal_once(now: datetime | None = None) -> HealReport:
     """Retry stuck briefs, reports, and unevaluated answers. Never raises."""
     moment = now or datetime.now(UTC)
@@ -212,6 +226,7 @@ async def heal_once(now: datetime | None = None) -> HealReport:
             await _heal_reports(db, moment, report)
             await _heal_evals(db, moment, report)
             await _heal_vectors(db, report)
+            await _heal_reindex(db, report)
             from app.interview.concept_graph import BACKFILL_PER_TICK, enqueue_backfill
 
             await enqueue_backfill(db, batch=BACKFILL_PER_TICK)
