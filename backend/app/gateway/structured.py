@@ -48,6 +48,22 @@ def gemini_safe_schema(schema: dict) -> dict:
     return _walk(copy.deepcopy(schema))  # type: ignore[return-value]
 
 
+def response_format_for(spec, schema: type[BaseModel], repair_mode: bool) -> dict | None:
+    """json_schema, json_object, or None (prompt-only) from the alias capabilities."""
+    caps = spec.capabilities
+    if repair_mode or (not caps.json_schema and not caps.json_mode):
+        return None
+    if caps.json_schema:
+        raw = schema.model_json_schema()
+        if spec.provider == "gemini":
+            raw = gemini_safe_schema(raw)
+        return {
+            "type": "json_schema",
+            "json_schema": {"name": schema.__name__, "schema": raw},
+        }
+    return {"type": "json_object"}
+
+
 def parse_json_content(raw: str) -> object:
     """Parse model JSON; tolerate markdown fences and leading/trailing noise."""
     text = (raw or "").strip()
@@ -105,17 +121,29 @@ async def structured_completion(
         if getattr(ctx, "repair_mode", False):
             repair_attempts = max(int(repair_attempts), 2)
             system = f"{system}\nRepair mode: return only schema-valid JSON. No markdown fences."
+    from app.llm.providers import get_alias
+
+    try:
+        spec = get_alias(model)
+    except KeyError:
+        spec = None
+    repair = bool(getattr(ctx, "repair_mode", False)) if ctx is not None else False
     raw_schema = schema.model_json_schema()
-    safe_schema = gemini_safe_schema(raw_schema)
-    # Compact schema JSON — indent=2 was wasting hundreds of prompt tokens/turn.
-    schema_json = json.dumps(safe_schema, separators=(",", ":"))
+    shown = (
+        gemini_safe_schema(raw_schema)
+        if spec is not None and spec.provider == "gemini"
+        else raw_schema
+    )
+    schema_json = json.dumps(shown, separators=(",", ":"))
+    reminder = (
+        "Return only JSON."
+        if spec is None or response_format_for(spec, schema, repair) is None
+        else "Respond with ONLY valid JSON matching this JSON schema."
+    )
     messages: list[dict] = [
         {
             "role": "system",
-            "content": (
-                f"{system}\n\nRespond with ONLY valid JSON matching this JSON schema:\n"
-                f"{schema_json}"
-            ),
+            "content": f"{system}\n\n{reminder}\n{schema_json}",
         },
         {"role": "user", "content": json.dumps(user_payload, separators=(",", ":"))},
     ]
@@ -124,10 +152,10 @@ async def structured_completion(
     repairs = max(1, min(int(repair_attempts), 2))
 
     for attempt in range(repairs):
-        response_format: dict | None = {"type": "json_object"}
-        # After a schema rejection from the provider, fall back to plain JSON mode.
-        if used_plain_json:
-            response_format = None
+        if spec is None:
+            response_format: dict | None = None if used_plain_json else {"type": "json_object"}
+        else:
+            response_format = response_format_for(spec, schema, repair or used_plain_json)
         # First try may use caller's max_attempts; repair tries once on primary chain.
         attempt_budget = max_attempts if attempt == 0 else 1
         try:

@@ -56,8 +56,8 @@
 
 **Interfaces:** `def response_format_for(spec: AliasSpec, schema: type[BaseModel], repair_mode: bool) -> dict | None`.
 
-- [ ] **Step 1: Failing tests:** `test_groq_uses_json_schema`, `test_openrouter_uses_json_object`, `test_local_uses_prompt_only_and_parses_prose_wrapped_json` (mock returns `"Sure! ```json {...} ``` hope it helps"` → valid model), `test_repair_mode_forces_prompt_only`, existing `tests/test_structured.py` green.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(gateway): capability-aware structured output`.
+- [x] **Step 1: Failing tests:** `test_groq_uses_json_schema`, `test_openrouter_uses_json_object`, `test_local_uses_prompt_only_and_parses_prose_wrapped_json` (mock returns `"Sure! ```json {...} ``` hope it helps"` → valid model), `test_repair_mode_forces_prompt_only`, existing `tests/test_structured.py` green.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(gateway): capability-aware structured output`.
 
 ### Task 3: Prompt profiles + `render_prompt` + versioning
 

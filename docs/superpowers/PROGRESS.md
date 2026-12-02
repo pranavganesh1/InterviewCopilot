@@ -38,3 +38,4 @@ Plan 1 done
 ## Plan 2
 
 - [x] Task 1: Provider registry, capability flags, config-driven chains
+- [x] Task 2: Structured output adapts to model capabilities
