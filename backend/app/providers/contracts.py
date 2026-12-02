@@ -5,6 +5,7 @@ ever travels through ``ProviderCredential`` (write) and ``ResolvedCredential``
 (internal resolution); both redact it in ``repr`` so it cannot reach a log line.
 """
 
+import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -104,4 +105,21 @@ class ResolvedCredential(BaseModel):
         return (
             f"ResolvedCredential(provider={self.provider.value!r}, api_key='***', "
             f"model_alias={self.model_alias!r}, source={self.source.value!r})"
+        )
+
+
+class CredentialMaterial(BaseModel):
+    """One decrypted credential for internal resolution. Never serialise or log."""
+
+    user_id: uuid.UUID | None
+    provider: ProviderId
+    api_key: str | None = None
+    base_url: str | None = None
+    enabled: bool = True
+
+    def __repr__(self) -> str:
+        return (
+            f"CredentialMaterial(user_id={self.user_id!r}, provider={self.provider.value!r}, "
+            f"api_key={'***' if self.api_key else None!r}, base_url={self.base_url!r}, "
+            f"enabled={self.enabled!r})"
         )

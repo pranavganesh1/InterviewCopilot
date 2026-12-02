@@ -151,6 +151,6 @@ def downgrade() -> None:
     op.alter_column("provider_credentials", "encrypted_key", nullable=False)
     op.drop_column("provider_credentials", "base_url")
 
-    op.drop_constraint("ck_users_onboarding_access", "users", type_="check")
+    # The check constraint on onboarding_access goes with the column.
     op.drop_column("users", "onboarding_access")
     op.drop_column("users", "is_paid")

@@ -224,3 +224,71 @@ async def test_int_and_bool_settings_roundtrip():
     await set_app_setting("b", False)
     assert await get_app_setting("n") == 5
     assert await get_app_setting("b", True) is False
+
+
+async def test_blocked_user_with_own_key_and_no_order_resolves_like_unblocked():
+    await _key("gemini", "AIzaAdminKey123456")
+    await save_order(None, [OrderEntry(provider="gemini", model="gemini-flash-latest")])
+    sources = []
+    for access in ("default", "blocked"):
+        uid = await _user(onboarding_access=access)
+        await _key("gemini", GEMINI_KEY, uid)
+        chain = await resolve_chain(uid, purpose="onboarding")
+        sources.append([(e.source, e.api_key) for e in chain])
+    assert sources == [[("user", GEMINI_KEY)], [("user", GEMINI_KEY)]]
+
+
+@pytest.mark.parametrize("stored", ["false", 0, None, "no", {"enabled": False}])
+async def test_free_onboarding_ignores_non_boolean_stored_values(stored):
+    uid = await _user()
+    await _key("groq", "gsk_adminkey123456")
+    await save_order(None, [OrderEntry(provider="groq", model="m")])
+    await set_app_setting("free_onboarding_enabled", stored)
+    # Not a bool: the default (on) applies, so unpaid onboarding still uses admin keys.
+    assert [e.source for e in await resolve_chain(uid, purpose="onboarding")] == ["admin"]
+
+
+async def test_resolve_chain_query_count_is_bounded():
+    from sqlalchemy import event
+
+    from app.db.sqlalchemy import engine
+
+    uid = await _user()
+    for provider, key in (("gemini", GEMINI_KEY), ("groq", "gsk_ownkey123456"), ("nim", "nvapi-k")):
+        await _key(provider, key, uid)
+        await _key(provider, key + "-admin")
+    await save_order(None, [OrderEntry(provider="gemini", model="m")])
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", count)
+    try:
+        await resolve_chain(uid)
+        user_queries = len(statements)
+        statements.clear()
+        await resolve_chain(None)
+        system_queries = len(statements)
+        statements.clear()
+        await resolve_embedding(uid)
+        embedding_queries = len(statements)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", count)
+    # user + setting + orders + credentials; a system call has no user lookup.
+    assert user_queries <= 4
+    assert system_queries <= 3
+    assert embedding_queries <= 4
+
+
+def test_downgrade_does_not_depend_on_the_check_constraint_existing():
+    """DBs migrated before the constraint was added must still downgrade."""
+    import importlib.util
+    import inspect
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "alembic/versions/a1c2e3f4b5d6_llm_access.py"
+    spec = importlib.util.spec_from_file_location("llm_access_migration", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "drop_constraint" not in inspect.getsource(module.downgrade)

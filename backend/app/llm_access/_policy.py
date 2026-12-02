@@ -96,7 +96,10 @@ def select_entries(
     use_admin = access.may_use_admin_keys or (
         purpose == "onboarding" and access.onboarding_uses_admin_keys
     )
-    order = user_order or (admin_order if use_admin else [])
+    # A user's own keys are always usable (spec 1.1). Without a personal order their
+    # chain takes the admin order's shape: their key where they have one, the admin key
+    # only where admin keys are allowed.
+    order = user_order or admin_order
     resolved = _walk(order, user_keys, admin_keys, use_admin_keys=use_admin)
     if not resolved and user_order and use_admin and purpose == "onboarding":
         # Own order has nothing usable: onboarding falls back to the admin default order.

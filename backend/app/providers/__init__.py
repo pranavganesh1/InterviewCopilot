@@ -18,10 +18,12 @@ from ._store import (
     get_credential,
     list_credentials,
     load_base_url,
+    load_materials,
     load_secret,
     upsert_credential,
 )
 from .contracts import (
+    CredentialMaterial,
     CredentialSource,
     MaskedCredential,
     ProviderCredential,
@@ -32,6 +34,7 @@ from .contracts import (
 
 __all__ = [
     "CIPHER_VERSION",
+    "CredentialMaterial",
     "CredentialSource",
     "MaskedCredential",
     "ProviderCredential",
@@ -50,6 +53,7 @@ __all__ = [
     "key_hint",
     "list_credentials",
     "load_base_url",
+    "load_materials",
     "load_secret",
     "upsert_credential",
 ]

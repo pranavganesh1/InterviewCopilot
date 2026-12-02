@@ -3,13 +3,13 @@
 import uuid
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.provider_credential import ProviderCredentialRow
 
 from ._crypto import decrypt_credential, encrypt_credential, key_hint
-from .contracts import MaskedCredential, ProviderCredential, ProviderId
+from .contracts import CredentialMaterial, MaskedCredential, ProviderCredential, ProviderId
 
 log = structlog.get_logger(module="providers")
 
@@ -163,3 +163,33 @@ async def load_base_url(
     """Stored base URL for an exact (scope, provider) pair, or ``None``."""
     row = await _load_row(db, user_id=user_id, provider=provider)
     return row.base_url if row is not None else None
+
+
+async def load_materials(
+    db: AsyncSession, *, user_ids: list[uuid.UUID | None]
+) -> list[CredentialMaterial]:
+    """Decrypted credentials of several scopes in ONE query (``None`` = the global scope).
+
+    Internal resolution only. Disabled rows are returned with ``enabled=False`` so the
+    caller decides; plaintext never leaves the process.
+    """
+    scopes = {uid for uid in user_ids if uid is not None}
+    include_global = any(uid is None for uid in user_ids)
+    conditions = []
+    if scopes:
+        conditions.append(ProviderCredentialRow.user_id.in_(scopes))
+    if include_global:
+        conditions.append(ProviderCredentialRow.user_id.is_(None))
+    if not conditions:
+        return []
+    rows = (await db.execute(select(ProviderCredentialRow).where(or_(*conditions)))).scalars().all()
+    return [
+        CredentialMaterial(
+            user_id=row.user_id,
+            provider=ProviderId(row.provider),
+            api_key=decrypt_credential(row.encrypted_key) if row.encrypted_key else None,
+            base_url=row.base_url,
+            enabled=row.enabled,
+        )
+        for row in rows
+    ]

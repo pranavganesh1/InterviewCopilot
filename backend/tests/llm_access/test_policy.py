@@ -70,11 +70,13 @@ def test_unpaid_without_keys_is_empty():
     )
 
 
-def test_unpaid_with_empty_order_walks_nothing_even_with_a_key():
-    assert (
-        _select(admin_order=_order("gemini"), user_keys=_keys("gemini"), admin_keys=_keys("gemini"))
-        == []
+def test_unpaid_with_own_key_and_no_order_uses_admin_order_shape_with_own_key():
+    out = _select(
+        admin_order=_order("gemini", "groq"),
+        user_keys=_keys("gemini"),
+        admin_keys=_keys("gemini", "groq"),
     )
+    assert _pairs(out) == [("gemini", "user")]  # never the admin key for unpaid default calls
 
 
 def test_paid_without_order_uses_admin_order():
@@ -154,6 +156,24 @@ def test_blocked_onboarding_does_not_get_admin_keys():
         admin_keys=_keys("gemini"),
     )
     assert out == []
+
+
+def test_blocked_and_unblocked_resolve_alike_for_own_key_without_order():
+    """Own keys are always usable: blocking only removes the admin-key fallback."""
+    results = []
+    for access in ("default", "blocked"):
+        results.append(
+            _pairs(
+                _select(
+                    AccessProfile(user_id=UID, onboarding_access=access),
+                    purpose="onboarding",
+                    admin_order=_order("gemini"),
+                    user_keys=_keys("gemini"),
+                    admin_keys=_keys("gemini"),
+                )
+            )
+        )
+    assert results == [[("gemini", "user")], [("gemini", "user")]]
 
 
 def test_blocked_onboarding_still_uses_own_key():

@@ -8,14 +8,14 @@ from typing import get_args
 from uuid import UUID
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import get_settings
 from app.db.sqlalchemy import SessionFactory
 from app.models.llm_access import AppSettingRow, LlmModelOrderRow
 from app.models.user import User
-from app.providers import ProviderId, list_credentials, load_base_url, load_secret
+from app.providers import ProviderId, load_materials
 
 from ._policy import decide_access, select_entries
 from .contracts import (
@@ -95,46 +95,67 @@ async def set_paid(user_id: UUID, is_paid: bool) -> bool:
     return result.rowcount > 0
 
 
-async def _free_onboarding() -> bool:
-    return bool(await get_app_setting(FREE_ONBOARDING_KEY, True))
+def _strict_bool(value: object, default: bool) -> bool:
+    """Only a real boolean counts; anything else stored under the key means the default."""
+    return value if isinstance(value, bool) else default
 
 
-async def _keys(db, user_id: UUID | None) -> dict[str, KeyMaterial]:
-    """Enabled credentials of one scope, as key material by provider id."""
-    keys: dict[str, KeyMaterial] = {}
-    for masked in await list_credentials(db, user_id=user_id):
-        if not masked.enabled:
+async def _free_onboarding(db) -> bool:
+    row = await db.get(AppSettingRow, FREE_ONBOARDING_KEY)
+    return _strict_bool(None if row is None else row.value, True)
+
+
+async def _keys_by_scope(
+    db, user_id: UUID | None
+) -> tuple[dict[str, KeyMaterial], dict[str, KeyMaterial]]:
+    """Enabled credentials as key material by provider: (user's own, admin's). One query."""
+    scopes: list[UUID | None] = [None] if user_id is None else [user_id, None]
+    own: dict[str, KeyMaterial] = {}
+    admin: dict[str, KeyMaterial] = {}
+    for item in await load_materials(db, user_ids=scopes):
+        if not item.enabled:
             continue
-        provider = masked.provider
-        keys[provider.value] = KeyMaterial(
-            api_key=await load_secret(db, user_id=user_id, provider=provider),
-            base_url=await load_base_url(db, user_id=user_id, provider=provider),
-        )
-    return keys
+        target = admin if item.user_id is None else own
+        target[item.provider.value] = KeyMaterial(api_key=item.api_key, base_url=item.base_url)
+    return own, admin
 
 
-async def _order(db, user_id: UUID | None) -> list[OrderEntry]:
-    row = (
-        await db.execute(select(LlmModelOrderRow).where(LlmModelOrderRow.user_id == user_id))
-    ).scalar_one_or_none()
-    return [OrderEntry.model_validate(e) for e in (row.entries if row else [])]
+async def _orders(
+    db, user_id: UUID | None
+) -> tuple[list[OrderEntry], list[OrderEntry], EmbeddingChoice]:
+    """(user's order, admin order, admin embedding choice). One query for both scopes."""
+    condition = (
+        LlmModelOrderRow.user_id.is_(None)
+        if user_id is None
+        else or_(LlmModelOrderRow.user_id == user_id, LlmModelOrderRow.user_id.is_(None))
+    )
+    rows = (await db.execute(select(LlmModelOrderRow).where(condition))).scalars().all()
+    user_order: list[OrderEntry] = []
+    admin_order: list[OrderEntry] = []
+    embedding = DEFAULT_EMBEDDING
+    for row in rows:
+        entries = [OrderEntry.model_validate(e) for e in row.entries or []]
+        if row.user_id is None:
+            admin_order = entries
+            if row.embedding:
+                embedding = EmbeddingChoice.model_validate(row.embedding)
+        else:
+            user_order = entries
+    return user_order, admin_order, embedding
 
 
 async def load_order(user_id: UUID | None) -> list[OrderEntry]:
     """The saved model order of one scope (``None`` = admin default); empty if unset."""
     async with SessionFactory() as db:
-        return await _order(db, user_id)
+        user_order, admin_order, _ = await _orders(db, user_id)
+    return admin_order if user_id is None else user_order
 
 
 async def load_embedding_choice() -> EmbeddingChoice:
     """The admin-chosen embedding model (default Gemini ``text-embedding-004``)."""
     async with SessionFactory() as db:
-        row = (
-            await db.execute(select(LlmModelOrderRow).where(LlmModelOrderRow.user_id.is_(None)))
-        ).scalar_one_or_none()
-    if row is None or not row.embedding:
-        return DEFAULT_EMBEDDING
-    return EmbeddingChoice.model_validate(row.embedding)
+        _, _, embedding = await _orders(db, None)
+    return embedding
 
 
 async def save_order(
@@ -181,41 +202,43 @@ async def get_access(user_id: UUID | None) -> AccessDecision:
     """Decided access flags for the API to return (clients never re-derive them)."""
     async with SessionFactory() as db:
         profile = await _profile(db, user_id)
-    return decide_access(profile, free_onboarding=await _free_onboarding())
+        free = await _free_onboarding(db)
+    return decide_access(profile, free_onboarding=free)
 
 
 async def _select(
     user_id: UUID | None,
     purpose: Purpose,
     *,
-    order_override: list[OrderEntry] | None = None,
-) -> tuple[AccessProfile, list[ResolvedEntry]]:
-    free = await _free_onboarding()
+    embedding: bool = False,
+) -> tuple[AccessProfile, list[ResolvedEntry], EmbeddingChoice]:
+    """Load everything in one session (user, setting, orders, credentials: 4 queries,
+    3 for a system call) and apply the policy. ``embedding`` resolves the admin
+    embedding choice instead of the order."""
     async with SessionFactory() as db:
         profile = await _profile(db, user_id)
-        user_order = [] if user_id is None else await _order(db, user_id)
-        admin_order = await _order(db, None)
-        user_keys = {} if user_id is None else await _keys(db, user_id)
-        admin_keys = await _keys(db, None)
-    if order_override is not None:
-        user_order, admin_order = order_override, order_override
+        free = await _free_onboarding(db)
+        user_order, admin_order, choice = await _orders(db, user_id)
+        user_keys, admin_keys = await _keys_by_scope(db, user_id)
+    if embedding:
+        user_order = admin_order = [OrderEntry(provider=choice.provider, model=choice.model)]
     entries = select_entries(
         profile,
         purpose=purpose,
-        user_order=user_order,
+        user_order=[] if user_id is None else user_order,
         admin_order=admin_order,
         user_keys=user_keys,
         admin_keys=admin_keys,
         free_onboarding=free,
     )
-    return profile, entries
+    return profile, entries, choice
 
 
 async def resolve_chain(
     user_id: UUID | None, *, purpose: Purpose = "default"
 ) -> list[ResolvedEntry]:
     """Ordered usable model routes for a caller; raises ``LlmNotConfigured`` if none."""
-    profile, entries = await _select(user_id, purpose)
+    profile, entries, _ = await _select(user_id, purpose)
     if not entries:
         log.info("llm_not_configured", purpose=purpose, system=user_id is None)
         raise LlmNotConfigured(admin_side=profile.is_admin or profile.is_paid)
@@ -225,7 +248,5 @@ async def resolve_chain(
 async def resolve_embedding(user_id: UUID | None) -> ResolvedEntry | None:
     """The admin-chosen embedding model with the owner's key, else the admin key if
     the owner may use admin keys, else ``None`` (content is not indexed)."""
-    choice = await load_embedding_choice()
-    order = [OrderEntry(provider=choice.provider, model=choice.model)]
-    _, entries = await _select(user_id, "background", order_override=order)
+    _, entries, _ = await _select(user_id, "background", embedding=True)
     return entries[0] if entries else None

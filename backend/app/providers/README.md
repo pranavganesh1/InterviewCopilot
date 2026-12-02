@@ -31,7 +31,9 @@ Import from `app.providers` only:
   `delete_credential(db, *, user_id, provider) -> bool`,
   `load_secret(db, *, user_id, provider) -> str | None` (internal resolution only;
   `None` for a missing row or a keyless `local` row),
-  `load_base_url(db, *, user_id, provider) -> str | None`.
+  `load_base_url(db, *, user_id, provider) -> str | None`,
+  `load_materials(db, *, user_ids) -> list[CredentialMaterial]` (one query for several scopes,
+  `None` = global; internal resolution only, plaintext).
 
 `user_id=None` always denotes the global row. No private cross-module imports.
 
