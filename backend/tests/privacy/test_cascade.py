@@ -149,7 +149,7 @@ async def test_vault_item_delete_removes_vector(clean_users_table, vectors):
 
 
 @pytest.mark.asyncio
-async def test_inflight_session_aborted(clean_users_table, vectors):
+async def test_inflight_session_aborted(clean_users_table, vectors, monkeypatch):
     user_id, _track_id, session_id = await _user()
     seen = {}
 
@@ -159,9 +159,7 @@ async def test_inflight_session_aborted(clean_users_table, vectors):
             row = await db.get(InterviewSession, session_id)
             seen["status"] = None if row is None else row.status
 
-    import app.privacy._cascade as cascade
-
-    cascade.delete_where = watch
+    monkeypatch.setattr("app.privacy._cascade.delete_where", watch)
     async with SessionFactory() as db:
         report = await delete_user_everywhere(db, FakeMongo(), user_id, s3=FakeS3(user_id))
     assert report.aborted_sessions == 1

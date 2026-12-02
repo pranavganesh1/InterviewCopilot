@@ -71,11 +71,11 @@ breaking the product.
 |---|---|
 | **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, TanStack Query v5, Monaco Editor, React Router 7 |
 | **Backend** | Python 3.13, FastAPI, SQLAlchemy 2 (async), asyncpg, Motor, boto3, nats-py, LangGraph |
-| **Stores** | PostgreSQL 16, MongoDB 7, SeaweedFS S3, NATS 2 JetStream |
-| **AI** | LiteLLM proxy → Groq `gpt-oss-120b` primary, Gemini Flash fallback |
+| **Stores** | PostgreSQL 16, MongoDB 7, Qdrant, SeaweedFS S3, NATS 2 JetStream |
+| **AI** | LiteLLM proxy, OpenRouter, or a local OpenAI-compatible server. `LLM_MODE=mock` keeps tests and smoke off the network |
 | **Auth** | Google OAuth 2.0 + backend-issued JWT in HttpOnly cookies |
 | **Deployment** | 8 containers orchestrated by Docker Compose; Nginx serves the SPA and proxies `/api` |
-| **Tests** | 276 backend pytest tests, 94 Playwright end-to-end tests |
+| **Tests** | 830 backend pytest tests passed (1 skipped), 133 Playwright end-to-end tests |
 
 The design deliberately keeps **policy in code, judgement in models**. The LLM proposes questions
 and evaluations; deterministic services enforce turn caps, deadlines, guided-mode locks, duplicate
@@ -309,7 +309,11 @@ flowchart TB
 | `postgres` | Durable relational domain state | Users, vault, tracks, briefs, sessions, turns, reports, progression | Chat transcripts |
 | `mongo` | Document state and analytics | Onboarding conversations, coach context, LLM call logs, readiness cache | Authoritative interview state |
 | `seaweedfs` | S3-compatible object storage | Resume PDFs | Parsed text |
-| `nats` | Durable job queue | Feedback and authoring streams | Business state |
+| `nats` | Durable job queue | Feedback, authoring, and graph-backfill streams | Business state |
+| `qdrant` | Vector search for vault and concept retrieval | Collections `vault_items` and `concepts` | Source of truth for sessions |
+| `migrate` | One-shot Alembic upgrade before the API serves traffic | Schema version | Request handling |
+
+The worker process is one image with a role: `all`, `feedback`, `authoring`, `analytics`, `healer`, or `evals`. `evals` runs only when `EVALS_NIGHTLY=true`.
 
 ### 5.2 Why this decomposition
 
@@ -525,7 +529,10 @@ flowchart TB
 | **PostgreSQL** | Users, vault items, tracks, briefs, sessions, turns, reports, progression | Relational integrity, transactions, cascading deletes, unique constraints for idempotency |
 | **MongoDB** | Onboarding conversations, coach context, profile review, LLM call logs, readiness cache | Nested, evolving documents; append-heavy chat; cheap TTL-style cleanup |
 | **SeaweedFS** | Resume PDFs | Binary blobs belong in object storage, not a relational row |
-| **NATS JetStream** | Feedback and authoring jobs | Durable at-least-once delivery with consumer acknowledgements |
+| **NATS JetStream** | Feedback, authoring, graph-backfill, and analytics jobs | Durable at-least-once delivery with consumer acknowledgements |
+| **Qdrant** | Vault and concept vectors | Near-duplicate concept names and retrieval. A Qdrant outage degrades retrieval; it does not fail `/readyz` |
+
+Postgres also holds `concept_nodes`, `session_metrics`, `user_concept_mastery` (including `revision_step`), `user_answer_patterns`, `analytics_daily`, and `session_turns.integrity`. Mongo holds `interview_traces`, `deep_dive_runs`, `incidents`, and `deletion_requests`. Hire-signal documents stay on the session row and are admin-only.
 
 ### 8.2 Entity–relationship model
 
@@ -1089,6 +1096,8 @@ The session state machine in §11.3 is unchanged: a session is still `in_progres
 3. Each answer updates confidence in code. Vague answers stay shallow. Three turns on one concept force a neighbour. A wrap is refused while required concepts are still uncovered and at least 20% of the time remains.
 4. Completion computes a code-only hire signal for admins, writes `session_metrics`, and blends mastery (`0.6` session + `0.4` previous).
 5. Guided completed sessions can show a concept-confidence summary. Strict sessions and candidates never receive the verdict.
+6. The same turn can stream over SSE after the row is committed. A failed stream falls back to the JSON POST. Paste and timing signals stay on the turn for admins and never appear in candidate JSON.
+7. Weak concepts are scheduled for spaced revision. Repeated answer habits are shown on the report once a pattern has at least three opportunities.
 
 ---
 
@@ -1296,6 +1305,10 @@ configuration is two-tier**: Groq primary, Gemini fallback, with NVIDIA NIM inte
 because no key is configured. This document treats the configuration as the source of truth. Adding
 NIM back is a config change, not a code change — which is the point of the gateway abstraction.
 
+### 13.4 Profiles, budget, and mock mode
+
+Prompt profiles (`default`, `compact`, `local-small`, `typo`) live in YAML. A missing profile falls back to `default`. Aliases in `aliases.yaml` name the chat, JSON, and embedding models, including OpenRouter and a local OpenAI-compatible base URL. A caller-supplied `timeout_s` still wins over the alias timeout. Daily token and cost budgets are recorded from successful call logs. `LLM_MODE=mock` answers from fixtures and never calls a provider. Failed calls are not written to `llm_call_logs`, so a provider error rate computed only from that collection stays at zero until a successful call is logged.
+
 ---
 
 ## 14. Security, privacy, and trust boundaries
@@ -1414,6 +1427,8 @@ flowchart TB
     api --> llm
 ```
 
+Kubernetes manifests under `infra/k8s/base` carry the same settings, including `QDRANT_URL` and `OTEL_ENABLED` (default `false`). When tracing is on, the API exports OTLP spans for HTTP, `phase:<name>`, gateway calls, and NATS publish/consume. A one-shot migrate job applies Alembic before the API deployment rolls.
+
 ### 15.2 Services and ports
 
 | Service | Image | Host port | Purpose |
@@ -1500,6 +1515,9 @@ join keys for async work.
 | Duplicate submit / retry | No duplicate turn or report | Turn state and unique report constraint; client message IDs for chat |
 | Open session left behind | New start is blocked on the same track | Start path reuses answered orphans and closes empty ones on the next start |
 | Deadline passes mid-answer | Session completes; answer may be recorded or rejected depending on timing | Deadline check is authoritative; report reflects what was submitted |
+| Phase exhausts its retry budget | The turn uses a deterministic fallback and the UI can retry | `run_phase` records an incident (module, phase, cause). Admins read `/admin/incidents` |
+| A deletion step fails | The account delete stops and queues the rest | The healer retries `deletion_requests` and marks them healed when every store succeeds |
+| Stuck authoring or a missing report | The track or report looks unfinished | The healer requeues authoring, backfills graphs, and scans for missing reports |
 
 ### 16.3 Known bottlenecks
 
@@ -1573,7 +1591,9 @@ separated from the default fast suite.
 ### 19.1 Limitations
 
 - **Text-only interview.** No voice pacing, filler-word analysis, or video presence.
-- **No code execution.** Complexity and correctness are judged statically.
+- **No code execution.** Complexity and correctness are judged statically. `RUNNER_ENABLED` is false and the runner refuses to execute candidate code.
+- **No mobile app yet.** The client is the web SPA. Bearer auth exists for a future client.
+- **Redis is deferred.** Cooldowns and cache use the process and Mongo. There is no Redis container.
 - **Single identity provider.** Google is the only sign-in option.
 - **No cross-device real-time sync.** A session is resumed by polling, not by websockets.
 - **Report latency.** Reports are asynchronous and may take tens of seconds under provider pressure.
@@ -1590,7 +1610,7 @@ separated from the default fast suite.
 | Revocation | Add a token deny-list or refresh-token reuse detection |
 | Worker scale | Split feedback and authoring consumers; add per-stream concurrency limits |
 | Analytics | Pre-aggregate admin metrics; add cost budgets per user |
-| Tracing | Add OpenTelemetry spans across API → gateway → provider |
+| Tracing | OpenTelemetry is optional and off unless `OTEL_ENABLED=true` |
 | Evaluation | Add a curated gold set for question quality and report faithfulness |
 | Accessibility | Keyboard-first interview flow, screen-reader labels for the editor |
 | Multi-language | Localize the UI and interviewer tone without changing the brief schema |

@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/insights/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights Quality */
+        get: operations["insights_quality_api_v1_admin_insights_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/insights/sessions": {
         parameters: {
             query?: never;
@@ -383,6 +400,23 @@ export interface paths {
          *     returns `{items, next_cursor}`.
          */
         get: operations["list_my_open_sessions_api_v1_me_open_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/revision-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revision Due */
+        get: operations["revision_due_api_v1_me_revision_due_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1573,6 +1607,29 @@ export interface components {
              */
             status: "open" | "exhausted" | "auto_resolved";
         };
+        /** IntegrityIn */
+        IntegrityIn: {
+            /**
+             * Chars Pasted
+             * @default 0
+             */
+            chars_pasted: number;
+            /**
+             * Ms To First Key
+             * @default 0
+             */
+            ms_to_first_key: number;
+            /**
+             * Ms To Submit
+             * @default 0
+             */
+            ms_to_submit: number;
+            /**
+             * Paste Count
+             * @default 0
+             */
+            paste_count: number;
+        };
         /** LLMCheckRequest */
         LLMCheckRequest: {
             /** Prompt */
@@ -1657,6 +1714,11 @@ export interface components {
         PathTurn: {
             /** Alias */
             alias?: string | null;
+            /**
+             * Anomaly
+             * @default false
+             */
+            anomaly: boolean;
             /** Concept */
             concept?: string | null;
             /** Coverage */
@@ -1673,6 +1735,11 @@ export interface components {
             move_proposed?: string | null;
             /** Override Reason */
             override_reason?: string | null;
+            /**
+             * Paste Count
+             * @default 0
+             */
+            paste_count: number;
             /** Profile */
             profile?: string | null;
             /** Question */
@@ -1722,6 +1789,24 @@ export interface components {
             p50_ms: number;
             /** P95 Ms */
             p95_ms: number;
+        };
+        /** QualityPoint */
+        QualityPoint: {
+            /** Day */
+            day: string;
+            /** Dimension */
+            dimension: string;
+            /** Metric */
+            metric: string;
+            /** Value */
+            value: number;
+        };
+        /** QualityReport */
+        QualityReport: {
+            /** Evals */
+            evals: components["schemas"]["QualityPoint"][];
+            /** Points */
+            points: components["schemas"]["QualityPoint"][];
         };
         /** ReadinessRequest */
         ReadinessRequest: {
@@ -1925,6 +2010,7 @@ export interface components {
         SubmitAnswer: {
             /** Answer */
             answer: string;
+            integrity?: components["schemas"]["IntegrityIn"] | null;
         };
         /** TokenPair */
         TokenPair: {
@@ -2173,6 +2259,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderStat"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_quality_api_v1_admin_insights_quality_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityReport"];
                 };
             };
             /** @description Validation Error */
@@ -2686,6 +2803,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revision_due_api_v1_me_revision_due_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

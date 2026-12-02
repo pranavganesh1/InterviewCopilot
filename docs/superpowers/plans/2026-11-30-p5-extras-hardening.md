@@ -124,8 +124,8 @@
 
 ### Task 9: Final hardening, docs, E2E, final report
 
-- [ ] **E2E:** make sure Playwright covers: deep-dive (P3), explorative interview happy path with mocked API, guided summary, admin insights, incidents page, streaming, revision card, habits. Add any missing spec. Full run green.
-- [ ] **Docs:** update `docs/HLD DOC.md`: §1 at-a-glance (Qdrant, OpenRouter/local, mock), §5 containers (qdrant, migrate, worker roles), §8 data (all new tables/collections), §11 explorative flow, §13 providers/profiles/budget, §15 deployment (k8s), §16 resilience/healer/incidents, §19 limitations (Redis deferred, no execution, no mobile app yet). Update `README.md` quick start (new env vars, `LLM_MODE=mock`, Qdrant). Make sure every module README exists (module boundary test enforces it).
-- [ ] **Full verification:** `docker compose -f infra/docker-compose.yml up -d --build` → `/readyz` all ok; run `backend/scripts/explorative_smoke.py`; backend suite; ruff; frontend build/lint; Playwright.
-- [ ] **PROGRESS.md:** "Plan 5 done" + final report per INDEX rule 12. Commit `docs: final report for adaptive interviewer programme`.
-- [ ] **Stop** and tell the user: "All work is committed on `main`. Please review and push to GitHub with `git push origin main`." Include the final report summary.
+- [x] **E2E:** make sure Playwright covers: deep-dive (P3), explorative interview happy path with mocked API, guided summary, admin insights, incidents page, streaming, revision card, habits. Add any missing spec. Full run green.
+- [x] **Docs:** update `docs/HLD DOC.md`: §1 at-a-glance (Qdrant, OpenRouter/local, mock), §5 containers (qdrant, migrate, worker roles), §8 data (all new tables/collections), §11 explorative flow, §13 providers/profiles/budget, §15 deployment (k8s), §16 resilience/healer/incidents, §19 limitations (Redis deferred, no execution, no mobile app yet). Update `README.md` quick start (new env vars, `LLM_MODE=mock`, Qdrant). Make sure every module README exists (module boundary test enforces it).
+- [x] **Full verification:** `docker compose -f infra/docker-compose.yml up -d --build` → `/readyz` all ok; run `backend/scripts/explorative_smoke.py`; backend suite; ruff; frontend build/lint; Playwright.
+- [x] **PROGRESS.md:** "Plan 5 done" + final report per INDEX rule 12. Commit `docs: final report for adaptive interviewer programme`.
+- [x] **Stop** and tell the user: "All work is committed on `main`. Please review and push to GitHub with `git push origin main`." Include the final report summary.

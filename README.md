@@ -3,8 +3,8 @@
 > **Know your story. Face your interview. Close your gaps.**
 > An agentic, AI-powered interview preparation, simulation, and coaching platform built for students and engineering candidates.
 
-[![Backend Tests](https://img.shields.io/badge/backend%20tests-276%20passed-emerald)](backend/tests)
-[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-94%20passed-emerald)](frontend/e2e)
+[![Backend Tests](https://img.shields.io/badge/backend%20tests-830%20passed-emerald)](backend/tests)
+[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-133%20passed-emerald)](frontend/e2e)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-8.3-646CFF.svg?logo=vite&logoColor=white)](https://vitejs.dev)
@@ -98,7 +98,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
 | **Databases** | PostgreSQL 16 (Relational state & tracks), MongoDB 7 (Chat sessions, logs & context) |
 | **Storage & Messaging**| SeaweedFS (S3-compatible resume storage), NATS 2 JetStream (Async queue) |
 | **LLM Gateway** | LiteLLM Proxy with 3-tier fallback (`Groq` → `NVIDIA NIM Nemotron-3.5` → `Gemini 2.5 Flash`) |
-| **Testing** | Pytest (276 backend tests), Playwright (94 end-to-end browser tests) |
+| **Testing** | Pytest (830 passed, 1 skipped), Playwright (133 end-to-end browser tests) |
 
 ---
 
@@ -133,7 +133,17 @@ GEMINI_API_KEY=AIzaSy...
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_REDIRECT_URI=http://localhost:8080/api/v1/auth/google/callback
+
+# Local and tests. mock never calls Groq, OpenRouter, or a local model.
+LLM_MODE=mock
+QDRANT_URL=http://localhost:6333
+OPENROUTER_API_KEY=
+LOCAL_LLM_BASE_URL=
+LOCAL_LLM_MODEL=
+OTEL_ENABLED=false
 ```
+
+`LLM_MODE=live` is the Docker default when a provider key is set. Qdrant is optional for readiness: a down vector store is reported and does not fail `/readyz`. OpenTelemetry stays off until `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` point at a collector.
 
 ---
 

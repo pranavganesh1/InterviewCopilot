@@ -630,6 +630,32 @@
         "title": "Incident",
         "type": "object"
       },
+      "IntegrityIn": {
+        "properties": {
+          "chars_pasted": {
+            "default": 0,
+            "title": "Chars Pasted",
+            "type": "integer"
+          },
+          "ms_to_first_key": {
+            "default": 0,
+            "title": "Ms To First Key",
+            "type": "integer"
+          },
+          "ms_to_submit": {
+            "default": 0,
+            "title": "Ms To Submit",
+            "type": "integer"
+          },
+          "paste_count": {
+            "default": 0,
+            "title": "Paste Count",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrityIn",
+        "type": "object"
+      },
       "LLMCheckRequest": {
         "properties": {
           "prompt": {
@@ -842,6 +868,11 @@
             ],
             "title": "Alias"
           },
+          "anomaly": {
+            "default": false,
+            "title": "Anomaly",
+            "type": "boolean"
+          },
           "concept": {
             "anyOf": [
               {
@@ -922,6 +953,11 @@
               }
             ],
             "title": "Override Reason"
+          },
+          "paste_count": {
+            "default": 0,
+            "title": "Paste Count",
+            "type": "integer"
           },
           "profile": {
             "anyOf": [
@@ -1083,6 +1119,58 @@
           "fallback_share"
         ],
         "title": "ProviderStat",
+        "type": "object"
+      },
+      "QualityPoint": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "metric",
+          "dimension",
+          "value"
+        ],
+        "title": "QualityPoint",
+        "type": "object"
+      },
+      "QualityReport": {
+        "properties": {
+          "evals": {
+            "items": {
+              "$ref": "#/components/schemas/QualityPoint"
+            },
+            "title": "Evals",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/QualityPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "evals"
+        ],
+        "title": "QualityReport",
         "type": "object"
       },
       "ReadinessRequest": {
@@ -1705,6 +1793,16 @@
             "minLength": 1,
             "title": "Answer",
             "type": "string"
+          },
+          "integrity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrityIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2183,6 +2281,51 @@
           }
         },
         "summary": "Insights Providers",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/insights/quality": {
+      "get": {
+        "operationId": "insights_quality_api_v1_admin_insights_quality_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Insights Quality",
         "tags": [
           "admin"
         ]
@@ -2868,6 +3011,25 @@
         "summary": "List My Open Sessions",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/me/revision-due": {
+      "get": {
+        "operationId": "revision_due_api_v1_me_revision_due_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revision Due",
+        "tags": [
+          "feedback"
         ]
       }
     },
