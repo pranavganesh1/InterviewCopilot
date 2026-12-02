@@ -742,3 +742,20 @@ async def embedding_completion(
         raise LLMGatewayError("malformed embeddings", cause=LLMCause.unknown, model=alias)
     ordered = sorted(rows, key=lambda row: row.get("index", 0))
     return [list(row["embedding"]) for row in ordered]
+
+
+async def chat_completion_stream(*, model: str, messages: list, meta: dict | None = None):
+    """Yield text slices. Mock mode chunks the scripted reply. # future: LiteLLM stream=True."""
+    del meta
+    from app.gateway.mock import mock_mode_enabled
+
+    text = ""
+    if messages:
+        last = messages[-1]
+        text = str(last.get("content") if isinstance(last, dict) else last)
+    if not mock_mode_enabled(model):
+        yield text
+        return
+    step = 6
+    for index in range(0, len(text), step):
+        yield text[index : index + step]

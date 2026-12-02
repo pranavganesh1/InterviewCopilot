@@ -13,6 +13,7 @@ import {
 } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { DeepDiveProgress, fetchDeepDiveStatus } from "../features/onboarding-deep-dive";
+import { submitViaStream } from "../features/streaming";
 import ConversationStarters from "../components/ConversationStarters";
 import EmojiPicker from "../components/EmojiPicker";
 import GoalDiscovery from "../components/GoalDiscovery";
@@ -399,15 +400,23 @@ export default function OnboardingPage() {
       message: string;
       messageId: string;
     }) =>
-      withTurnRetry(
-        () =>
-          api<ChatResult>("/onboarding/chat", {
-            method: "POST",
-            body: JSON.stringify({ message, message_id: messageId }),
-            signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
-          }),
-        () => setTakingMoment(true),
-      ),
+      (async () => {
+        const streamed = await submitViaStream<ChatResult>(
+          "/onboarding/chat/stream",
+          { message, message_id: messageId },
+          () => undefined,
+        );
+        if (streamed) return streamed;
+        return withTurnRetry(
+          () =>
+            api<ChatResult>("/onboarding/chat", {
+              method: "POST",
+              body: JSON.stringify({ message, message_id: messageId }),
+              signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+            }),
+          () => setTakingMoment(true),
+        );
+      })(),
     onSuccess: (data) => {
       setTakingMoment(false);
       void queryClient.invalidateQueries({ queryKey: ["deep-dive-status"] });

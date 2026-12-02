@@ -78,3 +78,7 @@ Plan 3 done
 - [x] Task 16 plan 4 close-out
 
 Plan 4 done
+
+## Plan 5
+
+- [x] Task 1 SSE streaming for interview turns and onboarding chat

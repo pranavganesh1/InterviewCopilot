@@ -40,7 +40,7 @@
 **Protocol (pin exactly):** events `event: status` `{"state":"thinking"}` → zero or more `event: token` `{"t":"..."}` (question text only) → exactly one `event: final` `{...same JSON as the non-stream endpoint response...}` → stream ends. On failure: `event: error` `{"detail":"turn_retryable","retry_after":n}` then end (or `final` with fallback if the resilience ladder produced one).
 **Server approach:** structured output can't be streamed reliably, so: run the turn exactly as today (atomic, Plan 1) to get the final decision, then stream the `next_question` text through `_chunker` (≈ 40 ms per 6-char chunk, cap total 2.5 s) — the "typing" effect; if the alias supports streaming *and* a future prompt splits question generation, swap in `chat_completion_stream` (leave a `# future` hook). The turn is committed **before** the first token is sent, so disconnects never lose work.
 
-- [ ] Steps: failing tests (`test_stream_event_order`, `test_final_matches_non_stream_payload`, `test_disconnect_turn_persisted`, `test_error_event_on_retryable`, `test_onboarding_stream`; Playwright `question types out then final state`, `falls back to POST on stream failure`) → implement → PASS → commit `feat(streaming): SSE streaming for interview turns and onboarding chat`.
+- [x] Steps: failing tests (`test_stream_event_order`, `test_final_matches_non_stream_payload`, `test_disconnect_turn_persisted`, `test_error_event_on_retryable`, `test_onboarding_stream`; Playwright `question types out then final state`, `falls back to POST on stream failure`) → implement → PASS → commit `feat(streaming): SSE streaming for interview turns and onboarding chat`.
 
 ### Task 2: Interviewer quality checks (eval harness)
 

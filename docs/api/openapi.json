@@ -2690,6 +2690,29 @@
         ]
       }
     },
+    "/api/v1/config/public": {
+      "get": {
+        "operationId": "public_config_api_v1_config_public_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Public Config Api V1 Config Public Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Public Config",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
     "/api/v1/dev/llm-check": {
       "post": {
         "operationId": "llm_check_api_v1_dev_llm_check_post",
@@ -2882,6 +2905,46 @@
           }
         },
         "summary": "Chat",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/api/v1/onboarding/chat/stream": {
+      "post": {
+        "description": "Save the chat turn, then stream the reply text.",
+        "operationId": "chat_stream_api_v1_onboarding_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream",
         "tags": [
           "onboarding"
         ]
@@ -3730,6 +3793,58 @@
           }
         },
         "summary": "Submit Turn",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/turns/stream": {
+      "post": {
+        "description": "Commit the turn, then type the next question. Disconnects do not roll it back.",
+        "operationId": "submit_turn_stream_api_v1_sessions__session_id__turns_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Turn Stream",
         "tags": [
           "interviews"
         ]

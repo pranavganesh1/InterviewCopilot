@@ -2,7 +2,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,13 @@ from app.models.user import User
 from app.services import interview_service
 
 router = APIRouter(tags=["interviews"])
+
+
+@router.get("/config/public")
+async def public_config() -> dict:
+    from app.flags import Flag, is_enabled
+
+    return {"streaming": is_enabled(Flag.STREAMING)}
 
 
 class SubmitAnswer(BaseModel):
@@ -271,6 +278,46 @@ async def submit_turn(
         if str(exc) == "session_not_active":
             raise HTTPException(status_code=409, detail="Session is not active") from None
         raise HTTPException(status_code=404, detail="Session not found") from None
+
+
+@router.post("/sessions/{session_id}/turns/stream")
+async def submit_turn_stream(
+    session_id: uuid.UUID,
+    body: SubmitAnswer,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Commit the turn, then type the next question. Disconnects do not roll it back."""
+    from app.streaming import error_event, question_text, turn_events
+
+    try:
+        payload = await run_idempotent(
+            request,
+            user,
+            200,
+            lambda: interview_service.submit_answer(
+                db,
+                user,
+                session_id,
+                body.answer,
+                nc=getattr(request.app.state, "nats", None),
+                mongo_db=getattr(request.app.state, "mongo_db", None),
+            ),
+        )
+    except interview_service.InterviewRetryableError as exc:
+        retry_after = exc.retry_after
+
+        async def errors():
+            yield error_event("turn_retryable", retry_after)
+
+        return StreamingResponse(errors(), media_type="text/event-stream")
+
+    async def events():
+        async for part in turn_events(payload, question=question_text(payload)):
+            yield part
+
+    return StreamingResponse(events(), media_type="text/event-stream")
 
 
 @router.post("/sessions/{session_id}/assistance")

@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -186,6 +187,45 @@ async def chat(
                 "retry_after_seconds": 15,
             },
         ) from exc
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    body: ChatRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    mongo: AsyncIOMotorDatabase = Depends(get_request_mongo),
+):
+    """Save the chat turn, then stream the reply text."""
+    from app.streaming import error_event, question_text, turn_events
+
+    state = await budget_state(str(user.id), mongo)
+    if state == "exhausted":
+        raise HTTPException(status_code=429, detail="daily_limit_reached")
+    try:
+        payload = await onboarding_service.chat(
+            db,
+            mongo,
+            user,
+            body.message,
+            request_id=request.headers.get("x-request-id"),
+            already_finished=user.onboarding_completed_at is not None,
+            message_id=body.message_id,
+        )
+    except Exception as exc:
+
+        async def errors():
+            yield error_event("turn_retryable", 2)
+
+        log.warning("onboarding_stream_failed", exc_type=type(exc).__name__)
+        return StreamingResponse(errors(), media_type="text/event-stream")
+
+    async def events():
+        async for part in turn_events(payload, question=question_text(payload)):
+            yield part
+
+    return StreamingResponse(events(), media_type="text/event-stream")
 
 
 @router.post("/starter")

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CodingWorkspace } from "../features/coding-workspace";
+import { StreamingText, submitViaStream } from "../features/streaming";
 import EvaluationFeedback from "../components/EvaluationFeedback";
 import {
   ApiError,
@@ -85,16 +86,25 @@ export default function InterviewPage() {
     return Math.max(0, Math.round((end - now) / 60_000));
   })();
 
+  const [streamPreview, setStreamPreview] = useState("");
   const submit = useMutation({
-    mutationFn: (payload: { answer: string; turnIndex: number }) =>
-      withTurnRetry(
+    mutationFn: async (payload: { answer: string; turnIndex: number }) => {
+      setStreamPreview("");
+      const streamed = await submitViaStream<TurnResult>(
+        `/sessions/${sessionId}/turns/stream`,
+        { answer: payload.answer },
+        (token) => setStreamPreview((current) => current + token),
+      );
+      if (streamed) return streamed;
+      return withTurnRetry(
         () =>
           api<TurnResult>(`/sessions/${sessionId}/turns`, {
             method: "POST",
             body: JSON.stringify({ answer: payload.answer }),
           }),
         () => setTakingMoment(true),
-      ),
+      );
+    },
     onSuccess: (d, vars) => {
       setTakingMoment(false);
       setLastEvaluation({
@@ -595,6 +605,7 @@ export default function InterviewPage() {
               </div>
               <p className="text-lg font-medium leading-relaxed text-ink sm:text-xl">
                 {focusTurn.question}
+                <StreamingText text={streamPreview} />
               </p>
               {(focusTurn.objective || focusTurn.project_name) && (
                 <p className="mt-2 text-xs text-ink-soft">
