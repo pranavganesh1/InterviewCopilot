@@ -139,8 +139,14 @@ async def start_explorative(
 
 
 async def decide_explorative(db, session, brief_content, *, last_answer, mongo_db) -> TurnDecision:
-    graph = _with_dynamic(await load_graph(db, session.track_id), session.concept_state)
-    states = _states(session.concept_state if isinstance(session.concept_state, dict) else {})
+    raw_state = session.concept_state if isinstance(session.concept_state, dict) else {}
+    graph = _with_dynamic(await load_graph(db, session.track_id), raw_state)
+    states = _states(raw_state)
+    coach_counts = {
+        str(k): int(v)
+        for k, v in (raw_state.get("_coach_counts") or {}).items()
+        if isinstance(v, (int, float))
+    }
     from app.interview.agenda.contracts import Agenda
 
     agenda = Agenda.model_validate(session.agenda)
@@ -196,13 +202,18 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             "mode": session.mode,
             "track_id": str(session.track_id),
             "assisted": bool(turns and turns[-1].assisted),
+            "coach_count": int(coach_counts.get(current, 0)) if current else 0,
         },
         mongo_db=mongo_db,
     )
+    if result.move == "coach" and result.concept_id:
+        coach_counts[result.concept_id] = int(coach_counts.get(result.concept_id, 0)) + 1
     stored = {key: value.model_dump() for key, value in result.states.items()}
     stored["_dynamic_nodes"] = [
         node.model_dump() for node in result.graph.nodes if node.origin == "dynamic"
     ]
+    if coach_counts:
+        stored["_coach_counts"] = coach_counts
     session.concept_state = stored
     flag_modified(session, "concept_state")
     decision = result.decision

@@ -3,7 +3,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -1008,7 +1008,11 @@ async def submit_answer(
     # Open question, or a legacy row whose answer was saved without an evaluation.
     last_turn.answer = answer
     last_turn.answered_at = datetime.now(UTC)
-    last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
+    last_turn.assisted = bool(
+        last_turn.assisted
+        or last_turn.move == "coach"
+        or (last_turn.assistance_level and last_turn.assistance_level > 0)
+    )
     scored = annotate_integrity(answer, integrity)
     if scored is not None:
         last_turn.integrity = scored
@@ -1170,7 +1174,7 @@ async def submit_answer(
             turn_index=last_turn.turn_index,
         )
 
-    turns_so_far = await _count_turns(db, session.id)
+    turns_so_far = await _count_turns_for_cap(db, session.id)
     if (
         decision.decision == "complete"
         or time_up
@@ -1786,6 +1790,7 @@ async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> Ses
             meta["probe_label"] = f"From your project: {title}"
         elif origin == "weakness_retest":
             meta["probe_label"] = "Weak area re-test"
+    move_val = getattr(decision, "move", None)
     turn = SessionTurn(
         session_id=session.id,
         turn_index=index,
@@ -1793,8 +1798,9 @@ async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> Ses
         question=decision.next_question,
         question_type=decision.question_type,
         evaluation_detail={"question_meta": meta} if meta else None,
-        move=getattr(decision, "move", None),
+        move=move_val,
         concept_id=(getattr(decision, "target_concept", None) or None),
+        assisted=(move_val == "coach"),
     )
     db.add(turn)
     await db.commit()
@@ -1821,6 +1827,19 @@ async def _turns(db: AsyncSession, session_id) -> list[SessionTurn]:
 async def _count_turns(db: AsyncSession, session_id) -> int:
     result = await db.execute(
         select(func.count()).select_from(SessionTurn).where(SessionTurn.session_id == session_id)
+    )
+    return int(result.scalar_one())
+
+
+async def _count_turns_for_cap(db: AsyncSession, session_id) -> int:
+    """Count turns toward interview_max_turns, excluding guided coach turns."""
+    result = await db.execute(
+        select(func.count())
+        .select_from(SessionTurn)
+        .where(
+            SessionTurn.session_id == session_id,
+            or_(SessionTurn.move.is_(None), SessionTurn.move != "coach"),
+        )
     )
     return int(result.scalar_one())
 

@@ -11,6 +11,7 @@ from app.interview.confidence.contracts import ConceptConfidence, ConceptUpdate
 _LEGACY = {
     "wrap": "complete",
     "deepen": "follow_up",
+    "coach": "follow_up",
     "revisit": "follow_up",
     "neighbour": "next_area",
     "switch": "next_area",
@@ -20,7 +21,7 @@ _LEGACY = {
 
 class ExplorativeDecision(TurnDecision):
     SCHEMA_VERSION: ClassVar[str] = "explorative_turn@1"
-    move: Literal["deepen", "neighbour", "switch", "revisit", "wrap"] = "deepen"
+    move: Literal["deepen", "neighbour", "switch", "revisit", "wrap", "coach"] = "deepen"
     target_concept: str = ""
     concept_updates: list[ConceptUpdate] = Field(default_factory=list)
     vague: bool = False
