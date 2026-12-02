@@ -21,6 +21,7 @@ from app.interview.turn_engine._trace import write_trace
 from app.interview.turn_engine.contracts import EngineResult, ExplorativeDecision
 from app.llm.prompts import render_prompt
 from app.llm.safety import cap_unsupported_coverage
+from app.llm_access import LlmNotConfigured
 from app.resilience import Phase, run_phase
 from app.resilience.incidents import record
 
@@ -132,6 +133,8 @@ async def run_explorative_turn(
             )
             proposed = phase.value
             level = phase.ladder_level
+        except LlmNotConfigured:
+            raise
         except Exception as exc:  # noqa: BLE001 — stall seed keeps the interview moving
             level = "deterministic_fallback"
             with contextlib.suppress(Exception):

@@ -20,6 +20,7 @@ from app.agents.question_quality import (
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
+from app.llm_access import LlmNotConfigured
 
 log = get_logger(__name__)
 
@@ -454,6 +455,10 @@ async def build_question_plan(
         if normalized is not None:
             return _steer_opening(normalized, brief)
         log.warning("question_plan_invalid_llm_output", expected=n, got=len(result.slots))
+    except LlmNotConfigured:
+        # Deliberate: the LLM plan is an opt-in enrichment and the deterministic plan is
+        # complete, so a missing model is not an error here (the contract is "never raises").
+        log.info("question_plan_llm_skipped", reason="llm_not_configured")
     except Exception as exc:
         log.warning("question_plan_llm_failed", error=str(exc)[:200])
 

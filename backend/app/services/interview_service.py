@@ -34,6 +34,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.sqlalchemy import SessionFactory
 from app.gateway.llm import llm_model_used
+from app.llm_access import LlmNotConfigured
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
@@ -167,6 +168,9 @@ async def _run_pool_topup(track_id) -> None:
             brief.content = updated
             flag_modified(brief, "content")
             await db.commit()
+    except LlmNotConfigured:
+        # Fire-and-forget top-up: nobody to tell, and the next turn reports the real error.
+        log.info("pool_topup_skipped", reason="llm_not_configured")
     except Exception as exc:
         log.warning("pool_topup_failed", error=str(exc))
 
@@ -1025,6 +1029,9 @@ async def submit_answer(
         decision = (
             await run_phase(Phase.INTERVIEW_TURN, _attempt, entity={"module": "interview"})
         ).value
+    except LlmNotConfigured:
+        await db.rollback()
+        raise
     except Exception as exc:
         await db.rollback()
         raise InterviewRetryableError(_cause_name(exc), retry_after=_retry_after_of(exc)) from exc

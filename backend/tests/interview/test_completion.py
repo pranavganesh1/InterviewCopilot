@@ -186,7 +186,9 @@ async def test_aborted_session_no_signal(clean_users_table):
 
 
 @pytest.mark.asyncio
-async def test_legacy_session_no_signal(clean_users_table):
+async def test_legacy_session_no_signal(clean_users_table, monkeypatch):
+    # The legacy engine asks the model for its opening; no model is configured in tests.
+    monkeypatch.setenv("LLM_MODE", "mock")
     user, track = await _user_track()
     session_id = await _start(user, track, explorative=False)
     async with SessionFactory() as db:

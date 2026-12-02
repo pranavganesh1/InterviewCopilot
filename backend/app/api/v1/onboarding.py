@@ -217,6 +217,8 @@ async def chat_stream(
             already_finished=user.onboarding_completed_at is not None,
             message_id=body.message_id,
         )
+    except AppError:
+        raise
     except Exception as exc:
 
         async def errors():

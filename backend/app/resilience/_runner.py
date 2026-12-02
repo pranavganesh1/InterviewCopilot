@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 
 from app.analytics import emit
 from app.core.logging import get_logger
+from app.llm_access import LlmNotConfigured
 from app.resilience._classify import classify
 from app.resilience._policies import policy_for
 from app.resilience.contracts import AttemptCtx, Phase, PhaseResult, RetryPolicy
@@ -119,6 +120,11 @@ async def _run_phase_body[T](
         ctx = AttemptCtx(attempt=index + 1, model_index=model_index, repair_mode=repair_mode)
         try:
             value = await attempt_fn(ctx)
+        except LlmNotConfigured:
+            # Not a failure to retry, degrade or record: no model is set up for this
+            # caller. Skip the ladder and every deterministic fallback; the API turns
+            # it into a 409 that tells the user what to configure.
+            raise
         except Exception as exc:
             last_error = exc
             cause = classify(exc)

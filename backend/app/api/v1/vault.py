@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.onboarding import ITEM_CATEGORIES_SET, ExtractedItem
 from app.api.deps import get_current_user
+from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.core.pagination import paginate
 from app.db.s3 import get_s3_client
@@ -156,6 +157,8 @@ async def remove_item(
 
 
 def _resume_http_error(exc: Exception, *, request_id: str, user_id: str):
+    if isinstance(exc, AppError):
+        raise exc  # carries its own envelope (e.g. 409 llm_not_configured)
     if isinstance(exc, (ResumeUploadError, UploadError)):
         raise HTTPException(
             status_code=exc.status,

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.logging import get_logger
 from app.interview.concept_graph._author import author_concept_graph
 from app.interview.concept_graph._repo import save_graph
+from app.llm_access import LlmNotConfigured
 from app.models.track import InterviewBrief, Track
 
 log = get_logger(__name__)
@@ -74,6 +75,10 @@ async def backfill_one(
         track.graph_status = "ready"
         await db.commit()
         return "done"
+    except LlmNotConfigured:
+        # Not a failed attempt: nothing was tried. Do not burn heal attempts.
+        await db.rollback()
+        raise
     except Exception as exc:  # noqa: BLE001 — status records the failure
         await db.rollback()
         track = await db.get(Track, track_id)

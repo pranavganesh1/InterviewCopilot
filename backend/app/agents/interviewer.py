@@ -33,6 +33,7 @@ from app.core.logging import get_logger
 from app.gateway.llm import llm_model_used
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
+from app.llm_access import LlmNotConfigured
 
 log = get_logger(__name__)
 
@@ -1464,6 +1465,8 @@ async def evaluate_answer_with_meta(
             timeout_s=14.0,
             user_id=caller_user_id,
         )
+    except LlmNotConfigured:
+        raise
     except Exception as exc:
         log.warning("eval_repair_failed", error_class=exc.__class__.__name__)
         checks.append("repair_failed")

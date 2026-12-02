@@ -18,6 +18,7 @@ from app.agents.question_quality import (
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
+from app.llm_access import LlmNotConfigured
 
 log = get_logger(__name__)
 
@@ -433,6 +434,8 @@ async def _verified_indexes(verify_runner, objective, candidates, meta, user_id=
             meta=meta,
             user_id=user_id,
         )
+    except LlmNotConfigured:
+        raise
     except Exception as exc:
         log.warning("bank_verify_failed", error=str(exc)[:160])
         return set()
@@ -478,6 +481,8 @@ async def extend_question_pool(
             questions=[{**q, "index": i} for i, q in enumerate(raw)],
             user_id=user_id,
         )
+    except LlmNotConfigured:
+        raise
     except Exception as exc:
         log.warning("pool_topup_failed", error=str(exc))
         return []

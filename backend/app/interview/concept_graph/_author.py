@@ -7,6 +7,7 @@ from app.gateway.structured import structured_completion
 from app.interview.concept_graph.contracts import ConceptGraph
 from app.interview.concept_graph.core import flat_graph_from_brief
 from app.llm.prompts import render_prompt
+from app.llm_access import LlmNotConfigured
 from app.resilience import Phase, run_phase
 from app.resilience.incidents import record
 
@@ -72,6 +73,8 @@ async def author_concept_graph(brief, track, candidate_snapshot) -> ConceptGraph
         if not isinstance(graph, ConceptGraph):
             graph = ConceptGraph.model_validate(graph)
         return graph
+    except LlmNotConfigured:
+        raise
     except Exception as exc:  # noqa: BLE001 — a flat graph keeps the brief usable
         log.warning("concept_graph_authoring_failed", module="concept_graph", error=str(exc))
         try:

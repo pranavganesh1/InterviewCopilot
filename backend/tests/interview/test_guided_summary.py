@@ -165,8 +165,11 @@ async def test_summary_strict_404(clean_users_table):
 
 
 @pytest.mark.asyncio
-async def test_summary_legacy_404(clean_users_table):
+async def test_summary_legacy_404(clean_users_table, monkeypatch):
     from app.main import create_app
+
+    # The legacy engine asks the model for its opening; no model is configured in tests.
+    monkeypatch.setenv("LLM_MODE", "mock")
 
     user, track, token = await _setup()
     session_id = await _start(user, track, explorative=False)

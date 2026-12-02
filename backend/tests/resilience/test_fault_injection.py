@@ -286,3 +286,62 @@ async def test_s3_upload_retries(monkeypatch):
     key = await upload_resume_pdf(store, user_id="u1", filename="cv.pdf", data=b"%PDF")
     assert key.endswith("cv.pdf")
     assert store.puts == 3
+
+
+async def test_interview_turn_without_a_model_is_a_409_not_a_fallback(
+    monkeypatch, clean_users_table
+):
+    _quiet(monkeypatch)
+    token, sid, app = await _started_session(monkeypatch)
+    from app.llm_access import LlmNotConfigured
+
+    incidents_before = len(await list_incidents(module="interview"))
+
+    async def none_configured(*_args, **_kwargs):
+        raise LlmNotConfigured()
+
+    monkeypatch.setattr("app.agents.interviewer.structured_completion", none_configured)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            f"/api/v1/sessions/{sid}/turns",
+            json={"answer": "A hashmap hashes each key into a bucket."},
+            cookies={"ic_access": token},
+        )
+    assert response.status_code == 409
+    assert response.json()["code"] == "llm_not_configured"
+    assert len(await list_incidents(module="interview")) == incidents_before
+
+
+async def test_onboarding_without_a_model_is_a_409_not_a_rule_reply(monkeypatch, clean_users_table):
+    _quiet(monkeypatch)
+    from app.llm_access import LlmNotConfigured
+
+    async with SessionFactory() as session:
+        user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"nokey-{uuid.uuid4()}@example.com")
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+        token = create_access_token(str(user.id))
+
+    async def none_configured(*_args, **_kwargs):
+        raise LlmNotConfigured()
+
+    import app.services.onboarding_service as svc
+
+    monkeypatch.setattr(svc, "run_onboarding_turn", none_configured)
+    app = create_app()
+    from app.db.mongo import get_mongo_db
+
+    app.state.mongo_db = get_mongo_db()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.post(
+            "/api/v1/onboarding/chat",
+            json={"message": "I have not used SQL at work."},
+            cookies={"ic_access": token},
+        )
+    assert response.status_code == 409
+    assert response.json()["code"] == "llm_not_configured"

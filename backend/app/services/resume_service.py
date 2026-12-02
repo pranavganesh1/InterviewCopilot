@@ -311,6 +311,8 @@ async def process_resume(
             status=exc.status,
         )
         raise
+    except AppError:
+        raise
     except LLMGatewayError as exc:
         cause = getattr(exc.cause, "value", str(getattr(exc, "cause", "unknown")))
         status = 422 if cause == LLMCause.schema_rejected.value else 503
@@ -417,9 +419,7 @@ async def reprocess_latest_resume(
             "mode": "reprocess_incremental_sync",
             "reused_stored_resume": True,
         }
-    except ResumeUploadError:
-        raise
-    except LLMGatewayError:
+    except (ResumeUploadError, LLMGatewayError, AppError):
         raise
     except Exception:
         log.exception(

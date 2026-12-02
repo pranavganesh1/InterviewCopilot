@@ -36,6 +36,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.llm import LLMGatewayError
 from app.limits import check_chat_rate_limit, rate_limit_error
+from app.llm_access import LlmNotConfigured
 from app.models.user import User
 from app.services import conversation_store
 from app.services.preparation_goals import (
@@ -827,6 +828,9 @@ async def save_goals(
             request_id=request_id,
             already_finished=already_finished,
         )
+    except LlmNotConfigured:
+        # The goals are saved; the user still has to be told no model is configured.
+        raise
     except Exception as exc:
         if not isinstance(exc, LLMGatewayError):
             log.error(
