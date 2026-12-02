@@ -333,6 +333,182 @@ async def overview(
     )
 
 
+async def users_rollup(
+    db: AsyncSession,
+    mongo_db: AsyncIOMotorDatabase,
+    *,
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> list[dict] | dict:
+    """Per-user rollup. Without params returns the legacy list shape."""
+    await ensure_indexes(mongo_db)
+    page = make_page(limit, cursor)
+    if page is None:
+        rows: list[dict] = []
+        token: str | None = None
+        while True:
+            users = await fetch_users(db, token, MAX_PAGE_SIZE)
+            chunk = users[:MAX_PAGE_SIZE]
+            rows.extend(await _rollup_page(db, mongo_db, chunk))
+            if len(users) <= MAX_PAGE_SIZE:
+                break
+            token = encode_user_cursor(chunk[-1])
+        return rows
+    users = await fetch_users(db, page.cursor, page.limit)
+    has_more = len(users) > page.limit
+    page_users = users[: page.limit]
+    return {
+        "items": await _rollup_page(db, mongo_db, page_users),
+        "limit": page.limit,
+        "cursor": page.cursor,
+        "next_cursor": encode_user_cursor(page_users[-1]) if has_more and page_users else None,
+        "has_more": has_more,
+    }
+
+
+async def _compute_overview(
+    db: AsyncSession, mongo_db: AsyncIOMotorDatabase, *, days: int, page: Page | None
+) -> dict:
+    await ensure_indexes(mongo_db)
+    users = (await db.execute(select(func.count()).select_from(User))).scalar_one()
+    tracks = (await db.execute(select(func.count()).select_from(Track))).scalar_one()
+    sessions = (await db.execute(select(func.count()).select_from(InterviewSession))).scalar_one()
+    completed = (
+        await db.execute(
+            select(func.count())
+            .select_from(InterviewSession)
+            .where(InterviewSession.status == "completed")
+        )
+    ).scalar_one()
+    minutes = (
+        await db.execute(
+            select(func.coalesce(func.sum(InterviewSession.duration_minutes), 0)).where(
+                InterviewSession.status == "completed"
+            )
+        )
+    ).scalar_one()
+    since = datetime.now(UTC) - timedelta(days=days)
+    match_all = {"estimated_cost_usd": {"$exists": True}, "created_at": {"$gte": since}}
+    totals_rows = await mongo_db.llm_call_logs.aggregate(
+        [
+            {"$match": match_all},
+            {"$limit": _MAX_LOG_SCAN},
+            {
+                "$group": {
+                    "_id": None,
+                    "calls": {"$sum": 1},
+                    "tokens_in": {"$sum": "$prompt_tokens"},
+                    "tokens_out": {"$sum": "$completion_tokens"},
+                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                }
+            },
+        ]
+    ).to_list(1)
+    totals = totals_rows[0] if totals_rows else {"calls": 0, "tokens_in": 0, "tokens_out": 0}
+
+    day_filter: dict = {"$gte": since}
+    if page is not None and page.cursor:
+        try:
+            day_filter["$gt"] = datetime.fromisoformat(page.cursor)
+        except ValueError as exc:
+            raise ValueError("invalid cursor") from exc
+    day_max = page.limit + 1 if page is not None else 500
+    day_rows = await mongo_db.llm_call_logs.aggregate(
+        [
+            {"$match": {"created_at": day_filter}},
+            {"$limit": _MAX_LOG_SCAN},
+            {
+                "$group": {
+                    "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                    "calls": {"$sum": 1},
+                    "tokens": {"$sum": {"$add": ["$prompt_tokens", "$completion_tokens"]}},
+                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                }
+            },
+            {"$sort": {"_id": 1}},
+            {"$limit": day_max},
+        ]
+    ).to_list(day_max)
+    model_rows = await mongo_db.llm_call_logs.aggregate(
+        [
+            {"$match": {"created_at": {"$gte": since}}},
+            {"$limit": _MAX_LOG_SCAN},
+            {
+                "$group": {
+                    "_id": "$model",
+                    "calls": {"$sum": 1},
+                    "tokens": {"$sum": {"$add": ["$prompt_tokens", "$completion_tokens"]}},
+                    "estimated_cost_usd": {"$sum": "$estimated_cost_usd"},
+                }
+            },
+            {"$sort": {"estimated_cost_usd": -1}},
+            {"$limit": 50},
+        ]
+    ).to_list(50)
+
+    next_cursor = None
+    has_more = False
+    if page is not None:
+        has_more = len(day_rows) > page.limit
+        day_rows = day_rows[: page.limit]
+        if has_more and day_rows:
+            last_day = datetime.strptime(day_rows[-1]["_id"], "%Y-%m-%d").replace(tzinfo=UTC)
+            next_cursor = (last_day + timedelta(days=1)).isoformat()
+    result = {
+        "users": users,
+        "tracks": tracks,
+        "interviews_total": sessions,
+        "interviews_completed": completed,
+        "interview_minutes": minutes,
+        "llm_calls": totals.get("calls", 0),
+        "tokens_in": totals.get("tokens_in") or 0,
+        "tokens_out": totals.get("tokens_out") or 0,
+        "estimated_cost_usd": round(float(totals.get("estimated_cost_usd") or 0), 4),
+        "by_day": [
+            {
+                "day": r["_id"],
+                "calls": r["calls"],
+                "tokens": r.get("tokens") or 0,
+                "estimated_cost_usd": round(float(r.get("estimated_cost_usd") or 0), 4),
+            }
+            for r in day_rows
+        ],
+        "by_model": [
+            {
+                "model": r["_id"],
+                "calls": r["calls"],
+                "tokens": r.get("tokens") or 0,
+                "estimated_cost_usd": round(float(r.get("estimated_cost_usd") or 0), 4),
+            }
+            for r in model_rows
+        ],
+    }
+    if page is not None:
+        result["pagination"] = {
+            "limit": page.limit,
+            "cursor": page.cursor,
+            "next_cursor": next_cursor,
+            "has_more": has_more,
+        }
+    return result
+
+
+async def overview(
+    db: AsyncSession,
+    mongo_db: AsyncIOMotorDatabase,
+    *,
+    days: int = WINDOW_DAYS,
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> dict:
+    """Cached summary; pagination applies to the by_day series."""
+    page = make_page(limit, cursor)
+    return await get_cached(
+        _cache_key("overview", days=days, page=page),
+        lambda: _compute_overview(db, mongo_db, days=days, page=page),
+    )
+
+
 async def user_detail(
     db: AsyncSession, mongo_db: AsyncIOMotorDatabase, user_id: uuid.UUID
 ) -> dict | None:
