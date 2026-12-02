@@ -183,6 +183,19 @@ def gateway_error_detail(exc: LLMGatewayError) -> dict:
     }
 
 
+# LiteLLM's OpenAI client refuses to start without *some* key. A local server (Ollama,
+# LM Studio, vLLM) usually needs none, so a keyless entry sends this inert placeholder.
+KEYLESS_PLACEHOLDER = "not-needed"
+
+
+def request_api_key(entry: ResolvedEntry) -> str | None:
+    """The per-request ``api_key`` for a route: the stored key, or the placeholder for a
+    keyless entry that has its own ``api_base`` (a local server)."""
+    if entry.api_key:
+        return entry.api_key
+    return KEYLESS_PLACEHOLDER if entry.api_base else None
+
+
 def _cooldown_key(entry: ResolvedEntry) -> str:
     """Cooldown scope for one route.
 
@@ -479,7 +492,7 @@ async def _chat_completion_body(
                     meta=meta,
                     max_attempts=max_attempts,
                     max_tokens=max_tokens,
-                    api_key=entry.api_key,
+                    api_key=request_api_key(entry),
                     api_base=entry.api_base,
                     # Only spend on the admin's keys counts toward the daily budget;
                     # a user's own key is their own money (spec 1.1).
@@ -926,8 +939,8 @@ async def embedding_completion(
     if entry is None:
         raise LlmNotConfigured(admin_side=owner is SYSTEM)
     payload: dict = {"model": entry.litellm_model, "input": texts}
-    if entry.api_key:
-        payload["api_key"] = entry.api_key
+    if key := request_api_key(entry):
+        payload["api_key"] = key
     if entry.api_base:
         payload["api_base"] = entry.api_base
     client = await get_http_client()

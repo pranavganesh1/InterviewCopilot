@@ -75,8 +75,6 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-local-master}
-      OR_SITE_URL: ${OR_SITE_URL:-}
-      OR_APP_NAME: ${OR_APP_NAME:-}
       # Supported LiteLLM flag — hides the GitHub feedback box only (no functional change).
       LITELLM_DONT_SHOW_FEEDBACK_BOX: "true"
     extra_hosts:
@@ -118,8 +116,6 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
-      OR_SITE_URL: ${OR_SITE_URL:-}
-      OR_APP_NAME: ${OR_APP_NAME:-}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
       RUN_MIGRATIONS: "false"
     volumes:
@@ -156,8 +152,6 @@ services:
       LITELLM_URL: http://litellm:4000
       QDRANT_URL: http://qdrant:6333
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-local-master}
-      OR_SITE_URL: ${OR_SITE_URL:-}
-      OR_APP_NAME: ${OR_APP_NAME:-}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
       # SeaweedFS S3 listens on 8333 in-network; host maps ${S3_HOST_PORT:-9000}→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333

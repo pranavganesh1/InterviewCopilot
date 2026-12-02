@@ -1,32 +1,30 @@
 from app.gateway.pricing import estimate_cost_usd
 
 
-def test_known_model_cost():
-    # Gateway passes LiteLLM aliases — pricing table is keyed to those.
-    cost = estimate_cost_usd(
-        "structured-json", prompt_tokens=1_000_000, completion_tokens=1_000_000
-    )
-    assert cost > 0
-    cost2 = estimate_cost_usd("structured-json-gemini", 1_000_000, 1_000_000)
-    assert cost2 != cost  # Groq vs Gemini prices differ
+def test_known_provider_cost():
+    groq = estimate_cost_usd("groq/openai/gpt-oss-120b", 1_000_000, 1_000_000)
+    gemini = estimate_cost_usd("gemini/gemini-flash-latest", 1_000_000, 1_000_000)
+    assert groq > 0 and gemini > 0
+    assert groq != gemini  # providers are priced differently
 
 
-def test_nim_model_cost():
-    cost = estimate_cost_usd("structured-json-nim", 1_000_000, 1_000_000)
-    assert cost > 0
-    # NIM and Groq should not be the same price
-    cost_groq = estimate_cost_usd("structured-json", 1_000_000, 1_000_000)
-    assert cost != cost_groq
+def test_nim_and_openrouter_cost():
+    nim = estimate_cost_usd("nim/nvidia/nemotron", 1_000_000, 1_000_000)
+    assert nim > 0
+    assert nim != estimate_cost_usd("groq/openai/gpt-oss-120b", 1_000_000, 1_000_000)
+    assert estimate_cost_usd("openrouter/meta-llama/x", 1_000_000, 0) > 0
 
 
-def test_unknown_model_prices_zero():
+def test_local_models_are_free():
+    assert estimate_cost_usd("openai/llama3.1:8b", 1_000_000, 1_000_000) == 0.0
+
+
+def test_unknown_models_price_zero():
     assert estimate_cost_usd("mystery/model", 1000, 1000) == 0.0
+    assert estimate_cost_usd("interview-chat", 1000, 1000) == 0.0  # a profile, not a route
 
 
-def test_partial_alias_match():
-    # Alias substrings must match correctly — longer aliases match first.
-    cost_nim = estimate_cost_usd("structured-json-nim", 1_000_000, 0)
-    cost_base = estimate_cost_usd("structured-json", 1_000_000, 0)
-    assert cost_nim > 0
-    assert cost_base > 0
-    assert cost_nim != cost_base  # NIM ≠ Groq price
+def test_input_and_output_are_priced_separately():
+    assert estimate_cost_usd("gemini/g", 1_000_000, 0) < estimate_cost_usd(
+        "gemini/g", 1_000_000, 1_000_000
+    )

@@ -22,7 +22,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_settings  # noqa: E402
-from app.gateway.llm import LLMCause, classify_http_failure  # noqa: E402
+from app.gateway.llm import LLMCause, classify_http_failure, request_api_key  # noqa: E402
 from app.llm_access import SYSTEM, LlmNotConfigured, ResolvedEntry, resolve_chain  # noqa: E402
 
 
@@ -60,8 +60,8 @@ async def _probe(
         ],
         "max_tokens": 16,
     }
-    if entry.api_key:
-        payload["api_key"] = entry.api_key
+    if key := request_api_key(entry):
+        payload["api_key"] = key
     if entry.api_base:
         payload["api_base"] = entry.api_base
     if structured:

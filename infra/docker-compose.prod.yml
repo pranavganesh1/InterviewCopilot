@@ -83,9 +83,6 @@ services:
   litellm:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
-      # Optional OpenRouter rank attribution (OR_SITE_URL / OR_APP_NAME).
-      OR_SITE_URL: ${OR_SITE_URL:-}
-      OR_APP_NAME: ${OR_APP_NAME:-}
     ports: !reset []
     restart: unless-stopped
     logging: *prod-logging

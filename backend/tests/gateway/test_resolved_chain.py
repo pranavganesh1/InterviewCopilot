@@ -122,7 +122,8 @@ async def test_local_entry_sends_api_base_and_no_key(monkeypatch):
     assert out == "hello"
     assert sent["model"] == "openai/llama3.1:8b"
     assert sent["api_base"] == "http://h:11434/v1"
-    assert "api_key" not in sent
+    # A keyless local server still needs a placeholder: LiteLLM's client refuses none.
+    assert sent["api_key"] == gateway_llm.KEYLESS_PLACEHOLDER
 
 
 async def test_cloud_entry_payload_has_key_and_no_api_base(monkeypatch):
@@ -315,3 +316,30 @@ async def test_calls_without_an_owner_fail_loudly_even_in_mock_mode(monkeypatch)
     monkeypatch.setenv("LLM_MODE", "live")
     with pytest.raises(OwnerRequired):
         await chat_completion(None, model="interview-chat", messages=MESSAGES)
+
+
+async def test_keyless_local_embeddings_send_the_placeholder_and_api_base(monkeypatch):
+    async def local(owner):
+        return _entry("local", "nomic-embed-text", base="http://h:11434/v1", source="admin")
+
+    monkeypatch.setattr(gateway_llm, "resolve_embedding", local)
+    sent: dict = {}
+
+    async def fake_client():
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.update(json.loads(request.content))
+            return httpx.Response(200, json={"data": [{"index": 0, "embedding": [0.1]}]})
+
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(gateway_llm, "get_http_client", fake_client)
+    await gateway_llm.embedding_completion(["a"], user_id=SYSTEM)
+    assert sent["model"] == "openai/nomic-embed-text"
+    assert sent["api_base"] == "http://h:11434/v1"
+    assert sent["api_key"] == gateway_llm.KEYLESS_PLACEHOLDER
+
+
+async def test_a_stored_key_is_sent_as_is_and_hosted_routes_never_get_the_placeholder():
+    assert gateway_llm.request_api_key(_entry("groq", "m", key="REAL")) == "REAL"
+    assert gateway_llm.request_api_key(_entry("local", "m", key="REAL", base="http://h")) == "REAL"
+    assert gateway_llm.request_api_key(_entry("groq", "m", key=None)) is None

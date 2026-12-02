@@ -1244,10 +1244,11 @@ flowchart LR
 The gateway is the only path from application code to a model. It provides:
 
 1. **One protocol.** All calls are OpenAI-compatible chat completions against LiteLLM.
-2. **Model aliases.** `interview-chat` and `structured-json` resolve to the primary provider;
-   `-gemini` aliases resolve to the fallback.
-3. **Fallback at two levels.** LiteLLM maps aliases to providers; the gateway also walks its own
-   chain (`interview-chat` → `interview-chat-gemini`) when a model is cooling down or failing.
+2. **Call profiles.** `interview-chat` and `structured-json` only select the call profile (chat
+   or JSON parameters). The provider, model and key come from the caller's resolved model order
+   (`app.llm_access`); LiteLLM only has wildcard provider routes.
+3. **Fallback in the gateway.** The gateway walks the caller's model order entry by entry, each
+   with its own key, when a model is cooling down, rejected or failing.
 4. **Cooldowns.** The application tracks per-model failures and skips a model that is cooling down,
    returning a retry-after hint instead of hammering a rate-limited provider.
 5. **Error normalization.** Provider failures become `LLMGatewayError` with a cause and a safe

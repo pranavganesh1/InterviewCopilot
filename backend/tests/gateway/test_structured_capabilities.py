@@ -73,6 +73,6 @@ async def test_local_model_gets_json_mode_and_parses_prose_wrapped_json(monkeypa
     assert out.count == 4
     assert seen["body"]["response_format"] == {"type": "json_object"}
     assert seen["body"]["api_base"] == "http://127.0.0.1:11434/v1"
-    assert "api_key" not in seen["body"]
+    assert seen["body"]["api_key"] == "not-needed"  # placeholder for a keyless local server
     system = seen["body"]["messages"][0]["content"]
     assert "reply" in system

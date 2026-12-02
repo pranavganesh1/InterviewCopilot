@@ -24,6 +24,9 @@ model_list:
   - model_name: "openai/*"
     litellm_params:
       model: "openai/*"
+      # LiteLLM rejects a client-supplied api_base unless the deployment opts in. Scoped
+      # to this route only; the other providers keep refusing it.
+      configurable_clientside_auth_params: ["api_base"]
 
 litellm_settings:
   # Our gateway owns 429 backoff / fallback fan-out. LiteLLM-internal retries

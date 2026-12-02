@@ -18,6 +18,8 @@ FORBIDDEN = (
     "LOCAL_LLM_MODEL",
     "LOCAL_EMBED_MODEL",
     "LLM_CHAIN_",
+    "OR_SITE_URL",
+    "OR_APP_NAME",
 )
 
 
@@ -46,6 +48,12 @@ def test_litellm_config_is_wildcard_routes_without_keys():
     assert nim["litellm_params"]["api_base"] == "https://integrate.api.nvidia.com/v1"
     local = next(row for row in config["model_list"] if row["model_name"] == "openai/*")
     assert "api_base" not in local["litellm_params"]  # sent per request by the gateway
+    # LiteLLM only accepts a client-supplied api_base on a deployment that opts in, and
+    # only the local route may: the hosted providers must keep rejecting it.
+    assert local["litellm_params"]["configurable_clientside_auth_params"] == ["api_base"]
+    for row in config["model_list"]:
+        if row["model_name"] != "openai/*":
+            assert "configurable_clientside_auth_params" not in row["litellm_params"]
 
 
 def test_settings_have_no_provider_key_fields():
