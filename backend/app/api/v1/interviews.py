@@ -34,8 +34,16 @@ async def public_config() -> dict:
     return {"streaming": is_enabled(Flag.STREAMING)}
 
 
+class IntegrityIn(BaseModel):
+    paste_count: int = 0
+    chars_pasted: int = 0
+    ms_to_first_key: int = 0
+    ms_to_submit: int = 0
+
+
 class SubmitAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=20000)
+    integrity: IntegrityIn | None = None
 
 
 class CreateSession(BaseModel):
@@ -253,6 +261,7 @@ async def submit_turn(
                 body.answer,
                 nc=getattr(request.app.state, "nats", None),
                 mongo_db=getattr(request.app.state, "mongo_db", None),
+                integrity=None if body.integrity is None else body.integrity.model_dump(),
             ),
         )
     except interview_service.InterviewRetryableError as exc:
@@ -303,6 +312,7 @@ async def submit_turn_stream(
                 body.answer,
                 nc=getattr(request.app.state, "nats", None),
                 mongo_db=getattr(request.app.state, "mongo_db", None),
+                integrity=None if body.integrity is None else body.integrity.model_dump(),
             ),
         )
     except interview_service.InterviewRetryableError as exc:

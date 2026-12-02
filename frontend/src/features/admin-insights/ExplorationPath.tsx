@@ -5,6 +5,8 @@ export interface PathTurn {
   question: string;
   coverage: string | null;
   override_reason: string | null;
+  paste_count?: number;
+  anomaly?: boolean;
 }
 
 export function ExplorationPath({ path }: { path: PathTurn[] }) {
@@ -24,6 +26,10 @@ export function ExplorationPath({ path }: { path: PathTurn[] }) {
             {turn.override_reason && (
               <span className="text-amber-800">Override: {turn.override_reason}</span>
             )}
+            {(turn.paste_count ?? 0) > 0 && (
+              <span data-testid="integrity-paste">Paste {turn.paste_count}</span>
+            )}
+            {turn.anomaly && <span data-testid="integrity-anomaly">Anomaly</span>}
           </div>
         </li>
       ))}

@@ -86,3 +86,4 @@ Plan 4 done
 - [x] Task 3 answer-pattern coaching across sessions
 - [x] Task 4 spaced revision of weak concepts
 - [x] Task 5 cross-store deletion cascade
+- [x] Task 6 admin-only paste and timing signals

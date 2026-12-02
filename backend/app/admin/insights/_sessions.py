@@ -59,6 +59,8 @@ class PathTurn(BaseModel):
     profile: str | None = None
     ladder_level: str | None = None
     latency_ms: int | None = None
+    paste_count: int = 0
+    anomaly: bool = False
 
 
 class SessionInsight(BaseModel):
@@ -274,6 +276,12 @@ def _path_turn(turn: SessionTurn, names: dict[str, str]) -> PathTurn:
         profile=llm.get("profile"),
         ladder_level=llm.get("ladder_level"),
         latency_ms=latency,
+        paste_count=int((turn.integrity or {}).get("paste_count") or 0)
+        if isinstance(turn.integrity, dict)
+        else 0,
+        anomaly=bool((turn.integrity or {}).get("anomaly"))
+        if isinstance(turn.integrity, dict)
+        else False,
     )
 
 

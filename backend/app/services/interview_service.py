@@ -937,8 +937,32 @@ async def _replay_answered_turn(
     return {"completed": False, "evaluation": evaluation, "turn": _turn_dict(follow)}
 
 
+def annotate_integrity(answer: str, raw: dict | None) -> dict | None:
+    """Admin-only paste and timing flags. Never returned to the candidate."""
+    if not isinstance(raw, dict):
+        return None
+    length = len(answer or "")
+    chars = int(raw.get("chars_pasted") or 0)
+    ms_submit = int(raw.get("ms_to_submit") or 0)
+    pasted = length > 200 and chars / length > 0.8
+    rushed = ms_submit < 5000 and length > 400
+    return {
+        "paste_count": int(raw.get("paste_count") or 0),
+        "chars_pasted": chars,
+        "ms_to_first_key": int(raw.get("ms_to_first_key") or 0),
+        "ms_to_submit": ms_submit,
+        "anomaly": pasted or rushed,
+    }
+
+
 async def submit_answer(
-    db: AsyncSession, user: User, session_id, answer: str, nc=None, mongo_db: object = None
+    db: AsyncSession,
+    user: User,
+    session_id,
+    answer: str,
+    nc=None,
+    mongo_db: object = None,
+    integrity: dict | None = None,
 ) -> dict:
     turn_started = time.monotonic()
     session = await _owned_session(db, user, session_id)
@@ -976,6 +1000,16 @@ async def submit_answer(
     last_turn.answer = answer
     last_turn.answered_at = datetime.now(UTC)
     last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
+    scored = annotate_integrity(answer, integrity)
+    if scored is not None:
+        last_turn.integrity = scored
+        _emit_session(
+            "integrity_signal",
+            session,
+            anomaly=scored["anomaly"],
+            paste_count=scored["paste_count"],
+            chars_pasted=scored["chars_pasted"],
+        )
 
     track_brief = await get_track_with_brief(db, user, session.track_id)
 

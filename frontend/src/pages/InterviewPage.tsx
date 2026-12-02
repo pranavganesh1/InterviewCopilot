@@ -87,12 +87,25 @@ export default function InterviewPage() {
   })();
 
   const [streamPreview, setStreamPreview] = useState("");
+  const timing = useRef({
+    paste_count: 0,
+    chars_pasted: 0,
+    shownAt: Date.now(),
+    firstKey: 0,
+  });
+  const integrityBody = () => ({
+    paste_count: timing.current.paste_count,
+    chars_pasted: timing.current.chars_pasted,
+    ms_to_first_key: timing.current.firstKey,
+    ms_to_submit: Date.now() - timing.current.shownAt,
+  });
   const submit = useMutation({
     mutationFn: async (payload: { answer: string; turnIndex: number }) => {
       setStreamPreview("");
+      const integrity = integrityBody();
       const streamed = await submitViaStream<TurnResult>(
         `/sessions/${sessionId}/turns/stream`,
-        { answer: payload.answer },
+        { answer: payload.answer, integrity },
         (token) => setStreamPreview((current) => current + token),
       );
       if (streamed) return streamed;
@@ -100,7 +113,7 @@ export default function InterviewPage() {
         () =>
           api<TurnResult>(`/sessions/${sessionId}/turns`, {
             method: "POST",
-            body: JSON.stringify({ answer: payload.answer }),
+            body: JSON.stringify({ answer: payload.answer, integrity }),
           }),
         () => setTakingMoment(true),
       );
@@ -218,6 +231,9 @@ export default function InterviewPage() {
     1;
   const focusTurn =
     turns.find((t) => t.turn_index === focusIndex) ?? openQuestion ?? null;
+  useEffect(() => {
+    timing.current = { paste_count: 0, chars_pasted: 0, shownAt: Date.now(), firstKey: 0 };
+  }, [focusTurn?.turn_index]);
 
   const awaitingAnswer =
     !interviewDone && !!focusTurn && isUnanswered(focusTurn);
@@ -772,7 +788,17 @@ export default function InterviewPage() {
                 )}
                 <textarea
                   value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
+                  onPaste={(event) => {
+                    const text = event.clipboardData.getData("text") || "";
+                    timing.current.paste_count += 1;
+                    timing.current.chars_pasted += text.length;
+                  }}
+                  onChange={(e) => {
+                    if (timing.current.firstKey === 0) {
+                      timing.current.firstKey = Date.now() - timing.current.shownAt;
+                    }
+                    setAnswer(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (!isCodeFriendly(focusTurn.question_type)) return;
                     if (e.key === "Tab") {

@@ -101,7 +101,7 @@
 - Admin: show integrity column in `ExplorationPath` (Plan 4) and counts in `SessionInsight`
 - Test: `backend/tests/interview/test_integrity.py` (+ `test_no_leak` key list gains `integrity`, `anomaly`)
 
-- [ ] Steps: failing tests → implement → PASS → commit `feat(integrity): admin-only paste and timing signals`.
+- [x] Steps: failing tests → implement → PASS → commit `feat(integrity): admin-only paste and timing signals`.
 
 ### Task 7: System-quality analytics + admin page
 

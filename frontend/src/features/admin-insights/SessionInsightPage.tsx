@@ -38,6 +38,7 @@ export default function SessionInsightPage() {
         <p className="text-sm text-stone-500">
           {insight.user_email}
           {insight.company ? ` · ${insight.company}` : ""} · {insight.mode} · {insight.engine}
+          {` · ${insight.path.filter((turn) => turn.anomaly).length} anomalies`}
         </p>
       </div>
       <section className="rounded-lg border border-stone-200 bg-white p-5" data-testid="hire-signal">

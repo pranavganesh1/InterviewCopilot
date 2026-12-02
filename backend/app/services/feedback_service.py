@@ -402,6 +402,8 @@ _ADMIN_ONLY_KEYS = frozenset(
         "per_concept",
         "beyond_bar",
         "met",
+        "integrity",
+        "anomaly",
     }
 )
 

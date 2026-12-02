@@ -27,6 +27,8 @@ FORBIDDEN_KEYS = {
     "beyond_bar",
     "met",
     "score",
+    "integrity",
+    "anomaly",
 }
 FORBIDDEN_VALUES = {"strong_hire", "lean_no", "no_hire"}
 CONFIDENCE_KEYS = {"confidence", "confidence_band", "confidence_pct"}
