@@ -26,6 +26,7 @@ NEW_MODULES = [
     "app/onboarding/coach_state",
     "app/llm",
     "app/llm/providers",
+    "app/llm/prompts",
 ]
 
 

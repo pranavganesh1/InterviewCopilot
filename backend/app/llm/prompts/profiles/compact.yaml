@@ -1,0 +1,4 @@
+name: compact
+version: "1"
+json_reminder: short
+verbosity: concise

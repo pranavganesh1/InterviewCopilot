@@ -1,6 +1,6 @@
 import re
 import time
-from typing import Literal, TypedDict
+from typing import ClassVar, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -30,6 +30,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.llm import llm_model_used
 from app.gateway.structured import structured_completion
+from app.llm.prompts import section_text
 
 log = get_logger(__name__)
 
@@ -242,7 +243,10 @@ Rules:
 """
 )
 
-# Backward-compatible aliases used by older imports/tests.
+# Templates are the source of the prompt text. Profiles do not change the default.
+STRICT_QUESTION_SYSTEM_PROMPT = section_text("interviewer", "default")
+GUIDED_QUESTION_SYSTEM_PROMPT = section_text("interviewer", "guided")
+EVALUATE_SYSTEM_PROMPT = section_text("interviewer", "evaluate")
 STRICT_SYSTEM_PROMPT = STRICT_QUESTION_SYSTEM_PROMPT
 GUIDED_SYSTEM_PROMPT = GUIDED_QUESTION_SYSTEM_PROMPT
 SYSTEM_PROMPT = STRICT_SYSTEM_PROMPT
@@ -300,6 +304,7 @@ class QuestionMove(BaseModel):
 
 class TurnDecision(BaseModel):
     model_config = ConfigDict(extra="ignore")
+    SCHEMA_VERSION: ClassVar[str] = "turn_decision@2"
 
     evaluation: AnswerEvaluation
     decision: Literal["follow_up", "next_area", "complete"]

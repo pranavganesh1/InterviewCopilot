@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.gateway.structured import structured_completion
+from app.llm.prompts import section_text
 
 MAX_CONCEPTUAL_LEVEL = 3
 MAX_CODING_LEVEL = 5
@@ -116,6 +117,10 @@ class AssistanceContent(BaseModel):
     level: int = Field(ge=1, le=5)
     assistance_type: str
     content: str = Field(min_length=1, max_length=8000)
+
+
+CONCEPTUAL_PROMPT = section_text("assistance", "default")
+CODING_PROMPT = section_text("assistance", "coding")
 
 
 async def generate_assistance(*, payload: dict) -> AssistanceContent:

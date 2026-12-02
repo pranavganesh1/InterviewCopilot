@@ -74,8 +74,8 @@
 - `SCHEMA_VERSION` constant per structured schema (e.g. `TurnDecision.SCHEMA_VERSION = "turn_decision@2"`).
 - Turn metadata: `submit_answer` writes `evaluation_detail["llm"] = {"alias", "profile", "prompt_version", "schema_version", "ladder_level", "attempts"}`. Emit `prompt_profile_used` analytics event.
 
-- [ ] **Step 1:** Before moving any text, write snapshot tests: `test_default_profile_snapshot_<agent>` (generate snapshot files from the **current** code first — commit snapshots — then refactor so they keep matching), `test_compact_profile_changes_text`, `test_bad_profile_key_warns_and_uses_default`, `test_prompt_version_changes_when_template_changes`, `test_turn_records_llm_metadata`.
-- [ ] **Step 2:** Refactor agents → PASS → full suite → commit `feat(llm): prompt profiles, render_prompt and prompt/schema versioning`.
+- [x] **Step 1:** Before moving any text, write snapshot tests: `test_default_profile_snapshot_<agent>` (generate snapshot files from the **current** code first — commit snapshots — then refactor so they keep matching), `test_compact_profile_changes_text`, `test_bad_profile_key_warns_and_uses_default`, `test_prompt_version_changes_when_template_changes`, `test_turn_records_llm_metadata`.
+- [x] **Step 2:** Refactor agents → PASS → full suite → commit `feat(llm): prompt profiles, render_prompt and prompt/schema versioning`.
 
 ### Task 4: Cost tracking and per-user daily budgets
 

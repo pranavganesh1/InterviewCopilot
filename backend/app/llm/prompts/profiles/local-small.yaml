@@ -1,0 +1,6 @@
+name: local-small
+version: "1"
+preamble: "Answer directly."
+json_reminder: strict
+temperature: 0.2
+verbosity: concise

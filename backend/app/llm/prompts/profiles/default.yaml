@@ -1,0 +1,6 @@
+name: default
+version: "1"
+preamble: ""
+postscript: ""
+json_reminder: none
+verbosity: normal

@@ -1052,6 +1052,14 @@ async def submit_answer(
     used_model = getattr(decision, "model", None) or llm_model_used.get()
     if used_model:
         detail["model"] = used_model
+    from app.llm.prompts import attach_llm_metadata
+
+    attach_llm_metadata(
+        detail,
+        alias=str(used_model or "interview-chat"),
+        mode=str(getattr(session, "mode", None) or "strict"),
+        schema_version=TurnDecision.SCHEMA_VERSION,
+    )
     # Snapshot knowledge state from answered turns including this evaluation.
     answered_snapshot = list(await _turns(db, session.id))
     for t in answered_snapshot:

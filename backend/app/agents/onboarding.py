@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
+from app.llm.prompts import section_text
 from app.services.preparation_goals import (
     EMPTY_PREFERENCES,
     GOAL_INTEREST_LABELS,
@@ -197,6 +198,11 @@ class OnboardingTurn(BaseModel):
     phase: Literal["profile", "goals", "ready"] = "profile"
     show_goal_menu: bool = False
     preparation_update: PreparationUpdate | None = None
+
+
+SYSTEM_PROMPT = section_text("onboarding", "default")
+GOALS_SYSTEM_PROMPT = section_text("onboarding", "goals")
+FINISHED_SYSTEM_PROMPT = section_text("onboarding", "finished")
 
 
 class OnboardingState(TypedDict, total=False):

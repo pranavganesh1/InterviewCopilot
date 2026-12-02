@@ -18,6 +18,7 @@ from app.agents.question_quality import (
 )
 from app.core.logging import get_logger
 from app.gateway.structured import structured_completion
+from app.llm.prompts import section_text
 
 log = get_logger(__name__)
 
@@ -45,6 +46,8 @@ Rules:
   must use one of those other areas.
 - Respect duration_minutes when choosing how many subjects to cover.
 """
+
+_PLAN_SYSTEM = section_text("question_plan", "default")
 
 # Field-agnostic facets used only when the brief is too thin to diversify.
 # Labels stay generic so Physics/Commerce/Arts/CS tracks can share the planner.

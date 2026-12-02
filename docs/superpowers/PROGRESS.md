@@ -39,3 +39,4 @@ Plan 1 done
 
 - [x] Task 1: Provider registry, capability flags, config-driven chains
 - [x] Task 2: Structured output adapts to model capabilities
+- [x] Task 3: Prompt profiles, render_prompt, and versioning

@@ -4,6 +4,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from app.gateway.structured import structured_completion
+from app.llm.prompts import section_text
 
 EVIDENCE_PROMPT = """You are InterviewCopilot's evidence extractor. For each question-answer
 pair in a completed interview, extract evidence.
@@ -37,6 +38,9 @@ Rules:
   answer as independent mastery — note it as coached evidence in observations
   and do not inflate competency levels from assisted turns alone.
 """
+
+EVIDENCE_PROMPT = section_text("feedback", "default")
+ASSESS_PROMPT = section_text("feedback", "assess")
 
 
 class QuestionEvidence(BaseModel):
