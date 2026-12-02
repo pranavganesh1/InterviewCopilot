@@ -23,8 +23,8 @@ Implementation plans in `docs/superpowers/plans/` are built by **at most two sub
 
 - The tester checks each task in its own git worktree at that task's commit (never in the builder's
   working tree, never editing files).
-- Separate test databases: the tester sets `IC_TEST_DB=interviewcopilot_test_tester` and
-  `IC_TEST_MONGO_DB=interviewcopilot_tester_test`.
+- Separate test databases: the tester sets `IC_TEST_DB` and
+  `IC_TEST_MONGO_DB` both to `interviewcopilot_tester_test` (settings tests require the same name, ending in `_test`).
 - Separate Playwright preview port for the tester when the builder may be running e2e.
 
 ## Git
