@@ -118,3 +118,32 @@ async def test_delete_where_user(monkeypatch):
     await delete_where("vault_items", {"user_id": user})
     found = await search("vault_items", "two pointers array", filters={"user_id": user})
     assert found == []
+
+
+async def test_null_store_when_no_embedding_provider(monkeypatch):
+    """Live mode without the embedding key must not call the provider at all."""
+    from app.retrieval import NullStore, get_store
+
+    monkeypatch.setenv("LLM_MODE", "live")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    with override_for_tests(qdrant_retrieval=True):
+        store = await get_store()
+    assert isinstance(store, NullStore)
+
+
+async def test_embedding_completion_refuses_disabled_alias(monkeypatch):
+    from app.gateway.llm import LLMCause, LLMGatewayError, embedding_completion
+
+    monkeypatch.setenv("LLM_MODE", "live")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    with pytest.raises(LLMGatewayError) as info:
+        await embedding_completion(["sliding window"])
+    assert info.value.cause == LLMCause.auth_failed
+
+
+def test_embeddings_available_in_mock_mode(monkeypatch):
+    from app.retrieval import embeddings_available
+
+    monkeypatch.setenv("LLM_MODE", "mock")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    assert embeddings_available()

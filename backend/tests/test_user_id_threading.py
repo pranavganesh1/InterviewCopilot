@@ -228,6 +228,9 @@ async def test_track_service_passes_owner_id_into_authoring(monkeypatch):
         async def get(self, _model, _track_id):
             return self.track
 
+        async def flush(self) -> None:
+            return None
+
         async def commit(self) -> None:
             return None
 
@@ -244,10 +247,32 @@ async def test_track_service_passes_owner_id_into_authoring(monkeypatch):
         "app.services.candidate_intelligence.get_candidate_intelligence_for_user", fail_snapshot
     )
 
+    # Concept-graph authoring runs after the brief; it must bill the same owner.
+    from app.interview import concept_graph
+    from app.interview.concept_graph.contracts import ConceptGraph, ConceptNode
+
+    graph_user_ids: list[uuid.UUID | None] = []
+
+    async def fake_graph_completion(*, user_id=None, **_kwargs):
+        graph_user_ids.append(user_id)
+        # Authored graphs need 6-30 nodes to validate.
+        nodes = [ConceptNode(id=f"c{i}", name=f"Concept {i}", area="Arrays") for i in range(6)]
+        return ConceptGraph(nodes=nodes)
+
+    async def noop(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(
+        "app.interview.concept_graph._author.structured_completion", fake_graph_completion
+    )
+    monkeypatch.setattr(concept_graph, "save_graph", noop)
+    monkeypatch.setattr(concept_graph, "index_graph_vectors", noop)
+
     result = await track_service.author_brief_for_track(FakeDb(), uuid.uuid4())
 
-    assert result["brief"]["content"] == {"summary": "Arrays"}
+    assert result["brief"]["content"]["summary"] == "Arrays"
     assert seen.get("user_id") == UID
+    assert graph_user_ids == [UID]
 
 
 @pytest.mark.asyncio

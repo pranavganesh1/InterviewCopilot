@@ -54,6 +54,7 @@ async def author_concept_graph(brief, track, candidate_snapshot) -> ConceptGraph
             user_payload=payload,
             schema=ConceptGraph,
             meta=meta,
+            user_id=_field(track, "user_id", None),
             max_tokens=1800,
             timeout_s=45.0,
             max_attempts=1,

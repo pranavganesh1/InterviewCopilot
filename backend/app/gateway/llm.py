@@ -764,6 +764,7 @@ async def chat_completion(
     max_attempts: int = 2,
     max_tokens: int | None = None,
     timeout_s: float | None = None,
+    user_id: UUID | None = None,
 ) -> str:
     """Gateway span around the completion. Attributes: alias, profile, latency, outcome."""
     from app.core.tracing import span
@@ -785,6 +786,7 @@ async def chat_completion(
                 max_attempts=max_attempts,
                 max_tokens=max_tokens,
                 timeout_s=timeout_s,
+                user_id=user_id,
             )
         except Exception:
             outcome = "error"
@@ -795,6 +797,28 @@ async def chat_completion(
                 current.set_attribute("profile", profile)
                 current.set_attribute("outcome", outcome)
                 current.set_attribute("latency", int((time.monotonic() - started) * 1000))
+
+
+def embeddings_available(model: str | None = None) -> bool:
+    """True when the embedding alias can actually be served.
+
+    Mock mode always can. A registered alias is servable only when the provider
+    registry has it enabled (its ``requires_env`` keys are set), so callers skip
+    embedding instead of sending requests the proxy is certain to reject. An
+    unregistered raw model name is left for the proxy to decide.
+    """
+    alias = model or get_settings().embedding_model
+    from app.gateway.mock import mock_mode_enabled
+
+    if mock_mode_enabled(alias):
+        return True
+    from app.llm.providers import enabled_aliases, get_alias
+
+    try:
+        get_alias(alias)
+    except KeyError:
+        return True
+    return alias in set(enabled_aliases())
 
 
 async def embedding_completion(
@@ -811,6 +835,12 @@ async def embedding_completion(
     if mock_mode_enabled(alias):
         dim = settings.embedding_dim
         return [await mock_embedding(text, dim) for text in texts]
+    if not embeddings_available(alias):
+        raise LLMGatewayError(
+            f"embedding alias not configured: {alias}",
+            cause=LLMCause.auth_failed,
+            model=alias,
+        )
     client = await get_http_client()
     resp = await client.post(
         f"{settings.litellm_url.rstrip('/')}/v1/embeddings",

@@ -116,6 +116,7 @@ async def run_explorative_turn(
                 user_payload=payload,
                 schema=ExplorativeDecision,
                 meta={"agent": "interviewer"},
+                user_id=getattr(session, "user_id", None),
                 max_tokens=800,
                 timeout_s=30,
                 max_attempts=1,

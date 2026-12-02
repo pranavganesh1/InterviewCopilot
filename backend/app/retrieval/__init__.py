@@ -5,7 +5,7 @@ from qdrant_client import AsyncQdrantClient
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.flags import Flag, is_enabled
-from app.retrieval._embed import embed
+from app.retrieval._embed import embed, embeddings_available
 from app.retrieval._null import NullStore
 from app.retrieval._qdrant import QdrantStore
 from app.retrieval.contracts import Hit, VectorDoc
@@ -19,6 +19,7 @@ __all__ = [
     "VectorDoc",
     "delete_where",
     "embed",
+    "embeddings_available",
     "ensure_collections",
     "get_store",
     "search",
@@ -45,6 +46,10 @@ async def _reachable(url: str) -> bool:
 
 async def get_store() -> QdrantStore | NullStore:
     if not is_enabled(Flag.QDRANT_RETRIEVAL):
+        return NullStore()
+    if not embeddings_available():
+        # No embedding provider configured: vectors cannot be built or queried,
+        # so degrade to empty results like an unreachable Qdrant.
         return NullStore()
     settings = get_settings()
     if not await _reachable(settings.qdrant_url):

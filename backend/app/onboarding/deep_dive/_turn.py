@@ -1,5 +1,6 @@
 """One deep-dive turn. Code picks the facet; the model only extracts."""
 
+import uuid
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
@@ -119,6 +120,7 @@ async def _ask_model(run: DeepDiveRun, message: str, item, facet: Facet) -> Deep
             user_payload=payload,
             schema=DeepDiveReply,
             meta={"agent": "onboarding"},
+            user_id=uuid.UUID(run.user_id) if run.user_id else None,
             max_attempts=1,
         )
 
