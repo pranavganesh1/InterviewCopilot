@@ -56,7 +56,7 @@ export default function DashboardTracks() {
                     jd_text: "",
                   });
                 }}
-                className="rounded-md bg-white px-3 py-2 text-left text-xs font-medium text-ink ring-1 ring-stone-200 hover:ring-accent"
+                className="rounded-md bg-surface px-3 py-2 text-left text-xs font-medium text-ink ring-1 ring-stone-200 hover:ring-accent"
               >
                 <span className="block text-[10px] uppercase tracking-wide text-ink-faint">
                   {TYPE_LABELS[seed.track_type] ?? seed.track_type}
@@ -101,7 +101,7 @@ export default function DashboardTracks() {
                 value={a.search}
                 onChange={(e) => a.setSearch(e.target.value)}
                 placeholder="Search tracks (e.g., arrays, dp, system design…)"
-                className="w-full rounded-md border border-line bg-white py-2.5 pr-3 pl-10 text-sm outline-none ring-accent/20 focus:border-accent/40 focus:ring-2"
+                className="w-full rounded-md border border-line bg-surface py-2.5 pr-3 pl-10 text-sm outline-none ring-accent/20 focus:border-accent/40 focus:ring-2"
               />
             </label>
             <button
@@ -110,8 +110,8 @@ export default function DashboardTracks() {
               onClick={() => a.setShowDeleted((value) => !value)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                 a.showDeleted
-                  ? "border-accent/40 bg-accent-soft text-accent-strong"
-                  : "border-line bg-white text-ink-soft"
+                  ? "border-accent/40 bg-accent-soft text-accent-ink"
+                  : "border-line bg-surface text-ink-soft"
               }`}
             >
               Show deleted
@@ -119,7 +119,7 @@ export default function DashboardTracks() {
             <select
               value={a.topicFilter}
               onChange={(e) => a.setTopicFilter(e.target.value)}
-              className="rounded-md border border-line bg-white px-3 py-2.5 text-sm text-ink-soft"
+              className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft"
               aria-label="Filter by topic"
             >
               <option value="all">All Topics</option>
@@ -132,7 +132,7 @@ export default function DashboardTracks() {
             <select
               value={a.sortKey}
               onChange={(e) => a.setSortKey(e.target.value as SortKey)}
-              className="rounded-md border border-line bg-white px-3 py-2.5 text-sm text-ink-soft"
+              className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft"
               aria-label="Sort tracks"
             >
               <option value="newest">Newest</option>

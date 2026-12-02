@@ -59,7 +59,7 @@ export default function QuestionContent({
 }: Props) {
   return (
     <>
-      <section className="shrink-0 rounded-lg border border-line bg-white p-4 sm:p-5">
+      <section className="shrink-0 rounded-lg border border-line bg-surface p-4 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-stone-600">
             Q{turn.turn_index}/{maxTurns}
@@ -81,7 +81,7 @@ export default function QuestionContent({
             </span>
           )}
           {canSubmitAnswer && (
-            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-strong">
+            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink">
               Current
             </span>
           )}
@@ -184,7 +184,7 @@ export default function QuestionContent({
       {submitRetryable && (
         <button
           type="button"
-          className="shrink-0 text-sm font-medium text-accent hover:underline"
+          className="shrink-0 text-sm font-medium text-accent-fg hover:underline"
           data-testid="turn-retry"
           onClick={onSubmit}
         >

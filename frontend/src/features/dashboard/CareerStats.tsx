@@ -55,7 +55,7 @@ export default function CareerStats({
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <article className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Career Readiness
         </p>
@@ -78,7 +78,7 @@ export default function CareerStats({
         </div>
       </article>
 
-      <article className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Interviews Completed
         </p>
@@ -94,7 +94,7 @@ export default function CareerStats({
         </p>
       </article>
 
-      <article className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Overall Performance
         </p>
@@ -125,12 +125,12 @@ export default function CareerStats({
         </p>
       </article>
 
-      <article className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Target Role Readiness
         </p>
         <div className="mt-3 flex gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-fg">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
               <path d="M12 2a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 16a7 7 0 1 1 7-7 7 7 0 0 1-7 7Zm0-10a3 3 0 1 0 3 3 3 3 0 0 0-3-3Z" />
             </svg>

@@ -66,7 +66,7 @@ export default function EmojiPicker({ open, onClose, onPick }: Props) {
       aria-modal="true"
       aria-labelledby={labelId}
       data-testid="emoji-picker"
-      className="absolute bottom-full left-0 z-20 mb-2 w-[13.5rem] rounded-xl border border-line bg-white p-2 shadow-lg"
+      className="absolute bottom-full left-0 z-20 mb-2 w-[13.5rem] rounded-xl border border-line bg-surface p-2 shadow-lg"
     >
       <p id={labelId} className="sr-only">
         Choose an emoji

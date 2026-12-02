@@ -84,7 +84,7 @@ export default function SetupPhase({
           className={`rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
             mode === "strict"
               ? "border-accent bg-accent-soft"
-              : "border-line bg-white hover:bg-page"
+              : "border-line bg-surface hover:bg-page"
           }`}
         >
           <span className="block text-sm font-semibold text-ink">Strict</span>
@@ -98,7 +98,7 @@ export default function SetupPhase({
           className={`rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${
             mode === "guided"
               ? "border-accent bg-accent-soft"
-              : "border-line bg-white"
+              : "border-line bg-surface"
           }`}
         >
           <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
@@ -198,7 +198,7 @@ export default function SetupPhase({
               }}
               className={`rounded-md border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 !useCustom && duration === minutes
-                  ? "border-accent bg-accent-soft text-accent-strong"
+                  ? "border-accent bg-accent-soft text-accent-ink"
                   : "border-line text-ink-soft hover:bg-page"
               }`}
             >
@@ -210,7 +210,7 @@ export default function SetupPhase({
             onClick={() => setUseCustom(true)}
             className={`rounded-md border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               useCustom
-                ? "border-accent bg-accent-soft text-accent-strong"
+                ? "border-accent bg-accent-soft text-accent-ink"
                 : "border-line text-ink-soft hover:bg-page"
             }`}
           >

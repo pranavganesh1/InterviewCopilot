@@ -95,7 +95,7 @@ export default function TrackOptionsMenu({
           id={menuId}
           role="menu"
           data-placement={dropUp ? "up" : "down"}
-          className={`absolute right-0 z-30 w-44 overflow-hidden rounded-md border border-line bg-white py-1 shadow-lg ${
+          className={`absolute right-0 z-30 w-44 overflow-hidden rounded-md border border-line bg-surface py-1 shadow-lg ${
             dropUp ? "bottom-full mb-1" : "top-full mt-1"
           }`}
         >

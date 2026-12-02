@@ -64,7 +64,7 @@ export function FollowupQuestions({
                 }
               }}
               placeholder="e.g. Backend Intern"
-              className="mt-1 w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-ink"
+              className="mt-1 w-full rounded-md border border-stone-200 bg-surface px-3 py-2 text-sm text-ink"
             />
           </label>
         </div>
@@ -82,7 +82,7 @@ export function FollowupQuestions({
             activeValues={technicalAreas}
             pending={pending}
             onToggle={(id) => onToggleList("technical_areas", id)}
-            activeClass="bg-indigo-600 text-white"
+            activeClass="palette-fixed bg-indigo-600 text-white"
           />
         </div>
       )}
@@ -102,7 +102,7 @@ export function FollowupQuestions({
             activeValues={focusSkills}
             pending={pending}
             onToggle={(id) => onToggleList("focus_skills", id)}
-            activeClass="bg-emerald-600 text-white"
+            activeClass="palette-fixed bg-emerald-600 text-white"
           />
         </div>
       )}
@@ -118,7 +118,7 @@ export function FollowupQuestions({
             activeValues={focusProjects}
             pending={pending}
             onToggle={(id) => onToggleList("focus_projects", id)}
-            activeClass="bg-sky-700 text-white"
+            activeClass="palette-fixed bg-sky-700 text-white"
           />
         </div>
       )}
@@ -141,7 +141,7 @@ export function FollowupQuestions({
             activeValues={projectAspects}
             pending={pending}
             onToggle={(id) => onToggleList("project_aspects", id)}
-            activeClass="bg-sky-800 text-white"
+            activeClass="palette-fixed bg-sky-800 text-white"
           />
         </div>
       )}
@@ -160,7 +160,7 @@ export function FollowupQuestions({
                 onClick={() => onSaveDetails({ placement_target: opt })}
                 className={`rounded-md px-2.5 py-1 text-xs capitalize ${preferences?.placement_target === opt
                   ? "bg-accent text-white"
-                  : "bg-white text-ink ring-1 ring-stone-200"
+                  : "bg-surface text-ink ring-1 ring-stone-200"
                   }`}
               >
                 {opt}
@@ -194,7 +194,7 @@ export function FollowupQuestions({
                 }
               }}
               placeholder="Type a role"
-              className="mt-1 w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-ink"
+              className="mt-1 w-full rounded-md border border-stone-200 bg-surface px-3 py-2 text-sm text-ink"
             />
           </label>
         </div>
@@ -216,7 +216,7 @@ export function FollowupQuestions({
               }
             }}
             placeholder="e.g. first internship interviews"
-            className="mt-1 w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm font-normal text-ink"
+            className="mt-1 w-full rounded-md border border-stone-200 bg-surface px-3 py-2 text-sm font-normal text-ink"
           />
         </label>
       )}

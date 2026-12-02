@@ -21,7 +21,7 @@ function NavIcon({
   return (
     <span
       className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-        active ? "bg-white/15 text-white" : "bg-accent-soft text-accent"
+        active ? "bg-white/15 text-white" : "bg-accent-soft text-accent-fg"
       }`}
       aria-hidden="true"
     >
@@ -56,7 +56,7 @@ export default function DashboardSidebar() {
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-bold tracking-tight text-ink">
-            Interview<span className="text-accent">Copilot</span>
+            Interview<span className="text-accent-fg">Copilot</span>
           </p>
           <p className="truncate text-[11px] text-ink-faint">Practice with AI</p>
         </div>
@@ -165,7 +165,7 @@ export default function DashboardSidebar() {
               </NavIcon>
               <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                 Career Readiness
-                <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent-strong">
+                <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent-ink">
                   New
                 </span>
               </span>
@@ -204,7 +204,7 @@ export default function DashboardSidebar() {
       </nav>
 
       <div className="mt-4 space-y-3">
-        <div className="rounded-2xl bg-gradient-to-br from-accent-soft via-white to-accent-soft/40 p-3 ring-1 ring-accent/15">
+        <div className="rounded-2xl bg-gradient-to-br from-accent-soft via-surface to-accent-soft/40 p-3 ring-1 ring-accent/15">
           <div className="flex items-start gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-white">
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
@@ -230,7 +230,7 @@ export default function DashboardSidebar() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-2.5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2.5">
           <UserAvatar
             name={user.name}
             email={user.email}
@@ -254,7 +254,7 @@ export default function DashboardSidebar() {
             if (requestLeave({ kind: "action", run, focus: event.currentTarget })) return;
             await run();
           }}
-          className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+          className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"
         >
           Logout
         </button>
@@ -284,7 +284,7 @@ export default function DashboardSidebar() {
       {mobileOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-ink/30 lg:hidden"
+          className="fixed inset-0 z-40 bg-ink/30 dark:bg-black/60 lg:hidden"
           aria-label="Close menu overlay"
           onClick={() => setMobileOpen(false)}
         />

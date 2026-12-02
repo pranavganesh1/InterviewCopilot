@@ -15,7 +15,7 @@ export default function CoachAvatar({
         : "M10 16c1.3.8 2.7.8 4 0";
   return (
     <div
-      className={`${dim} shrink-0 overflow-hidden rounded-full bg-gradient-to-b from-violet-100 to-accent-soft shadow-sm ring-2 ring-white ${mood === "thinking" ? "coach-avatar-thinking" : ""
+      className={`${dim} shrink-0 overflow-hidden rounded-full bg-gradient-to-b from-violet-100 to-accent-soft shadow-sm ring-2 ring-surface ${mood === "thinking" ? "coach-avatar-thinking" : ""
         }`}
       aria-hidden
     >

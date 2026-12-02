@@ -44,7 +44,7 @@ export default function CareerNextSteps({
           onDefend={onDefend}
         />
 
-        <article className="rounded-2xl border border-line bg-white p-5 shadow-card">
+        <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <h3 className="text-sm font-semibold text-ink">Continuous preparation</h3>
           <p className="mt-1 text-xs text-ink-soft">
             Interview → Assessment → Evidence → Career Intelligence → Practice → Reassessment
@@ -54,7 +54,7 @@ export default function CareerNextSteps({
               className="mt-4 rounded-xl border border-accent/20 bg-accent-soft/50 p-4"
               data-testid="career-preparation-loop"
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
                 Next useful action
               </p>
               <p className="mt-1 text-sm font-semibold text-ink">{primaryNext.title}</p>
@@ -84,13 +84,13 @@ export default function CareerNextSteps({
                   data-testid="practice-weak-areas"
                   disabled={!focusTrackId}
                   onClick={onPracticeWeak}
-                  className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-50"
+                  className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
                 >
                   Practice weak areas
                 </button>
                 <Link
                   to="/readiness"
-                  className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+                  className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
                 >
                   Open full readiness
                 </Link>

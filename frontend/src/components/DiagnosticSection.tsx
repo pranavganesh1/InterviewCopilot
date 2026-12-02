@@ -67,7 +67,7 @@ export default function DiagnosticSection({
 }) {
   if (!diagnostics) {
     return (
-      <section className="rounded-lg border border-dashed border-line bg-white p-5">
+      <section className="rounded-lg border border-dashed border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Your diagnostic</h2>
         <p className="mt-2 text-sm text-ink-faint">
           Diagnostics appear after enough answered questions across sessions.
@@ -82,7 +82,7 @@ export default function DiagnosticSection({
   const defense = diagnostics.project_defense;
 
   return (
-    <section className="space-y-4 rounded-lg border border-line bg-white p-5">
+    <section className="space-y-4 rounded-lg border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-ink">Your diagnostic</h2>

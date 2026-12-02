@@ -44,7 +44,7 @@ export function GoalPlan({
           data-testid="confirm-goals"
           disabled={pending || confirmPending}
           onClick={onConfirmGoals}
-          className="mt-3 w-full rounded-md border border-emerald-600 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-40"
+          className="mt-3 w-full rounded-md border border-emerald-600 bg-surface px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-40"
         >
           {confirmPending ? "Confirming…" : "Confirm goals"}
         </button>

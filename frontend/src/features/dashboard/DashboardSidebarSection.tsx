@@ -19,7 +19,7 @@ export default function DashboardSidebarSection() {
 
   return (
     <aside className="space-y-4">
-      <div className="rounded-lg border border-line bg-white p-5 text-center">
+      <div className="rounded-lg border border-line bg-surface p-5 text-center">
         <div className="mx-auto w-fit">
           <UserAvatar
             name={user?.name}
@@ -36,7 +36,7 @@ export default function DashboardSidebarSection() {
         </p>
         <Link
           to="/profile"
-          className="mt-4 inline-flex rounded-md border border-line bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-strong hover:bg-accent-soft"
+          className="mt-4 inline-flex rounded-md border border-line bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-soft"
         >
           Edit Profile
         </Link>

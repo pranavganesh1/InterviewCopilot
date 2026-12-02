@@ -49,7 +49,7 @@ export function SkillsPanel({
                 <button
                   type="button"
                   onClick={() => onEdit(item.id)}
-                  className="rounded-full border border-accent/15 bg-accent-soft/80 px-3 py-1.5 text-xs font-medium text-accent-strong transition hover:-translate-y-0.5 hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="rounded-full border border-accent/15 bg-accent-soft/80 px-3 py-1.5 text-xs font-medium text-accent-ink transition hover:-translate-y-0.5 hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   title="Edit skill"
                 >
                   {item.title}

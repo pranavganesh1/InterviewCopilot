@@ -74,7 +74,7 @@ export default function LeaveInterviewModal({
   return (
     <div
       data-testid="leave-backdrop"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 dark:bg-black/60 p-0 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget && !busy) onStay();
@@ -91,7 +91,7 @@ export default function LeaveInterviewModal({
             : "leave-interview-desc"
         }
         data-testid="leave-interview-modal"
-        className="start-modal-panel max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-lg"
+        className="start-modal-panel max-h-[92dvh] w-full max-w-[480px] overflow-x-hidden overflow-y-auto rounded-t-2xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-lg"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
@@ -130,7 +130,7 @@ export default function LeaveInterviewModal({
               type="button"
               onClick={onRetry}
               disabled={busy}
-              className="font-semibold text-accent-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+              className="font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
             >
               Try again
             </button>
@@ -150,7 +150,7 @@ export default function LeaveInterviewModal({
             type="button"
             onClick={onLeave}
             disabled={busy}
-            className="w-full rounded-md border border-line bg-white py-3 text-sm font-semibold text-accent-strong hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+            className="w-full rounded-md border border-line bg-surface py-3 text-sm font-semibold text-accent-ink hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
           >
             Leave and resume later
           </button>
@@ -158,7 +158,7 @@ export default function LeaveInterviewModal({
             type="button"
             onClick={onFinish}
             disabled={busy}
-            className="w-full py-2 text-sm font-semibold text-accent-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+            className="w-full py-2 text-sm font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
           >
             {confirmingFinish ? "Confirm finish and get feedback" : "Finish and get feedback"}
           </button>

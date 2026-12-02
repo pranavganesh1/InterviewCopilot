@@ -47,7 +47,7 @@ export default function ToastStack({
             {t.actionLabel && t.onAction && (
               <button
                 type="button"
-                className="mt-1 text-xs font-semibold text-accent-strong underline-offset-2 hover:underline"
+                className="mt-1 text-xs font-semibold text-accent-ink underline-offset-2 hover:underline"
                 onClick={() => {
                   t.onAction?.();
                   onDismiss(t.id);

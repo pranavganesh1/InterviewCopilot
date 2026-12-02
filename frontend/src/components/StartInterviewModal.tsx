@@ -42,7 +42,7 @@ export default function StartInterviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-stone-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-stone-900/40 dark:bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !requestBusy) close();
       }}
@@ -52,7 +52,7 @@ export default function StartInterviewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="start-interview-title"
-        className="start-modal-panel flex max-h-[85vh] w-full max-w-[480px] flex-col overflow-x-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-lg"
+        className="start-modal-panel flex max-h-[85vh] w-full max-w-[480px] flex-col overflow-x-hidden rounded-t-2xl bg-surface shadow-xl sm:rounded-lg"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line/70 px-5 pb-3 pt-5">
           <div className="min-w-0">
@@ -60,7 +60,7 @@ export default function StartInterviewModal({
               {track.subject}
             </h2>
             {phase === "resume" && unfinished && (
-              <span className="mt-2 inline-flex rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+              <span className="mt-2 inline-flex rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
                 {unfinished.mode === "guided" ? "Guided" : "Strict"}
               </span>
             )}
@@ -69,7 +69,7 @@ export default function StartInterviewModal({
             type="button"
             aria-label="Close"
             onClick={close}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-accent-soft hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink-soft hover:bg-accent-soft hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -156,7 +156,7 @@ export default function StartInterviewModal({
               <button
                 type="button"
                 onClick={tryAgain}
-                className="mt-2 font-semibold text-accent-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="mt-2 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Try again
               </button>

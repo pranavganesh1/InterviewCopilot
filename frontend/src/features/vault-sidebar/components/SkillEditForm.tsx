@@ -31,7 +31,7 @@ export function SkillEditForm({
       <button
         type="submit"
         disabled={busy || !draft.trim()}
-        className="text-[11px] font-semibold text-accent-strong disabled:opacity-40"
+        className="text-[11px] font-semibold text-accent-ink disabled:opacity-40"
       >
         Save
       </button>

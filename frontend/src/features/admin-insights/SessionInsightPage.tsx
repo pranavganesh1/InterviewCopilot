@@ -31,7 +31,7 @@ export default function SessionInsightPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link to="/admin" className="text-sm text-accent hover:underline">
+        <Link to="/admin" className="text-sm text-accent-fg hover:underline">
           ← Overview
         </Link>
         <h1 className="mt-1 text-xl font-semibold">{insight.track_subject}</h1>
@@ -41,7 +41,7 @@ export default function SessionInsightPage() {
           {` · ${insight.path.filter((turn) => turn.anomaly).length} anomalies`}
         </p>
       </div>
-      <section className="rounded-lg border border-stone-200 bg-white p-5" data-testid="hire-signal">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5" data-testid="hire-signal">
         <h2 className="text-sm font-semibold text-stone-500">Hire signal</h2>
         <p className="mt-2 text-sm text-stone-800">
           <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-semibold">
@@ -52,11 +52,11 @@ export default function SessionInsightPage() {
           </span>
         </p>
       </section>
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-500">Exploration path</h2>
         <ExplorationPath path={insight.path} />
       </section>
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-500">Concepts</h2>
         <ConceptTable concepts={insight.concepts} />
       </section>

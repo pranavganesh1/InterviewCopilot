@@ -44,7 +44,7 @@ export default function IncidentsPage() {
         <label className="text-sm text-stone-600">
           Status
           <select
-            className="ml-2 rounded-md border border-stone-200 bg-white px-2 py-1"
+            className="ml-2 rounded-md border border-stone-200 bg-surface px-2 py-1"
             data-testid="incident-status-filter"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
@@ -58,7 +58,7 @@ export default function IncidentsPage() {
         <label className="text-sm text-stone-600">
           Module
           <input
-            className="ml-2 rounded-md border border-stone-200 bg-white px-2 py-1"
+            className="ml-2 rounded-md border border-stone-200 bg-surface px-2 py-1"
             data-testid="incident-module-filter"
             value={module}
             onChange={(event) => setModule(event.target.value)}
@@ -70,7 +70,7 @@ export default function IncidentsPage() {
       ) : incidents.error instanceof Error ? (
         <p className="text-red-600">{incidents.error.message}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-surface">
           <table className="w-full text-sm" data-testid="incidents-table">
             <thead>
               <tr className="border-b border-stone-200 text-left text-xs text-stone-400">

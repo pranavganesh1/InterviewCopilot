@@ -63,7 +63,7 @@ export default function PersonaPicker({
               className={`min-w-[12.5rem] shrink-0 snap-start rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 sm:min-w-0 ${
                 selected
                   ? "border-accent bg-accent-soft"
-                  : "border-line bg-white hover:bg-page"
+                  : "border-line bg-surface hover:bg-page"
               }`}
             >
               <span className="flex items-start gap-2.5">
@@ -89,7 +89,7 @@ export default function PersonaPicker({
                     {persona.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-accent-strong ring-1 ring-accent/20"
+                        className="rounded bg-surface/80 px-1.5 py-0.5 text-[10px] font-medium text-accent-ink ring-1 ring-accent/20"
                       >
                         {tag}
                       </span>

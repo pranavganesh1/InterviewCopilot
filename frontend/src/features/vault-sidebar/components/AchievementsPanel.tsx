@@ -49,7 +49,7 @@ export function AchievementsPanel({
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
-                    className="text-[11px] font-medium text-accent-strong hover:underline"
+                    className="text-[11px] font-medium text-accent-ink hover:underline"
                     onClick={() => onEdit(item.id)}
                   >
                     Edit

@@ -17,7 +17,7 @@ export default function SignInPage() {
     <div className="grid min-h-screen place-items-center bg-page">
       <Card className="w-full max-w-sm p-8 text-center">
         <h1 className="text-3xl font-semibold tracking-tight text-ink">
-          Interview<span className="text-accent">Copilot</span>
+          Interview<span className="text-accent-fg">Copilot</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
           Know your story. Face your interview. Close your gaps.

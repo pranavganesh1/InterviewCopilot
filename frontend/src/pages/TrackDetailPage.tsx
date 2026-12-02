@@ -11,7 +11,7 @@ import {
 } from "../lib/api";
 
 const IMPORTANCE_STYLE: Record<string, string> = {
-  core: "bg-accent-soft text-accent-strong",
+  core: "bg-accent-soft text-accent-ink",
   important: "bg-sky-100 text-sky-700",
   nice_to_have: "bg-stone-100 text-stone-600",
 };
@@ -65,7 +65,7 @@ export default function TrackDetailPage() {
       </div>
 
       {progression.data && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white px-5 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-surface px-5 py-3 text-sm">
           <span className="text-stone-500">Progression:</span>
           <span>
             {progression.data.strict_completed} strict
@@ -83,7 +83,7 @@ export default function TrackDetailPage() {
         </div>
       )}
 
-      <section className="rounded-lg border border-line bg-white p-5">
+      <section className="rounded-lg border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Weak areas</h2>
         {weaknesses.isLoading ? (
           <p className="mt-2 text-sm text-ink-faint">Loading…</p>
@@ -118,7 +118,7 @@ export default function TrackDetailPage() {
                 setPracticeFocusWeak(true);
                 setStartOpen(true);
               }}
-              className="mt-3 rounded-lg border border-line bg-page px-3 py-2 text-sm font-medium text-ink hover:bg-white"
+              className="mt-3 rounded-lg border border-line bg-page px-3 py-2 text-sm font-medium text-ink hover:bg-surface"
             >
               Practice weak areas
             </button>
@@ -128,7 +128,7 @@ export default function TrackDetailPage() {
 
       {content ? (
         <div className="space-y-5">
-          <section className="rounded-lg border border-stone-200 bg-white p-5">
+          <section className="rounded-lg border border-stone-200 bg-surface p-5">
             <h2 className="text-sm font-semibold text-stone-500">
               Interview Brief · v{brief!.version}
             </h2>
@@ -147,7 +147,7 @@ export default function TrackDetailPage() {
           </section>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <section className="rounded-lg border border-stone-200 bg-white p-5">
+            <section className="rounded-lg border border-stone-200 bg-surface p-5">
               <h2 className="text-sm font-semibold text-stone-500">Competencies</h2>
               <div className="mt-3 space-y-2">
                 {content.competencies.map((c) => (
@@ -165,7 +165,7 @@ export default function TrackDetailPage() {
                 ))}
               </div>
             </section>
-            <section className="rounded-lg border border-stone-200 bg-white p-5">
+            <section className="rounded-lg border border-stone-200 bg-surface p-5">
               <h2 className="text-sm font-semibold text-stone-500">Question areas</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {content.question_areas.map((qa) => (
@@ -179,7 +179,7 @@ export default function TrackDetailPage() {
           </div>
 
           {content.question_bank?.length > 0 && (
-            <details className="rounded-lg border border-stone-200 bg-white p-5">
+            <details className="rounded-lg border border-stone-200 bg-surface p-5">
               <summary className="cursor-pointer text-sm font-semibold text-stone-700">
                 Question bank ({content.question_bank.length} pre-validated questions)
               </summary>
@@ -212,7 +212,7 @@ export default function TrackDetailPage() {
             </details>
           )}
 
-          <section className="rounded-lg border border-stone-200 bg-white p-5">
+          <section className="rounded-lg border border-stone-200 bg-surface p-5">
             <h2 className="text-sm font-semibold text-stone-500">Preparation plan</h2>
             <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm">
               {content.preparation_plan.map((p) => (
@@ -222,7 +222,7 @@ export default function TrackDetailPage() {
           </section>
         </div>
       ) : track.brief_status === "authoring" ? (
-        <div className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white p-5">
+        <div className="flex items-center gap-3 rounded-lg border border-stone-200 bg-surface p-5">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-accent" />
           <p className="text-sm text-stone-500">
             Generating your interview brief… this usually takes 30–60 seconds.
@@ -241,7 +241,7 @@ export default function TrackDetailPage() {
                 data.refetch(),
               )
             }
-            className="mt-3 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+            className="palette-fixed mt-3 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
           >
             Retry brief generation
           </button>
@@ -272,7 +272,7 @@ export default function TrackDetailPage() {
             setStartOpen(true);
           }}
           disabled={!brief}
-          className="w-full rounded-lg border border-line bg-white py-3 font-medium text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-6"
+          className="w-full rounded-lg border border-line bg-surface py-3 font-medium text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-6"
         >
           Defend my projects
         </button>

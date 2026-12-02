@@ -61,7 +61,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <section className="overflow-hidden rounded-lg border border-stone-200 bg-white">
+      <section className="overflow-hidden rounded-lg border border-stone-200 bg-surface">
         <div className="border-b border-line bg-surface px-5 py-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-4">
             {user.picture_url &&
@@ -89,7 +89,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={startEdit}
-                className="ml-auto rounded-md bg-white px-4 py-2 text-sm font-semibold text-accent-strong hover:bg-accent-soft"
+                className="ml-auto rounded-md bg-surface px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-soft"
               >
                 Edit profile
               </button>
@@ -229,7 +229,7 @@ export default function ProfilePage() {
                   {(user.skills ?? []).map((s) => (
                     <span
                       key={s}
-                      className="rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-accent-strong"
+                      className="rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-accent-ink"
                     >
                       {s}
                     </span>
@@ -271,7 +271,7 @@ export default function ProfilePage() {
             </p>
             <Link
               to="/"
-              className="mt-3 inline-block text-sm font-medium text-accent hover:underline"
+              className="mt-3 inline-block text-sm font-medium text-accent-fg hover:underline"
             >
               Go to tracks →
             </Link>
@@ -279,34 +279,34 @@ export default function ProfilePage() {
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="rounded-lg border border-stone-200 bg-surface p-4">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                   Completed interviews
                 </p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-strong">
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-ink">
                   {dash.completed_interviews}
                 </p>
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="rounded-lg border border-stone-200 bg-surface p-4">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                   Average score
                 </p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-strong">
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-ink">
                   {dash.average_score != null ? `${dash.average_score}%` : "—"}
                 </p>
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="rounded-lg border border-stone-200 bg-surface p-4">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
                   Questions attempted
                 </p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-strong">
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-accent-ink">
                   {dash.total_questions_attempted}
                 </p>
               </div>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="rounded-lg border border-stone-200 bg-surface p-4">
                 <h3 className="text-sm font-semibold text-stone-800">
                   Technical strengths
                 </h3>
@@ -321,7 +321,7 @@ export default function ProfilePage() {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="rounded-lg border border-stone-200 bg-surface p-4">
                 <h3 className="text-sm font-semibold text-stone-800">
                   Areas to improve
                 </h3>
@@ -340,14 +340,14 @@ export default function ProfilePage() {
 
             {dash.recommended_topics.length > 0 && (
               <div className="rounded-lg border border-line bg-accent-soft p-4">
-                <h3 className="text-sm font-semibold text-accent-strong">
+                <h3 className="text-sm font-semibold text-accent-ink">
                   Recommended next learning topics
                 </h3>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {dash.recommended_topics.map((t) => (
                     <span
                       key={t}
-                      className="rounded-md bg-white px-2 py-1 text-xs font-medium text-accent-strong ring-1 ring-accent/20"
+                      className="rounded-md bg-surface px-2 py-1 text-xs font-medium text-accent-ink ring-1 ring-accent/20"
                     >
                       {t}
                     </span>
@@ -369,7 +369,7 @@ export default function ProfilePage() {
                   return (
                   <div
                     key={a.report_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-surface px-4 py-3"
                     data-testid="assessment-history-row"
                   >
                     <div className="min-w-0">

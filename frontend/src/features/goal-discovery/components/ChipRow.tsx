@@ -25,7 +25,7 @@ export function ChipRow({
             disabled={pending}
             title={item.subtitle || item.label}
             onClick={() => onToggle(item.id)}
-            className={`rounded-md px-2.5 py-1 text-left text-xs transition ${active ? activeClass : "bg-white text-ink ring-1 ring-stone-200 hover:ring-accent"
+            className={`rounded-md px-2.5 py-1 text-left text-xs transition ${active ? activeClass : "bg-surface text-ink ring-1 ring-stone-200 hover:ring-accent"
               }`}
           >
             <span className="font-medium">{item.label}</span>

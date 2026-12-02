@@ -39,7 +39,7 @@ export default function McqOptions({ options, selected, onSelect, disabled }: Pr
             key={option}
             data-testid={`mcq-option-${index}`}
             className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 text-sm ${
-              checked ? "border-accent bg-accent-soft" : "border-stone-200 bg-white"
+              checked ? "border-accent bg-accent-soft" : "border-stone-200 bg-surface"
             }`}
           >
             <input

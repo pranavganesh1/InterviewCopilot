@@ -35,7 +35,7 @@ export function VaultAddRow({
           data-testid="vault-add-open"
           disabled={busy || loading}
           onClick={onOpen}
-          className="text-xs font-semibold text-accent-strong hover:underline disabled:opacity-40"
+          className="text-xs font-semibold text-accent-ink hover:underline disabled:opacity-40"
         >
           + Add item manually
         </button>

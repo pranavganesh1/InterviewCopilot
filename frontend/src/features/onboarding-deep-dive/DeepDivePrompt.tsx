@@ -27,7 +27,7 @@ export function DeepDivePrompt() {
   return (
     <section
       data-testid="deep-dive-prompt"
-      className="rounded-lg border border-stone-200 bg-white p-5"
+      className="rounded-lg border border-stone-200 bg-surface p-5"
     >
       <h2 className="text-base font-semibold text-stone-900">Tell us more about your work</h2>
       <p className="mt-1 text-sm text-stone-500">
@@ -38,7 +38,7 @@ export function DeepDivePrompt() {
         <button
           type="button"
           data-testid="deep-dive-start"
-          className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white"
+          className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white dark:text-page"
           onClick={() => start.mutate()}
         >
           {continuing ? "Continue" : "Start"}

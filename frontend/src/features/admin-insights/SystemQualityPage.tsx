@@ -47,7 +47,7 @@ export default function SystemQualityPage() {
     <div className="space-y-6">
       <IncidentBanner />
       <div>
-        <Link to="/admin" className="text-sm text-accent hover:underline">
+        <Link to="/admin" className="text-sm text-accent-fg hover:underline">
           ← Overview
         </Link>
         <h1 className="mt-1 text-xl font-semibold">System quality</h1>
@@ -61,7 +61,7 @@ export default function SystemQualityPage() {
             .sort((a, b) => a.day.localeCompare(b.day));
           const latest = series[series.length - 1];
           return (
-            <section key={metric} className="rounded-lg border border-stone-200 bg-white p-4">
+            <section key={metric} className="rounded-lg border border-stone-200 bg-surface p-4">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                 {metric}
               </h2>
@@ -71,7 +71,7 @@ export default function SystemQualityPage() {
           );
         })}
       </div>
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-500">Provider and profile</h2>
         <table className="mt-3 w-full text-sm" data-testid="quality-comparison">
           <thead>
@@ -92,7 +92,7 @@ export default function SystemQualityPage() {
           </tbody>
         </table>
       </section>
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-500">Latest evals</h2>
         <table className="mt-3 w-full text-sm" data-testid="quality-evals">
           <thead>

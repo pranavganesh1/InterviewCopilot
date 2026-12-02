@@ -45,7 +45,7 @@ export default function CareerIntelligencePanel({
   if (loading && !data) {
     return (
       <section
-        className="space-y-3 rounded-lg border border-line bg-white p-5"
+        className="space-y-3 rounded-lg border border-line bg-surface p-5"
         aria-busy="true"
         data-testid="career-intelligence-loading"
       >
@@ -88,7 +88,7 @@ export default function CareerIntelligencePanel({
 
   return (
     <div className="space-y-4" data-testid="career-intelligence">
-      <section className="space-y-4 rounded-lg border border-line bg-white p-5">
+      <section className="space-y-4 rounded-lg border border-line bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-ink">Career readiness</h2>
@@ -120,7 +120,7 @@ export default function CareerIntelligencePanel({
             className="rounded-xl border border-accent/20 bg-accent-soft/50 p-3"
             data-testid="career-preparation-loop"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
               Recommended next step
             </p>
             <p className="mt-1 text-sm font-semibold text-ink">{primaryAction.title}</p>
@@ -154,7 +154,7 @@ export default function CareerIntelligencePanel({
                     key={action.title}
                     type="button"
                     onClick={onDefendProjects}
-                    className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+                    className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
                   >
                     {action.action_label || action.title}
                   </button>
@@ -164,7 +164,7 @@ export default function CareerIntelligencePanel({
                 <Link
                   key={action.title}
                   to={action.href || "/readiness"}
-                  className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+                  className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
                 >
                   {action.action_label || action.title}
                 </Link>
@@ -262,7 +262,7 @@ export default function CareerIntelligencePanel({
         {compact && (
           <Link
             to="/readiness"
-            className="inline-flex text-xs font-semibold text-accent-strong underline-offset-2 hover:underline"
+            className="inline-flex text-xs font-semibold text-accent-ink underline-offset-2 hover:underline"
           >
             Open full career readiness →
           </Link>

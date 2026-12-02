@@ -45,7 +45,7 @@ export default function FinishExitConfirm({
           data-testid="confirm-finish-exit"
           disabled={submitPending || finishPending}
           onClick={onConfirm}
-          className="rounded-md bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-40"
+          className="palette-fixed rounded-md bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-40"
         >
           {finishPending
             ? "Finishing…"
@@ -57,7 +57,7 @@ export default function FinishExitConfirm({
           type="button"
           onClick={onCancel}
           disabled={finishPending}
-          className="rounded-md border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          className="rounded-md border border-stone-200 bg-surface px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
         >
           Keep answering
         </button>

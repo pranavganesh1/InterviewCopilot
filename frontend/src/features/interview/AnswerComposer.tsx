@@ -40,7 +40,7 @@ export default function AnswerComposer({
 
   if (turn.question_type === "numeric") {
     return (
-      <label className="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-white p-3">
+      <label className="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface p-3">
         <input
           data-testid="numeric-answer"
           inputMode="decimal"
@@ -62,7 +62,7 @@ export default function AnswerComposer({
   return (
     <div
       data-testid="answer-composer"
-      className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-white p-3 sm:p-4"
+      className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3 sm:p-4"
     >
       {needsSubmitRetry && (
         <p className="mb-2 shrink-0 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -81,7 +81,7 @@ export default function AnswerComposer({
       {turn.code_snippet && (
         <pre
           data-testid="code-snippet"
-          className="mb-3 max-h-40 max-w-full shrink-0 overflow-x-auto overflow-y-auto rounded-md bg-stone-900 p-3 font-mono text-xs leading-relaxed text-stone-100"
+          className="mb-3 max-h-40 max-w-full shrink-0 overflow-x-auto overflow-y-auto palette-fixed rounded-md bg-stone-900 p-3 font-mono text-xs leading-relaxed text-stone-100"
         >
           {turn.code_snippet}
         </pre>
@@ -94,7 +94,7 @@ export default function AnswerComposer({
           Language
           <select
             data-testid="answer-language"
-            className="rounded-lg border border-stone-200 bg-white px-2 py-1"
+            className="rounded-lg border border-stone-200 bg-surface px-2 py-1"
             defaultValue="python"
           >
             <option value="python">Python</option>

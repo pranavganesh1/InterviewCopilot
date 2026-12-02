@@ -55,7 +55,7 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
                 key={chip}
                 type="button"
                 data-testid="idle-nudge-chip"
-                className="min-h-9 rounded-full border border-accent/25 bg-surface px-2.5 text-[11px] font-medium text-accent-strong focus-visible:outline-2 focus-visible:outline-accent"
+                className="min-h-9 rounded-full border border-accent/25 bg-surface px-2.5 text-[11px] font-medium text-accent-ink focus-visible:outline-2 focus-visible:outline-accent"
                 onClick={() => {
                   setInput(chip);
                   setNudge(null);
@@ -104,7 +104,7 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
                   type="button"
                   disabled={busy}
                   onClick={() => send(reply)}
-                  className="min-h-9 rounded-full border border-accent/25 bg-accent-soft/70 px-3 py-1.5 text-xs font-medium text-accent-strong transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+                  className="min-h-9 rounded-full border border-accent/25 bg-accent-soft/70 px-3 py-1.5 text-xs font-medium text-accent-ink transition hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
                 >
                   {reply}
                 </button>

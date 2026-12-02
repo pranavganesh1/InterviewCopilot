@@ -103,7 +103,7 @@ export default function CompetencyOverview({ data, compact = false }: Props) {
 
   return (
     <section
-      className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-card"
+      className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card"
       data-testid="competency-overview"
       aria-labelledby="competency-overview-heading"
     >

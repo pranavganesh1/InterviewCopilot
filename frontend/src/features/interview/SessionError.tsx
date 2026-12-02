@@ -28,7 +28,7 @@ export default function SessionError({ message, trackId, onRetry }: Props) {
         <Link
           to={trackId ? `/tracks/${trackId}` : "/"}
           data-testid="interview-session-back"
-          className="text-sm font-medium text-accent hover:underline"
+          className="text-sm font-medium text-accent-fg hover:underline"
         >
           ← Back to track
         </Link>

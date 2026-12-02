@@ -40,7 +40,7 @@ export default function MobilePaneSwitcher({ mobilePane, profilePercent, onSelec
         <span
           className={`ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${mobilePane === "profile"
             ? "bg-white/20 text-white"
-            : "bg-accent-soft text-accent-strong"
+            : "bg-accent-soft text-accent-ink"
             }`}
         >
           {profilePercent}%

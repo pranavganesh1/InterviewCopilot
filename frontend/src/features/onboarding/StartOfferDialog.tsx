@@ -10,7 +10,7 @@ interface Props {
 export default function StartOfferDialog({ offer, creating, onDismiss, onConfirm }: Props) {
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 dark:bg-black/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="start-interview-title"
@@ -28,7 +28,7 @@ export default function StartOfferDialog({ offer, creating, onDismiss, onConfirm
             ? "You're ready to practise. We can open a focused session now."
             : `Ready to practise ${offer.subject}?`}
         </p>
-        <p className="mt-3 rounded-xl bg-accent-soft/70 px-3 py-2 text-sm font-medium text-accent-strong">
+        <p className="mt-3 rounded-xl bg-accent-soft/70 px-3 py-2 text-sm font-medium text-accent-ink">
           Focus: {offer.subject}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">

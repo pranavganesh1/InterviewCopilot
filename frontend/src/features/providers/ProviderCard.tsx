@@ -22,7 +22,7 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
   return (
     <article
       data-testid={`provider-card-${id}`}
-      className="rounded-lg border border-stone-200 bg-white p-4"
+      className="rounded-lg border border-stone-200 bg-surface p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -33,7 +33,7 @@ export default function ProviderCard({ scope, provider, credential, queryKey }: 
               href={provider.docsUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-accent hover:underline"
+              className="text-accent-fg hover:underline"
             >
               Get a key ↗
             </a>

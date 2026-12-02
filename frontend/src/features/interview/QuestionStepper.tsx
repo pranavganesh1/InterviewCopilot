@@ -31,7 +31,7 @@ export default function QuestionStepper({ maxTurns, turns, focusIndex, onSelect 
               isCurrent
                 ? "bg-accent text-white"
                 : answered
-                  ? "bg-accent-soft text-accent-strong hover:bg-accent-soft"
+                  ? "bg-accent-soft text-accent-ink hover:bg-accent-soft"
                   : "bg-stone-100 text-stone-400"
             } disabled:cursor-default disabled:opacity-50`}
           >

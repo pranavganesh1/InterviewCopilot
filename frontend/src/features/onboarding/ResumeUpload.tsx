@@ -75,7 +75,7 @@ export function ResumeUploadBar({
           </span>
         ) : (
           <>
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden>
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-accent-fg" aria-hidden>
               <path
                 d="M8 2.5v7M5.5 5.5 8 3l2.5 2.5M3.5 10.5v1.5A1.5 1.5 0 0 0 5 13.5h6a1.5 1.5 0 0 0 1.5-1.5v-1.5"
                 fill="none"
@@ -108,7 +108,7 @@ export function ResumeUploadBar({
         >
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium text-ink-soft">Onboarding progress</span>
-            <span className="text-[11px] font-semibold text-accent-strong">{profilePercent}%</span>
+            <span className="text-[11px] font-semibold text-accent-ink">{profilePercent}%</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-accent-soft">
             <div
@@ -158,7 +158,7 @@ export function ResumeUploadStatus({
           )}
           <button
             type="button"
-            className="mt-1.5 font-semibold text-accent-strong underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="mt-1.5 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             onClick={onRetry}
           >
             Try again
@@ -189,13 +189,13 @@ export function ResumePanel({
         className="block rounded-2xl border border-accent/30 bg-gradient-to-br from-accent-soft to-surface p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card"
         data-testid="readiness-onboarding-card"
       >
-        <h2 className="text-sm font-semibold text-accent-strong">
+        <h2 className="text-sm font-semibold text-accent-ink">
           Check how ready your resume is for interviews
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-ink-soft">
           See which claims interviewers often ask about — without judging honesty.
         </p>
-        <span className="mt-2 inline-flex text-[11px] font-semibold text-accent">
+        <span className="mt-2 inline-flex text-[11px] font-semibold text-accent-fg">
           Open readiness review →
         </span>
       </Link>

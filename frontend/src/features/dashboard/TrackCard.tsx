@@ -45,19 +45,19 @@ export default function TrackCard({
   const latest = stats?.latest;
   return (
     <article
-      className={`rounded-lg border border-line bg-white p-4 shadow-card sm:p-5 ${
+      className={`rounded-lg border border-line bg-surface p-4 shadow-card sm:p-5 ${
         menuOpen ? "relative z-20" : "relative"
       } ${t.archived ? "opacity-60" : ""} ${leaving ? "track-card-leave" : ""}`}
     >
       <div className="flex flex-wrap items-start gap-4">
-        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-fg">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
             <path d="M4 6h16v2H4V6Zm2 5h16v2H6v-2Zm-2 5h16v2H4v-2Z" />
           </svg>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-strong">
+            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
               {TYPE_LABELS[t.track_type] ?? t.track_type}
             </span>
             {t.status !== "active" && (
@@ -81,7 +81,7 @@ export default function TrackCard({
               if (!t.archived && t.brief_status !== "authoring") onOpenTrack();
             }}
             className={`mt-1 block text-left text-lg font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              t.brief_status === "authoring" ? "cursor-wait opacity-80" : "hover:text-accent-strong"
+              t.brief_status === "authoring" ? "cursor-wait opacity-80" : "hover:text-accent-ink"
             }`}
           >
             {t.subject}
@@ -101,7 +101,7 @@ export default function TrackCard({
           {latest ? (
             <Link
               to={`/tracks/${t.id}/report/${latest.session_id}`}
-              className="rounded-md border border-line bg-accent-soft px-3.5 py-2 text-sm font-semibold text-accent-strong hover:bg-accent-soft"
+              className="rounded-md border border-line bg-accent-soft px-3.5 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-soft"
             >
               View Report
             </Link>
@@ -118,7 +118,7 @@ export default function TrackCard({
               type="button"
               disabled={restorePending}
               onClick={onRestore}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3.5 py-2 text-sm font-semibold text-accent-strong hover:bg-accent-soft disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-60"
             >
               Restore
             </button>
@@ -136,7 +136,7 @@ export default function TrackCard({
               type="button"
               disabled={reauthorPending}
               onClick={onReauthor}
-              className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              className="palette-fixed inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               Retry Brief
             </button>

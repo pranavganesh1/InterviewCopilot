@@ -49,7 +49,7 @@ export default function NewTrackForm({
         e.preventDefault();
         onSubmit();
       }}
-      className="min-w-0 space-y-5 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6"
+      className="min-w-0 space-y-5 rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6"
     >
       <div>
         <h2 className="text-lg font-semibold text-ink">Create a new track</h2>
@@ -110,7 +110,7 @@ export default function NewTrackForm({
                   key={chip}
                   type="button"
                   onClick={() => onChange({ subject: chip })}
-                  className="min-h-11 rounded-full border border-line bg-accent-soft px-3 text-sm font-medium text-accent-strong hover:border-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="min-h-11 rounded-full border border-line bg-accent-soft px-3 text-sm font-medium text-accent-ink hover:border-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {chip}
                 </button>
@@ -153,7 +153,7 @@ export default function NewTrackForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-11 w-full rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink-soft hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto"
+          className="min-h-11 w-full rounded-md border border-line bg-surface px-4 text-sm font-semibold text-ink-soft hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-auto"
         >
           Cancel
         </button>

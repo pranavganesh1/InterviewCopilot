@@ -84,10 +84,10 @@ export default function PreparationReviewPanel({
 
   return (
     <section className="space-y-4" data-testid="preparation-review">
-      <div className="overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent-soft via-[#ece9fe] to-white p-5 shadow-card sm:p-6">
+      <div className="overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent-soft via-[#ece9fe] to-surface dark:via-accent-soft p-5 shadow-card sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-accent">
+            <p className="text-xs font-medium uppercase tracking-wide text-accent-fg">
               Welcome back{userName ? `, ${userName.split(" ")[0]}` : ""}
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-ink sm:text-2xl">
@@ -116,7 +116,7 @@ export default function PreparationReviewPanel({
             )}
           </div>
           <div className="flex w-full flex-col gap-2 sm:max-w-xs lg:w-72">
-            <div className="rounded-xl border border-white/80 bg-white/90 p-3 shadow-sm backdrop-blur">
+            <div className="rounded-xl border border-surface/80 bg-surface/90 p-3 shadow-sm backdrop-blur">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
                 Target Role
               </p>
@@ -125,7 +125,7 @@ export default function PreparationReviewPanel({
               </p>
               <Link
                 to="/onboarding"
-                className="mt-2 inline-flex text-xs font-semibold text-accent-strong hover:underline"
+                className="mt-2 inline-flex text-xs font-semibold text-accent-ink hover:underline"
               >
                 Update Goal
               </Link>
@@ -136,7 +136,7 @@ export default function PreparationReviewPanel({
                 data-testid="preparation-review-refresh"
                 disabled={pending || refreshPending}
                 onClick={onRefresh}
-                className="rounded-xl border border-accent/30 bg-white px-3 py-2 text-xs font-semibold text-accent-strong hover:bg-accent-soft disabled:opacity-50"
+                className="rounded-xl border border-accent/30 bg-surface px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
               >
                 {refreshPending ? "Refreshing…" : "Refresh plan"}
               </button>
@@ -146,7 +146,7 @@ export default function PreparationReviewPanel({
 
         {next && (
           <div
-            className="mt-4 rounded-xl border border-accent/25 bg-white/95 p-4 shadow-sm"
+            className="mt-4 rounded-xl border border-accent/25 bg-surface/95 p-4 shadow-sm"
             data-testid="next-action"
             data-kind={next.kind || "recommend_track"}
           >
@@ -166,13 +166,13 @@ export default function PreparationReviewPanel({
               <button
                 type="button"
                 onClick={onBrowseTracks}
-                className="rounded-xl bg-white px-4 py-2 text-sm font-medium text-ink-soft ring-1 ring-line hover:bg-page"
+                className="rounded-xl bg-surface px-4 py-2 text-sm font-medium text-ink-soft ring-1 ring-line hover:bg-page"
               >
                 Browse other tracks
               </button>
               <Link
                 to="/onboarding"
-                className="rounded-xl px-4 py-2 text-sm font-medium text-accent-strong hover:underline"
+                className="rounded-xl px-4 py-2 text-sm font-medium text-accent-ink hover:underline"
               >
                 Edit profile vault
               </Link>
@@ -182,13 +182,13 @@ export default function PreparationReviewPanel({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
+        <div className="rounded-xl border border-stone-200 bg-surface p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-stone-800">Profile summary</h3>
             {!editing ? (
               <button
                 type="button"
-                className="text-xs font-medium text-accent-strong hover:underline"
+                className="text-xs font-medium text-accent-ink hover:underline"
                 onClick={() => setEditing(true)}
               >
                 Correct summary
@@ -208,7 +208,7 @@ export default function PreparationReviewPanel({
                 <button
                   type="button"
                   disabled={pending || !draft.trim()}
-                  className="text-xs font-semibold text-accent-strong disabled:opacity-40"
+                  className="text-xs font-semibold text-accent-ink disabled:opacity-40"
                   onClick={() => {
                     onSaveSummary(draft.trim());
                     setEditing(false);
@@ -236,7 +236,7 @@ export default function PreparationReviewPanel({
               {review.goal_labels!.map((label) => (
                 <span
                   key={label}
-                  className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent-strong"
+                  className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent-ink"
                 >
                   {label}
                 </span>
@@ -245,7 +245,7 @@ export default function PreparationReviewPanel({
           )}
         </div>
 
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
+        <div className="rounded-xl border border-stone-200 bg-surface p-4">
           <h3 className="text-sm font-semibold text-stone-800">
             Profile validation
           </h3>
@@ -280,7 +280,7 @@ export default function PreparationReviewPanel({
                       type="button"
                       disabled={pending}
                       onClick={() => onSetItemStatus(item.item_id, "confirmed")}
-                      className="text-[11px] font-medium text-accent-strong hover:underline disabled:opacity-40"
+                      className="text-[11px] font-medium text-accent-ink hover:underline disabled:opacity-40"
                     >
                       Mark as confirmed
                     </button>
@@ -304,7 +304,7 @@ export default function PreparationReviewPanel({
       </div>
 
       {(review.roadmap?.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
+        <div className="rounded-xl border border-stone-200 bg-surface p-4">
           <h3 className="text-sm font-semibold text-stone-800">
             Preparation roadmap
           </h3>
@@ -347,7 +347,7 @@ export default function PreparationReviewPanel({
                   type="button"
                   disabled={pending}
                   onClick={() => onStartRecommended(step)}
-                  className="mt-3 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-accent-strong ring-1 ring-accent/30 hover:bg-accent-soft disabled:opacity-40"
+                  className="mt-3 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-accent-ink ring-1 ring-accent/30 hover:bg-accent-soft disabled:opacity-40"
                 >
                   {step.action_label}
                 </button>

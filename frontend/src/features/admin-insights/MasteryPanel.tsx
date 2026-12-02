@@ -16,7 +16,7 @@ export function MasteryPanel({ userId }: { userId: string }) {
   });
   const rows = data.data ?? [];
   return (
-    <section className="rounded-lg border border-stone-200 bg-white p-5" data-testid="mastery-panel">
+    <section className="rounded-lg border border-stone-200 bg-surface p-5" data-testid="mastery-panel">
       <h2 className="text-sm font-semibold text-stone-500">Concept mastery</h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-stone-400">No mastery recorded.</p>

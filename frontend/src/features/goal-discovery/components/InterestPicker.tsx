@@ -47,7 +47,7 @@ export function InterestPicker({
               onClick={() => onToggleInterest(opt.id)}
               className={`rounded-xl px-3 py-2.5 text-left text-xs font-medium shadow-sm transition ${active
                 ? "bg-accent text-white shadow-md"
-                : "bg-white text-ink ring-1 ring-stone-200 hover:bg-accent-soft/50 hover:ring-accent"
+                : "bg-surface text-ink ring-1 ring-stone-200 hover:bg-accent-soft/50 hover:ring-accent"
                 }`}
             >
               {opt.label}

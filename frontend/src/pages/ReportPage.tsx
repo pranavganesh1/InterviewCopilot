@@ -111,7 +111,7 @@ export default function ReportPage() {
       <StatusShell state={view} title={title} detail={detail} tone="progress">
         <Link
           to={`/tracks/${trackId}`}
-          className="mt-5 inline-block text-sm font-medium text-accent hover:underline"
+          className="mt-5 inline-block text-sm font-medium text-accent-fg hover:underline"
         >
           ← Back to track
         </Link>
@@ -138,13 +138,13 @@ export default function ReportPage() {
               setPollsSoFar(0);
               report.refetch();
             }}
-            className="rounded-md bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800"
+            className="palette-fixed rounded-md bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800"
           >
             Retry
           </button>
           <Link
             to={`/tracks/${trackId}`}
-            className="text-sm font-medium text-accent hover:underline"
+            className="text-sm font-medium text-accent-fg hover:underline"
           >
             ← Back to track
           </Link>
@@ -184,7 +184,7 @@ export default function ReportPage() {
           </Link>
           <Link
             to={`/tracks/${trackId}`}
-            className="rounded-md border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            className="rounded-md border border-stone-200 bg-surface px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
             ← Back to track
           </Link>
@@ -203,7 +203,7 @@ export default function ReportPage() {
             {score != null ? `${score}%` : "—"}
           </p>
         </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4 text-center">
+        <div className="rounded-lg border border-stone-200 bg-surface p-4 text-center">
           <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
             Questions answered
           </p>
@@ -212,13 +212,13 @@ export default function ReportPage() {
             <span className="text-sm font-medium text-stone-400">/{maxTurns}</span>
           </p>
         </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4 text-center">
+        <div className="rounded-lg border border-stone-200 bg-surface p-4 text-center">
           <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
             Performance level
           </p>
           <p className="mt-1 text-lg font-semibold text-stone-900">{level}</p>
         </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-4 text-center">
+        <div className="rounded-lg border border-stone-200 bg-surface p-4 text-center">
           <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
             Coverage
           </p>
@@ -228,7 +228,7 @@ export default function ReportPage() {
         </div>
       </div>
 
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-600">AI assessment summary</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <Badge tone={COVERAGE_TONE[c.coverage_status.toLowerCase()] ?? "neutral"}>
@@ -271,7 +271,7 @@ export default function ReportPage() {
           {c.competency_assessments.map((comp) => (
             <div
               key={comp.competency_name}
-              className="rounded-lg border border-stone-200 bg-white p-4"
+              className="rounded-lg border border-stone-200 bg-surface p-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-stone-900">
@@ -302,7 +302,7 @@ export default function ReportPage() {
         onPracticeWeak={() => setPracticeOpen(true)}
       />
       <div
-        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-4"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4"
         data-testid="report-career-next"
       >
         <div className="min-w-0">
@@ -321,7 +321,7 @@ export default function ReportPage() {
           </button>
           <Link
             to="/readiness"
-            className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-md border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
           >
             Career readiness
           </Link>
@@ -338,7 +338,7 @@ export default function ReportPage() {
       />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-lg border border-stone-200 bg-white p-5">
+        <section className="rounded-lg border border-stone-200 bg-surface p-5">
           <h2 className="text-sm font-semibold text-stone-600">
             Technical strengths
           </h2>
@@ -351,7 +351,7 @@ export default function ReportPage() {
             ))}
           </ul>
         </section>
-        <section className="rounded-lg border border-stone-200 bg-white p-5">
+        <section className="rounded-lg border border-stone-200 bg-surface p-5">
           <h2 className="text-sm font-semibold text-stone-600">
             Areas for improvement
           </h2>
@@ -370,14 +370,14 @@ export default function ReportPage() {
         <h2 className="text-sm font-semibold text-ink">
           Personalized improvement plan
         </h2>
-        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-accent-strong">
+        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-accent-ink">
           {c.recommendations.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
       </section>
 
-      <section className="rounded-lg border border-stone-200 bg-white p-5">
+      <section className="rounded-lg border border-stone-200 bg-surface p-5">
         <h2 className="text-sm font-semibold text-stone-600">
           Question-by-question evidence
         </h2>
@@ -389,7 +389,7 @@ export default function ReportPage() {
           {c.question_assessments.map((qa) => (
             <details
               key={qa.turn_index}
-              className="rounded-md border border-stone-100 bg-stone-50/60 p-4 open:bg-white open:shadow-sm"
+              className="rounded-md border border-stone-100 bg-stone-50/60 p-4 open:bg-surface open:shadow-sm"
               data-testid={`report-qa-${qa.turn_index}`}
             >
               <summary className="cursor-pointer text-sm text-stone-800">
@@ -438,7 +438,7 @@ export default function ReportPage() {
                   </p>
                 )}
                 {qa.code_snippet && (
-                  <pre className="overflow-x-auto rounded-md bg-stone-900 p-3 font-mono text-xs text-stone-100">
+                  <pre className="palette-fixed overflow-x-auto rounded-md bg-stone-900 p-3 font-mono text-xs text-stone-100">
                     {qa.code_snippet}
                   </pre>
                 )}
@@ -450,10 +450,10 @@ export default function ReportPage() {
                 )}
                 {qa.answer && (
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
                       Your answer
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap rounded-md bg-accent-soft px-3 py-2 text-accent-strong">
+                    <p className="mt-1 whitespace-pre-wrap rounded-md bg-accent-soft px-3 py-2 text-accent-ink">
                       {qa.chosen_option || qa.answer}
                     </p>
                   </div>
@@ -484,10 +484,10 @@ export default function ReportPage() {
                 )}
                 {qa.expected_answer_explanation?.trim() && (
                   <div className="rounded-md bg-accent-soft/80 px-3 py-2.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
                       Expected answer / explanation
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-accent-strong">
+                    <p className="mt-1 whitespace-pre-wrap text-accent-ink">
                       {qa.expected_answer_explanation}
                     </p>
                   </div>
@@ -511,13 +511,13 @@ export default function ReportPage() {
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-600">
                       Corrected code
                     </p>
-                    <pre className="mt-1 max-h-56 overflow-auto rounded-md border border-line bg-stone-950 px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-200">
+                    <pre className="palette-fixed mt-1 max-h-56 overflow-auto rounded-md border border-line bg-stone-950 px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-200">
                       {qa.corrected_code}
                     </pre>
                   </div>
                 )}
                 {!qa.answer && qa.evidence_excerpt && (
-                  <p className="rounded-lg bg-white p-2 text-xs italic text-stone-600 ring-1 ring-stone-100">
+                  <p className="rounded-lg bg-surface p-2 text-xs italic text-stone-600 ring-1 ring-stone-100">
                     “{qa.evidence_excerpt}”
                   </p>
                 )}

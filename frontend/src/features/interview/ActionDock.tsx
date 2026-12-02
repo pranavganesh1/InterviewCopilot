@@ -98,7 +98,7 @@ export default function ActionDock({
       <button
         type="button"
         onClick={(event) => onLeave(event.currentTarget)}
-        className="text-center text-sm text-stone-500 hover:text-accent hover:underline sm:ml-auto"
+        className="text-center text-sm text-stone-500 hover:text-accent-fg hover:underline sm:ml-auto"
       >
         Leave session
       </button>

@@ -18,7 +18,7 @@ export function ProvidersPanel() {
   });
 
   return (
-    <section className="rounded-lg border border-stone-200 bg-white p-5">
+    <section className="rounded-lg border border-stone-200 bg-surface p-5">
       <h2 className="text-sm font-semibold text-stone-500">Providers (last 7 days)</h2>
       {data.isLoading ? (
         <p className="mt-2 text-sm text-stone-400">Loading provider stats…</p>

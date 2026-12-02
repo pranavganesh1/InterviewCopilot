@@ -115,7 +115,7 @@ export default function ConversationHistory({
           data-testid="conversation-history-toggle"
           disabled={busy}
           onClick={() => setOpen((v) => !v)}
-          className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:bg-white disabled:opacity-50"
+          className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:bg-surface disabled:opacity-50"
         >
           History
         </button>
@@ -132,7 +132,7 @@ export default function ConversationHistory({
 
       {open && (
         <div
-          className="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-line bg-white p-2 shadow-card"
+          className="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-line bg-surface p-2 shadow-card"
           data-testid="conversation-history-panel"
           role="dialog"
           aria-label="Conversation history"
@@ -217,7 +217,7 @@ export default function ConversationHistory({
 
       {pendingDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 dark:bg-black/60 p-4"
           data-testid="conversation-delete-dialog"
           role="presentation"
           onClick={() => {
@@ -228,7 +228,7 @@ export default function ConversationHistory({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="conversation-delete-title"
-            className="w-full max-w-sm rounded-2xl border border-line bg-white p-4 shadow-card"
+            className="w-full max-w-sm rounded-2xl border border-line bg-surface p-4 shadow-card"
             onClick={(e) => e.stopPropagation()}
           >
             <h3
@@ -255,7 +255,7 @@ export default function ConversationHistory({
                 type="button"
                 data-testid="conversation-delete-confirm"
                 disabled={remove.isPending}
-                className="rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                className="palette-fixed rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
                 onClick={() => remove.mutate(pendingDelete.id)}
               >
                 {remove.isPending ? "Deleting…" : "Delete permanently"}

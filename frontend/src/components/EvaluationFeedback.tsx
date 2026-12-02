@@ -106,7 +106,7 @@ export default function EvaluationFeedback({
           <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-600">
             Corrected code
           </p>
-          <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-line bg-stone-950 px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-200">
+          <pre className="palette-fixed mt-1 max-h-64 overflow-auto rounded-md border border-line bg-stone-950 px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-200">
             {evaluation.corrected_code}
           </pre>
         </div>

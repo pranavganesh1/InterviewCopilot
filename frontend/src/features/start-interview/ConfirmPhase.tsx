@@ -37,7 +37,7 @@ export default function ConfirmPhase({
         <button
           type="button"
           onClick={onBack}
-          className="w-full text-sm font-semibold text-accent-strong underline-offset-2 hover:underline"
+          className="w-full text-sm font-semibold text-accent-ink underline-offset-2 hover:underline"
         >
           Back
         </button>
@@ -64,7 +64,7 @@ export default function ConfirmPhase({
         <button
           type="button"
           onClick={onBack}
-          className="w-full text-sm font-semibold text-accent-strong underline-offset-2 hover:underline"
+          className="w-full text-sm font-semibold text-accent-ink underline-offset-2 hover:underline"
         >
           Back
         </button>
@@ -89,7 +89,7 @@ export default function ConfirmPhase({
       <button
         type="button"
         onClick={onBack}
-        className="w-full text-sm font-semibold text-accent-strong underline-offset-2 hover:underline"
+        className="w-full text-sm font-semibold text-accent-ink underline-offset-2 hover:underline"
       >
         Back
       </button>

@@ -18,10 +18,10 @@ export default function InterviewHistory({
   onRetry,
 }: Props) {
   return (
-    <div className="rounded-lg border border-line bg-white p-5" data-testid="dashboard-interview-history">
+    <div className="rounded-lg border border-line bg-surface p-5" data-testid="dashboard-interview-history">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-ink">Interview history</h2>
-        <Link to="/profile#history" className="text-xs font-semibold text-accent hover:underline">
+        <Link to="/profile#history" className="text-xs font-semibold text-accent-fg hover:underline">
           View All
         </Link>
       </div>
@@ -39,7 +39,7 @@ export default function InterviewHistory({
             type="button"
             data-testid="dashboard-assessments-retry"
             onClick={onRetry}
-            className="mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-800 hover:bg-red-100"
+            className="mt-2 inline-flex min-h-8 items-center rounded-md border border-red-200 bg-surface px-2.5 text-xs font-semibold text-red-800 hover:bg-red-100"
           >
             Retry
           </button>
@@ -68,7 +68,7 @@ export default function InterviewHistory({
                 <div className="min-w-0 flex-1">
                   <Link
                     to={`/tracks/${a.track_id}/report/${a.session_id}`}
-                    className="block truncate text-sm font-medium text-ink hover:text-accent-strong"
+                    className="block truncate text-sm font-medium text-ink hover:text-accent-ink"
                   >
                     {a.track_subject}
                   </Link>
@@ -89,7 +89,7 @@ export default function InterviewHistory({
                   )}
                   <Link
                     to={`/tracks/${a.track_id}/report/${a.session_id}`}
-                    className="mt-1 inline-flex text-[11px] font-semibold text-accent-strong hover:underline"
+                    className="mt-1 inline-flex text-[11px] font-semibold text-accent-ink hover:underline"
                   >
                     View feedback report
                   </Link>

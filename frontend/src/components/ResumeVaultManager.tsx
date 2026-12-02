@@ -144,7 +144,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
 
   return (
     <section
-      className="space-y-3 rounded-2xl border border-line bg-white p-4"
+      className="space-y-3 rounded-2xl border border-line bg-surface p-4"
       data-testid="resume-vault-manager"
     >
       <div>
@@ -170,7 +170,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
           data-testid="resume-reprocess"
           disabled={reprocess.isPending}
           onClick={() => reprocess.mutate()}
-          className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white disabled:opacity-50"
+          className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
         >
           {reprocess.isPending ? "Reprocessing…" : "Reprocess Resume"}
         </button>
@@ -181,7 +181,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
             setPanel("duplicates");
             setError(null);
           }}
-          className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+          className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
         >
           Review Duplicates
         </button>
@@ -201,7 +201,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
           <button
             type="button"
             onClick={onRequestUpload}
-            className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-white"
+            className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
           >
             Upload new PDF
           </button>
@@ -230,7 +230,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
             </h4>
             <button
               type="button"
-              className="text-xs font-semibold text-accent-strong hover:underline"
+              className="text-xs font-semibold text-accent-ink hover:underline"
               onClick={() => setPanel("idle")}
             >
               Close
@@ -251,7 +251,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
             return (
               <article
                 key={`${pair.a.id}-${pair.b.id}`}
-                className="rounded-xl border border-line bg-white p-3"
+                className="rounded-xl border border-line bg-surface p-3"
                 data-testid="resume-duplicate-pair"
               >
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
@@ -336,7 +336,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
           {resetPreview.isLoading && (
             <p className="text-xs text-ink-faint">Loading preview…</p>
           )}
-          <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-rose-200 bg-white p-2 text-xs text-ink">
+          <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-rose-200 bg-surface p-2 text-xs text-ink">
             {previewItems.length === 0 ? (
               <li className="text-ink-faint">No resume-derived items to remove.</li>
             ) : (
@@ -362,7 +362,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
             data-testid="resume-reset-confirm"
             disabled={!canConfirmReset || reset.isPending || previewItems.length === 0}
             onClick={() => reset.mutate()}
-            className="rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+            className="palette-fixed rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
           >
             {reset.isPending ? "Removing…" : `Remove ${previewItems.length} resume items`}
           </button>

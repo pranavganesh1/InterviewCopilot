@@ -33,7 +33,7 @@ export default function DashboardOverlays() {
       {a.toast && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+          className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg dark:ring-1 dark:ring-white/15"
         >
           Track deleted
           <button

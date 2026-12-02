@@ -9,7 +9,7 @@ const BAR = {
 
 function ConceptRow({ concept }: { concept: GuidedConcept }) {
   return (
-    <li className="rounded-md border border-stone-200 bg-white p-3" data-testid="concept-confidence-row">
+    <li className="rounded-md border border-stone-200 bg-surface p-3" data-testid="concept-confidence-row">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-sm font-semibold text-stone-900">{concept.name}</p>
         <p className="text-xs tabular-nums text-stone-500">{concept.confidence_pct}%</p>

@@ -44,7 +44,7 @@ export default function OpenSessionsPanel({
   onFinish,
 }: Props) {
   return (
-    <div className="rounded-xl border border-line bg-white p-3 shadow-sm">
+    <div className="rounded-xl border border-line bg-surface p-3 shadow-sm">
       <h2 className="text-[13px] font-semibold tracking-tight text-ink">
         Interview Progress
       </h2>
@@ -90,7 +90,7 @@ export default function OpenSessionsPanel({
               type="button"
               data-testid="practice-weak-areas"
               onClick={onPracticeWeak}
-              className="w-full rounded-md border border-line bg-white px-2 py-1.5 text-[11px] font-medium text-ink hover:bg-page"
+              className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] font-medium text-ink hover:bg-page"
             >
               Practice weak areas
             </button>
@@ -102,7 +102,7 @@ export default function OpenSessionsPanel({
           type="button"
           data-testid="defend-projects-cta"
           onClick={onDefend}
-          className="mt-2 w-full rounded-md border border-line bg-white px-2 py-1.5 text-[11px] font-medium text-ink hover:bg-page"
+          className="mt-2 w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] font-medium text-ink hover:bg-page"
         >
           Defend my projects
         </button>
@@ -126,7 +126,7 @@ export default function OpenSessionsPanel({
             type="button"
             data-testid="dashboard-open-sessions-retry"
             onClick={onRetry}
-            className="mt-1.5 inline-flex h-6 items-center rounded-md border border-red-200 bg-white px-2 text-[11px] font-semibold text-red-800 hover:bg-red-100"
+            className="mt-1.5 inline-flex h-6 items-center rounded-md border border-red-200 bg-surface px-2 text-[11px] font-semibold text-red-800 hover:bg-red-100"
           >
             Retry
           </button>
@@ -147,7 +147,7 @@ export default function OpenSessionsPanel({
             return (
               <li
                 key={row.session_id}
-                className="min-w-0 rounded-lg border border-line bg-white px-2.5 py-2"
+                className="min-w-0 rounded-lg border border-line bg-surface px-2.5 py-2"
               >
                 <p className="truncate text-[13px] font-medium leading-tight text-ink">
                   {row.track_subject}
@@ -171,7 +171,7 @@ export default function OpenSessionsPanel({
                     disabled={finishPending}
                     title="Finish and get feedback"
                     onClick={() => onFinish(row)}
-                    className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-line bg-white px-2 text-[11px] font-medium text-ink-soft hover:bg-page hover:text-ink disabled:opacity-60"
+                    className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-page hover:text-ink disabled:opacity-60"
                   >
                     {finishing && (
                       <svg

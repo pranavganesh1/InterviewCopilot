@@ -46,7 +46,7 @@ export function VaultTabs({
               }
             }}
             className={`relative min-h-10 shrink-0 rounded-t-lg px-2 text-[10px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-2.5 sm:text-[11px] ${
-              selected ? "text-accent-strong" : "text-ink-soft hover:text-ink"
+              selected ? "text-accent-ink" : "text-ink-soft hover:text-ink"
             }`}
           >
             {t.label}

@@ -127,7 +127,7 @@ export default function ConversationStarters({
                 className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-bold tracking-wide ${
                   active
                     ? "bg-accent text-white"
-                    : "bg-accent-soft text-accent-strong group-hover:bg-accent/15"
+                    : "bg-accent-soft text-accent-ink group-hover:bg-accent/15"
                 }`}
               >
                 {STARTER_ICONS[starter.id] ?? "•"}
@@ -161,7 +161,7 @@ export default function ConversationStarters({
                       type="button"
                       disabled={pending}
                       onClick={() => onExploreSkill(skill)}
-                      className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent hover:bg-accent-soft hover:text-accent-strong disabled:opacity-50"
+                      className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:opacity-50"
                     >
                       {skill}
                     </button>
@@ -183,7 +183,7 @@ export default function ConversationStarters({
                 type="button"
                 disabled={pending}
                 onClick={() => onExploreProject(project)}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent hover:bg-accent-soft hover:text-accent-strong disabled:opacity-50"
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:opacity-50"
               >
                 {project}
               </button>

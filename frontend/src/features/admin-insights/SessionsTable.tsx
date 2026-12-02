@@ -20,7 +20,7 @@ export function SessionsTable() {
   });
   const items = data.data?.items ?? [];
   return (
-    <section className="rounded-lg border border-stone-200 bg-white p-5" data-testid="recent-sessions">
+    <section className="rounded-lg border border-stone-200 bg-surface p-5" data-testid="recent-sessions">
       <h2 className="text-sm font-semibold text-stone-500">Recent sessions</h2>
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-stone-400">No explorative sessions yet.</p>

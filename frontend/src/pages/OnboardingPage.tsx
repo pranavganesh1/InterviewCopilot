@@ -118,7 +118,7 @@ export default function OnboardingPage() {
                 }
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${ctx.finished
                   ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                  : "bg-accent-soft text-accent-strong ring-accent/20"
+                  : "bg-accent-soft text-accent-ink ring-accent/20"
                   }`}
               >
                 {ctx.finished ? (

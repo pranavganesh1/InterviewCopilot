@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { requestLeave } from "../lib/leaveGuard";
+import ThemeToggle from "./ThemeToggle";
 import UserAvatar from "./UserAvatar";
 
 export default function AppHeader() {
@@ -33,7 +34,7 @@ export default function AppHeader() {
   const tabClass = ({ isActive }: { isActive: boolean }) =>
     `relative px-3 py-2 text-sm font-semibold transition sm:px-4 ${
       isActive
-        ? "text-accent-strong after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
+        ? "text-accent-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
         : "text-ink-soft hover:text-ink"
     }`;
 
@@ -110,6 +111,7 @@ export default function AppHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <ThemeToggle className="hidden sm:grid" />
           <div className="relative" ref={menuRef}>
             <button
               type="button"
@@ -205,6 +207,7 @@ export default function AppHeader() {
                 >
                   Settings
                 </Link>
+                <ThemeToggle variant="menuitem" className="sm:hidden" />
                 <div className="my-1 border-t border-line" />
                 <button
                   role="menuitem"

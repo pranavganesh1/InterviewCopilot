@@ -140,7 +140,7 @@ export default function InterviewPage() {
             Preparing the next question…
             <button
               type="button"
-              className="mt-2 block w-full text-accent hover:underline"
+              className="mt-2 block w-full text-accent-fg hover:underline"
               onClick={() => void c.session.refetch()}
             >
               Refresh

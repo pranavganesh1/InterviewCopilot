@@ -112,7 +112,7 @@ export function VaultSidebar({
               <button
                 type="button"
                 onClick={onRetry}
-                className="mt-2 font-semibold text-accent-strong underline-offset-2 hover:underline"
+                className="mt-2 font-semibold text-accent-ink underline-offset-2 hover:underline"
               >
                 Retry
               </button>

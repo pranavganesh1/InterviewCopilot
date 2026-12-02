@@ -77,7 +77,7 @@ export function ProjectsPanel({
                       {techs.slice(0, 4).map((t) => (
                         <span
                           key={t}
-                          className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-strong"
+                          className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-ink"
                         >
                           {t}
                         </span>
@@ -96,7 +96,7 @@ export function ProjectsPanel({
                     aria-label={`Edit ${item.title}`}
                     title="Edit"
                     onClick={() => onEdit(item.id)}
-                    className="grid h-9 w-9 place-items-center rounded-lg text-ink-soft hover:bg-accent-soft hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-accent"
+                    className="grid h-9 w-9 place-items-center rounded-lg text-ink-soft hover:bg-accent-soft hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
                       <path

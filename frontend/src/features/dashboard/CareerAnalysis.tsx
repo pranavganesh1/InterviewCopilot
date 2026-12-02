@@ -41,7 +41,7 @@ export default function CareerAnalysis({
 }: Props) {
   return (
     <div className="grid gap-4 xl:grid-cols-3">
-      <article className="rounded-2xl border border-line bg-white p-5 shadow-card xl:col-span-1">
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card xl:col-span-1">
         <h3 className="text-sm font-semibold text-ink">Strength &amp; Weakness Analysis</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <div>
@@ -81,7 +81,7 @@ export default function CareerAnalysis({
         </div>
         {(readinessSummary || recommendedTopics.length) && (
           <div className="mt-4 rounded-xl bg-accent-soft/60 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
               Key Insight
             </p>
             <p className="mt-1 text-sm text-ink">
@@ -92,7 +92,7 @@ export default function CareerAnalysis({
         )}
       </article>
 
-      <article className="rounded-2xl border border-line bg-white p-5 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-ink">Progress Overview</h3>
           <span className="text-[11px] text-ink-faint">Last {Math.max(chartPoints.length, 1)} interviews</span>
@@ -109,7 +109,7 @@ export default function CareerAnalysis({
         </div>
       </article>
 
-      <article className="rounded-2xl border border-line bg-white p-5 shadow-card">
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <h3 className="text-sm font-semibold text-ink">Preparation Roadmap</h3>
         {roadmapSteps.length === 0 ? (
           <p className="mt-3 text-sm text-ink-faint">
@@ -123,7 +123,7 @@ export default function CareerAnalysis({
               const evidence = step.evidence || step.practise;
               return (
                 <li key={step.id} className="flex gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-strong">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-ink">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -174,7 +174,7 @@ export default function CareerAnalysis({
                         type="button"
                         disabled={reviewBusy}
                         onClick={() => onStartStep(step)}
-                        className="mt-1.5 text-xs font-semibold text-accent-strong hover:underline disabled:opacity-50"
+                        className="mt-1.5 text-xs font-semibold text-accent-ink hover:underline disabled:opacity-50"
                       >
                         {step.action_label || "Start"}
                       </button>
@@ -187,7 +187,7 @@ export default function CareerAnalysis({
         )}
         <Link
           to="/readiness"
-          className="mt-4 inline-flex text-xs font-semibold text-accent-strong hover:underline"
+          className="mt-4 inline-flex text-xs font-semibold text-accent-ink hover:underline"
         >
           View Full Roadmap →
         </Link>
