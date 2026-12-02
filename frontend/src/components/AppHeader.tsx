@@ -88,6 +88,25 @@ export default function AppHeader() {
               Admin
             </NavLink>
           )}
+          {user.is_admin && (
+            <NavLink
+              to="/admin/quality"
+              onClick={(event) => {
+                if (
+                  requestLeave({
+                    kind: "href",
+                    href: "/admin/quality",
+                    focus: event.currentTarget,
+                  })
+                ) {
+                  event.preventDefault();
+                }
+              }}
+              className={tabClass}
+            >
+              Quality
+            </NavLink>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">

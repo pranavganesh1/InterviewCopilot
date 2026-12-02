@@ -114,9 +114,14 @@ export default function AdminOverviewPage() {
 
       <SessionsTable />
 
-      <Link to="/admin/users" className="inline-block text-sm text-accent hover:underline">
-        Users →
-      </Link>
+      <div className="flex gap-4">
+        <Link to="/admin/quality" className="inline-block text-sm text-accent hover:underline">
+          System quality →
+        </Link>
+        <Link to="/admin/users" className="inline-block text-sm text-accent hover:underline">
+          Users →
+        </Link>
+      </div>
     </div>
   );
 }

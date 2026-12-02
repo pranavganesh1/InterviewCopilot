@@ -6,7 +6,7 @@ Product-quality events and the daily Postgres rollup. No answer text, resume tex
 
 ## Public API
 
-`emit`, `consume_batch`, `ensure_analytics_collection`, `rollup_day`, `AnalyticsEvent`, `EventName`.
+`emit`, `consume_batch`, `ensure_analytics_collection`, `rollup_day`, `quality_rows`, `rows_from_eval_reports`, `AnalyticsEvent`, `EventName`.
 
 ## Inputs
 

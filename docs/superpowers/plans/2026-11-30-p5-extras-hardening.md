@@ -111,7 +111,7 @@
 - Create: `frontend/src/features/admin-insights/SystemQualityPage.tsx` (route `/admin/quality`, nav link in admin header): small-multiple line charts (use plain SVG, no new chart lib) for each metric, provider/profile comparison table, latest eval results table
 - Test: `backend/tests/analytics/test_rollup_quality.py`, `backend/tests/admin/test_quality_route.py`, `frontend/e2e/adminQuality.spec.ts`
 
-- [ ] Steps: failing tests (each metric computed from a seeded day of events/traces) → implement → PASS → commit `feat(analytics): system-quality metrics and admin page`.
+- [x] Steps: failing tests (each metric computed from a seeded day of events/traces) → implement → PASS → commit `feat(analytics): system-quality metrics and admin page`.
 
 ### Task 8: Observability (OpenTelemetry)
 

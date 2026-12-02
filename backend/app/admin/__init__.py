@@ -3,9 +3,11 @@
 from app.admin.insights import (
     MasteryRow,
     ProviderStat,
+    QualityReport,
     SessionInsight,
     SessionPage,
     provider_stats,
+    quality_series,
     session_insight,
     sessions_overview,
     user_mastery,
@@ -14,9 +16,11 @@ from app.admin.insights import (
 __all__ = [
     "MasteryRow",
     "ProviderStat",
+    "QualityReport",
     "SessionInsight",
     "SessionPage",
     "provider_stats",
+    "quality_series",
     "session_insight",
     "sessions_overview",
     "user_mastery",

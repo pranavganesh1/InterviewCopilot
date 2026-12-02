@@ -8,9 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.admin import (
     MasteryRow,
     ProviderStat,
+    QualityReport,
     SessionInsight,
     SessionPage,
     provider_stats,
+    quality_series,
     session_insight,
     sessions_overview,
     user_mastery,
@@ -20,6 +22,15 @@ from app.db.sqlalchemy import get_db
 from app.models.user import User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/insights/quality", response_model=QualityReport)
+async def insights_quality(
+    days: int = Query(default=30, ge=1, le=365),
+    _admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> QualityReport:
+    return await quality_series(db, days=days)
 
 
 @router.get("/insights/providers", response_model=list[ProviderStat])

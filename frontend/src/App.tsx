@@ -21,6 +21,7 @@ const SessionInsightPage = lazy(
 const AdminUsersPage = lazy(() => import("./pages/AdminUsersPage"));
 const AdminUserDetailPage = lazy(() => import("./pages/AdminUserDetailPage"));
 const IncidentsPage = lazy(() => import("./features/admin-incidents/IncidentsPage"));
+const SystemQualityPage = lazy(() => import("./features/admin-insights/SystemQualityPage"));
 
 function AdminOnly({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -103,6 +104,14 @@ export default function App() {
                 element={
                   <AdminOnly>
                     <AdminUsersPage />
+                  </AdminOnly>
+                }
+              />
+              <Route
+                path="/admin/quality"
+                element={
+                  <AdminOnly>
+                    <SystemQualityPage />
                   </AdminOnly>
                 }
               />

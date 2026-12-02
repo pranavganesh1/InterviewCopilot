@@ -6,7 +6,7 @@ Per-alias LLM stats for the admin overview.
 
 ## Public API
 
-`ProviderStat`, `provider_stats`.
+`ProviderStat`, `provider_stats`, `QualityReport`, `quality_series`, session insight types.
 
 ## Inputs
 
