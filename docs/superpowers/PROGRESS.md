@@ -69,3 +69,4 @@ Plan 3 done
 - [x] Task 7 soft agenda and wrap guards
 - [x] Task 8 explorative turn engine
 - [x] Task 9 route new sessions through the explorative engine
+- [x] Task 10 hire signal, metrics and mastery on completion

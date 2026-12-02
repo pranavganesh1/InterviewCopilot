@@ -1788,7 +1788,8 @@ async def _finish(db: AsyncSession, session: InterviewSession, nc=None) -> bool:
     already completed and does not publish again.
     """
     if await _complete_if_needed(db, session):
-        _emit_session("session_completed", session)
+        if getattr(session, "engine", None) != "explorative" or session.concept_state is None:
+            _emit_session("session_completed", session)
         await _dispatch_feedback(session, nc=nc)
         return True
     return False
@@ -1798,16 +1799,24 @@ async def _complete_if_needed(db: AsyncSession, session: InterviewSession) -> bo
     """Mark the session completed. Returns True only on the first transition.
 
     The UPDATE is conditional so two overlapping finish calls (expiry and
-    the Finish button) cannot both win.
+    the Finish button) cannot both win. Explorative verdict and metrics
+    flush in this same transaction.
     """
     now = datetime.now(UTC)
+    explorative = (
+        getattr(session, "engine", None) == "explorative" and session.concept_state is not None
+    )
+    if session.status != "completed" and explorative:
+        from app.interview.turn_engine import on_session_completed
+
+        await on_session_completed(db, session, mongo_db=None)
     result = await db.execute(
         update(InterviewSession)
         .where(
             InterviewSession.id == session.id,
             InterviewSession.status != "completed",
         )
-        .values(status="completed", completed_at=now)
+        .values(status="completed", completed_at=now, hire_signal=session.hire_signal)
     )
     won = result.rowcount == 1
     await db.commit()

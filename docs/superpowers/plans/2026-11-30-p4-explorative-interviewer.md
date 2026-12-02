@@ -216,8 +216,8 @@
 - `user_concept_mastery` upsert per concept touched: key = `concept_key(name)`; new depth/conf = weighted blend `0.6·session + 0.4·previous` (first time = session values); `sessions += 1`; `last_session_id`.
 - Emit analytics `session_completed` with `{engine, verdict, score, bar_coverage}` (verdict is fine in analytics — admin-only data).
 
-- [ ] **Step 1: Failing tests:** `test_completion_writes_hire_signal_and_metrics`, `test_mastery_blend`, `test_metrics_failure_does_not_block_completion`, `test_aborted_session_no_signal`, `test_legacy_session_no_signal`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(interview): hire signal, session metrics and mastery on completion`.
+- [x] **Step 1: Failing tests:** `test_completion_writes_hire_signal_and_metrics`, `test_mastery_blend`, `test_metrics_failure_does_not_block_completion`, `test_aborted_session_no_signal`, `test_legacy_session_no_signal`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(interview): hire signal, session metrics and mastery on completion`.
 
 ### Task 11: Leak protection — candidate serializers
 

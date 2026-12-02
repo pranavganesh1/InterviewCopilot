@@ -1,5 +1,6 @@
 """Explorative turn engine. Other modules import only from this package."""
 
+from app.interview.turn_engine._completion import on_session_completed
 from app.interview.turn_engine._engine import run_explorative_turn
 from app.interview.turn_engine._payload import build_payload
 from app.interview.turn_engine._resolve import resolve_target
@@ -16,6 +17,7 @@ __all__ = [
     "ExplorativeDecision",
     "build_payload",
     "ensure_trace_indexes",
+    "on_session_completed",
     "resolve_target",
     "run_explorative_turn",
     "seed_question",
