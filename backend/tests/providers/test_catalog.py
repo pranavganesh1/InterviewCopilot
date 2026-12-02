@@ -13,7 +13,8 @@ def test_catalog_metadata_is_complete():
     for meta in all_providers():
         assert meta.display_name
         assert meta.default_alias
-        assert meta.key_prefixes
+        # The local provider authenticates by base URL, so it has no key prefixes.
+        assert meta.key_prefixes or meta.id is ProviderId.LOCAL
         assert meta.docs_url.startswith("https://")
 
 

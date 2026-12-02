@@ -8,7 +8,7 @@ ever travels through ``ProviderCredential`` (write) and ``ResolvedCredential``
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class ProviderId(StrEnum):
@@ -16,6 +16,7 @@ class ProviderId(StrEnum):
     GEMINI = "gemini"
     OPENROUTER = "openrouter"
     NIM = "nim"
+    LOCAL = "local"
 
 
 class CredentialSource(StrEnum):
@@ -27,24 +28,45 @@ class CredentialSource(StrEnum):
 
 
 class ProviderCredential(BaseModel):
-    """Write-only input for an upsert. The plaintext key is never returned."""
+    """Write-only input for an upsert. The plaintext key is never returned.
+
+    Hosted providers need ``api_key``. The ``local`` provider (Ollama, LM Studio,
+    vLLM, any OpenAI-compatible server) needs ``base_url`` instead and may carry
+    an optional key for servers that require a bearer token.
+    """
 
     provider: ProviderId
-    api_key: str = Field(min_length=1)
+    api_key: str | None = None
+    base_url: str | None = Field(default=None, max_length=1024)
     model_alias: str | None = Field(default=None, max_length=255)
     enabled: bool = True
 
-    @field_validator("api_key")
+    @field_validator("api_key", "base_url")
     @classmethod
-    def _clean_key(cls, value: str) -> str:
+    def _strip(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("api_key must not be blank")
-        return cleaned
+        return cleaned or None
+
+    @model_validator(mode="after")
+    def _check_provider_requirements(self) -> "ProviderCredential":
+        if self.provider is ProviderId.LOCAL:
+            if self.base_url is None:
+                raise ValueError("base_url is required for the local provider")
+            if not self.base_url.lower().startswith(("http://", "https://")):
+                raise ValueError("base_url must start with http:// or https://")
+        else:
+            if self.api_key is None:
+                raise ValueError("api_key is required")
+            if self.base_url is not None:
+                raise ValueError("base_url is only supported for the local provider")
+        return self
 
     def __repr__(self) -> str:
         return (
-            f"ProviderCredential(provider={self.provider.value!r}, api_key='***', "
+            f"ProviderCredential(provider={self.provider.value!r}, "
+            f"api_key={'***' if self.api_key else None!r}, base_url={self.base_url!r}, "
             f"model_alias={self.model_alias!r}, enabled={self.enabled!r})"
         )
 
@@ -54,6 +76,7 @@ class MaskedCredential(BaseModel):
 
     provider: ProviderId
     key_hint: str
+    base_url: str | None = None
     model_alias: str | None = None
     enabled: bool = True
     created_at: datetime

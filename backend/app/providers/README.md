@@ -12,10 +12,12 @@ carry only `module=providers`, provider id, scope and outcome.
 
 ## Public API
 Import from `app.providers` only:
-- Contracts: `ProviderId` (`groq|gemini|openrouter|nim`), `CredentialSource`
-  (`user|global|env`), `ProviderCredential` (write: `provider`, `api_key`,
-  `model_alias`, `enabled`), `MaskedCredential` (read: `provider`, `key_hint`,
-  `model_alias`, `enabled`, `created_at`, `updated_at`), `ProviderStatus`
+- Contracts: `ProviderId` (`groq|gemini|openrouter|nim|local`), `CredentialSource`
+  (`user|global|env`), `ProviderCredential` (write: `provider`, `api_key`, `base_url`,
+  `model_alias`, `enabled`; `api_key` is required except for `local`, `base_url` is
+  required for and only allowed on `local` and must be `http(s)://`), `MaskedCredential`
+  (read: `provider`, `key_hint`, `base_url`, `model_alias`, `enabled`, `created_at`,
+  `updated_at`), `ProviderStatus`
   (`provider`, `ok`, `error`, `checked_at`), `ResolvedCredential` (`provider`,
   `api_key`, `model_alias`, `source` — internal only).
 - Catalog: `ProviderMeta`, `all_providers()`, `get_provider(provider)`.
@@ -27,7 +29,9 @@ Import from `app.providers` only:
   `get_credential(db, *, user_id, provider) -> MaskedCredential | None`,
   `list_credentials(db, *, user_id) -> list[MaskedCredential]`,
   `delete_credential(db, *, user_id, provider) -> bool`,
-  `load_secret(db, *, user_id, provider) -> str | None` (internal resolution only).
+  `load_secret(db, *, user_id, provider) -> str | None` (internal resolution only;
+  `None` for a missing row or a keyless `local` row),
+  `load_base_url(db, *, user_id, provider) -> str | None`.
 
 `user_id=None` always denotes the global row. No private cross-module imports.
 
@@ -44,11 +48,15 @@ Import from `app.providers` only:
 
 ## Storage
 - Table `provider_credentials`: `id` UUID PK, `user_id` UUID NULL → `users.id`
-  ON DELETE CASCADE, `provider` TEXT, `encrypted_key` BYTEA, `key_hint` TEXT,
+  ON DELETE CASCADE, `provider` TEXT, `encrypted_key` BYTEA NULL (NULL only for `local`),
+  `key_hint` TEXT (empty for a keyless `local` row), `base_url` TEXT NULL (`local` only),
   `model_alias` TEXT NULL, `enabled` BOOL, `created_at` / `updated_at` TIMESTAMPTZ.
 - `UNIQUE(user_id, provider)` plus a partial unique index on `provider` where
   `user_id IS NULL` (Postgres treats NULLs as distinct).
-- Reversible Alembic migration `b4d7e91f2c30` (down_revision `aa795f6bc0c0`).
+- Reversible Alembic migrations `b4d7e91f2c30` (down_revision `aa795f6bc0c0`) and
+  `a1c2e3f4b5d6` (adds `base_url`, makes `encrypted_key` nullable; its downgrade deletes
+  `local` rows). `a1c2e3f4b5d6` also creates `llm_model_orders` / `app_settings` and the
+  `users.is_paid` / `users.onboarding_access` columns (see `app/models/llm_access.py`).
 - Encryption key: `CREDENTIAL_ENCRYPTION_KEY`; in local, HKDF-SHA256 over
   `SESSION_SECRET` with info `interviewcopilot/provider-credentials/encryption-key/v1`.
 

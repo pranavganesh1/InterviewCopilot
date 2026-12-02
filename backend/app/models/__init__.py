@@ -12,6 +12,7 @@ from app.models import (  # noqa: F401  (registers tables)
     concept,
     feedback,
     interview,
+    llm_access,
     metrics,
     provider_credential,
     refresh_token,

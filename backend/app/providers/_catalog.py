@@ -43,6 +43,13 @@ _CATALOG: dict[ProviderId, ProviderMeta] = {
         key_prefixes=("nvapi-",),
         docs_url="https://build.nvidia.com/settings/api-keys",
     ),
+    ProviderId.LOCAL: ProviderMeta(
+        id=ProviderId.LOCAL,
+        display_name="Local / OpenAI-compatible",
+        default_alias="local/llama3.1:8b",
+        key_prefixes=(),
+        docs_url="https://ollama.com",
+    ),
 }
 
 

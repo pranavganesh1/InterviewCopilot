@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -40,8 +41,10 @@ class ProviderCredentialRow(Base):
         index=True,
     )
     provider: Mapped[str] = mapped_column(String(32), nullable=False)
-    encrypted_key: Mapped[bytes] = mapped_column(BYTEA, nullable=False)
+    # NULL only for the ``local`` provider, which authenticates by base URL.
+    encrypted_key: Mapped[bytes | None] = mapped_column(BYTEA, nullable=True)
     key_hint: Mapped[str] = mapped_column(String(8), nullable=False)
+    base_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     model_alias: Mapped[str | None] = mapped_column(String(255), nullable=True)
     enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")

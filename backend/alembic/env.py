@@ -13,6 +13,7 @@ from app.models.base import Base
 from app.models.concept import ConceptNodeRow  # noqa: F401  (registers table)
 from app.models.feedback import FeedbackReport, ProgressionState  # noqa: F401  (registers tables)
 from app.models.interview import InterviewSession, SessionTurn  # noqa: F401  (registers tables)
+from app.models.llm_access import AppSettingRow, LlmModelOrderRow  # noqa: F401  (registers tables)
 from app.models.metrics import SessionMetrics, UserAnswerPattern, UserConceptMastery  # noqa: F401
 from app.models.provider_credential import ProviderCredentialRow  # noqa: F401  (registers tables)
 from app.models.refresh_token import RefreshTokenRow  # noqa: F401  (registers tables)

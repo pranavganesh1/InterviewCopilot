@@ -225,6 +225,7 @@ def test_masked_contract_has_no_secret_fields():
     assert set(MaskedCredential.model_fields) == {
         "provider",
         "key_hint",
+        "base_url",
         "model_alias",
         "enabled",
         "created_at",

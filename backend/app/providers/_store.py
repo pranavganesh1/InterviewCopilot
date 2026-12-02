@@ -18,6 +18,7 @@ def _to_masked(row: ProviderCredentialRow) -> MaskedCredential:
     return MaskedCredential(
         provider=ProviderId(row.provider),
         key_hint=row.key_hint,
+        base_url=row.base_url,
         model_alias=row.model_alias,
         enabled=row.enabled,
         created_at=row.created_at,
@@ -37,7 +38,9 @@ async def upsert_credential(
 ) -> MaskedCredential:
     """Insert or replace one credential. ``user_id=None`` means the global row."""
     provider = credential.provider.value
-    ciphertext = encrypt_credential(credential.api_key)
+    # Only the ``local`` provider may omit the key (validated by the contract).
+    ciphertext = encrypt_credential(credential.api_key) if credential.api_key else None
+    hint = key_hint(credential.api_key) if credential.api_key else ""
     row = (
         await db.execute(
             select(ProviderCredentialRow).where(
@@ -51,14 +54,16 @@ async def upsert_credential(
             user_id=user_id,
             provider=provider,
             encrypted_key=ciphertext,
-            key_hint=key_hint(credential.api_key),
+            key_hint=hint,
+            base_url=credential.base_url,
             model_alias=credential.model_alias,
             enabled=credential.enabled,
         )
         db.add(row)
     else:
         row.encrypted_key = ciphertext
-        row.key_hint = key_hint(credential.api_key)
+        row.key_hint = hint
+        row.base_url = credential.base_url
         row.model_alias = credential.model_alias
         row.enabled = credential.enabled
     await db.commit()
@@ -126,18 +131,35 @@ async def delete_credential(
     return True
 
 
-async def load_secret(
-    db: AsyncSession, *, user_id: uuid.UUID | None, provider: ProviderId
-) -> str | None:
-    """Decrypted key for internal resolution only. Never log or return via an API."""
-    row = (
+async def _load_row(
+    db: AsyncSession, *, user_id: uuid.UUID | None, provider: ProviderId | str
+) -> ProviderCredentialRow | None:
+    return (
         await db.execute(
             select(ProviderCredentialRow).where(
                 ProviderCredentialRow.user_id == user_id,
-                ProviderCredentialRow.provider == provider.value,
+                ProviderCredentialRow.provider == ProviderId(provider).value,
             )
         )
     ).scalar_one_or_none()
-    if row is None:
+
+
+async def load_secret(
+    db: AsyncSession, *, user_id: uuid.UUID | None, provider: ProviderId | str
+) -> str | None:
+    """Decrypted key for internal resolution only. Never log or return via an API.
+
+    ``None`` when no row exists or the row has no key (the ``local`` provider).
+    """
+    row = await _load_row(db, user_id=user_id, provider=provider)
+    if row is None or row.encrypted_key is None:
         return None
     return decrypt_credential(row.encrypted_key)
+
+
+async def load_base_url(
+    db: AsyncSession, *, user_id: uuid.UUID | None, provider: ProviderId | str
+) -> str | None:
+    """Stored base URL for an exact (scope, provider) pair, or ``None``."""
+    row = await _load_row(db, user_id=user_id, provider=provider)
+    return row.base_url if row is not None else None

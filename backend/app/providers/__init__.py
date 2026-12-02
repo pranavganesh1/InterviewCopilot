@@ -17,6 +17,7 @@ from ._store import (
     delete_credential,
     get_credential,
     list_credentials,
+    load_base_url,
     load_secret,
     upsert_credential,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "get_provider",
     "key_hint",
     "list_credentials",
+    "load_base_url",
     "load_secret",
     "upsert_credential",
 ]
