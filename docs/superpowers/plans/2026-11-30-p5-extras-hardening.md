@@ -120,7 +120,7 @@
 - Modify: `backend/pyproject.toml` (`opentelemetry-sdk`, `opentelemetry-exporter-otlp`, `opentelemetry-instrumentation-fastapi` as optional extra `otel`), `infra/k8s/base/configmap.yaml` (OTEL vars)
 - Test: `backend/tests/platform/test_tracing.py` (in-memory span exporter: one turn produces spans `http`, `phase:interview_turn`, `llm:interview-chat`)
 
-- [ ] Steps: failing test → implement → PASS → commit `feat(observability): optional OpenTelemetry tracing`.
+- [x] Steps: failing test → implement → PASS → commit `feat(observability): optional OpenTelemetry tracing`.
 
 ### Task 9: Final hardening, docs, E2E, final report
 

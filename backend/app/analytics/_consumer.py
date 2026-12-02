@@ -32,7 +32,10 @@ def _load(raw: bytes) -> dict:
 async def consume_batch(msgs: list[bytes], mongo_db) -> int:
     if not msgs:
         return 0
-    await ensure_analytics_collection(mongo_db)
-    docs = [_load(raw) for raw in msgs]
-    await mongo_db.analytics_events.insert_many(docs)
+    from app.core.tracing import span
+
+    with span("nats", subject="analytics.events", operation="consume"):
+        await ensure_analytics_collection(mongo_db)
+        docs = [_load(raw) for raw in msgs]
+        await mongo_db.analytics_events.insert_many(docs)
     return len(docs)

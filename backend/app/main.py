@@ -218,6 +218,9 @@ def create_app() -> FastAPI:
     register_middleware(app)
     app.state.oauth = oauth
     register_google(oauth)
+    from app.core.tracing import setup_tracing
+
+    setup_tracing(app)
     return app
 
 

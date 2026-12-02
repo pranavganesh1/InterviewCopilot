@@ -295,7 +295,7 @@ def _parse_retry_after(resp: httpx.Response | None) -> float | None:
         return None
 
 
-async def chat_completion(
+async def _chat_completion_body(
     client: httpx.AsyncClient | None = None,
     *,
     model: str,
@@ -712,6 +712,52 @@ async def _chat_once(
 
     LLM_CALLS.labels(alias=model, outcome="ok").inc()
     return content
+
+
+async def chat_completion(
+    client: httpx.AsyncClient | None = None,
+    *,
+    model: str,
+    messages: list[dict],
+    mongo_db: AsyncIOMotorDatabase | None = None,
+    request_id: str | None = None,
+    temperature: float | None = None,
+    response_format: dict | None = None,
+    meta: dict | None = None,
+    max_attempts: int = 2,
+    max_tokens: int | None = None,
+    timeout_s: float | None = None,
+) -> str:
+    """Gateway span around the completion. Attributes: alias, profile, latency, outcome."""
+    from app.core.tracing import span
+
+    started = time.monotonic()
+    profile = str((meta or {}).get("profile") or "")
+    outcome = "ok"
+    with span(f"llm:{model}", alias=model, profile=profile) as current:
+        try:
+            return await _chat_completion_body(
+                client,
+                model=model,
+                messages=messages,
+                mongo_db=mongo_db,
+                request_id=request_id,
+                temperature=temperature,
+                response_format=response_format,
+                meta=meta,
+                max_attempts=max_attempts,
+                max_tokens=max_tokens,
+                timeout_s=timeout_s,
+            )
+        except Exception:
+            outcome = "error"
+            raise
+        finally:
+            if current is not None:
+                current.set_attribute("alias", model)
+                current.set_attribute("profile", profile)
+                current.set_attribute("outcome", outcome)
+                current.set_attribute("latency", int((time.monotonic() - started) * 1000))
 
 
 async def embedding_completion(

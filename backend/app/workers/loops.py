@@ -52,7 +52,10 @@ async def run_analytics_consumer(nc, stop: asyncio.Event) -> None:
     log.info("analytics_worker_listening", subject=_ANALYTICS_SUBJECT)
     while not stop.is_set():
         try:
-            msgs = await sub.fetch(batch=20, timeout=5)
+            from app.core.tracing import span
+
+            with span("nats", subject=_ANALYTICS_SUBJECT, operation="consume"):
+                msgs = await sub.fetch(batch=20, timeout=5)
         except TimeoutError:
             continue
         except Exception as exc:

@@ -98,7 +98,7 @@ def _retry_after(exc: BaseException) -> float | None:
         return None
 
 
-async def run_phase[T](
+async def _run_phase_body[T](
     phase: Phase,
     attempt_fn: Callable[[AttemptCtx], Awaitable[T]],
     *,
@@ -154,6 +154,38 @@ async def run_phase[T](
     if last_error is None:
         raise RuntimeError(f"phase {phase.value} produced no result")
     raise last_error
+
+
+async def run_phase[T](
+    phase: Phase,
+    attempt_fn: Callable[[AttemptCtx], Awaitable[T]],
+    *,
+    fallback: Callable[[], Awaitable[T]] | None = None,
+    entity: dict | None = None,
+    policy: RetryPolicy | None = None,
+) -> PhaseResult[T]:
+    from app.core.tracing import span
+
+    with span(f"phase:{phase.value.lower()}") as current:
+        try:
+            result = await _run_phase_body(
+                phase,
+                attempt_fn,
+                fallback=fallback,
+                entity=entity,
+                policy=policy,
+            )
+        except Exception:
+            if current is not None:
+                current.set_attribute("phase", phase.value.lower())
+                current.set_attribute("attempt", 0)
+                current.set_attribute("ladder_level", "error")
+            raise
+        if current is not None:
+            current.set_attribute("phase", phase.value.lower())
+            current.set_attribute("attempt", result.attempts)
+            current.set_attribute("ladder_level", result.ladder_level)
+        return result
 
 
 async def _record(

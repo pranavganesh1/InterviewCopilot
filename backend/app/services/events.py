@@ -126,7 +126,10 @@ async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> None:
             js = nc.jetstream()
             with suppress(Exception):
                 await js.add_stream(StreamConfig(name=FEEDBACK_STREAM, subjects=[FEEDBACK_SUBJECT]))
-            await js.publish(FEEDBACK_SUBJECT, json.dumps(event).encode())
+            from app.core.tracing import span
+
+            with span("nats", subject=FEEDBACK_SUBJECT, operation="publish"):
+                await js.publish(FEEDBACK_SUBJECT, json.dumps(event).encode())
             log.info(
                 "feedback_job_published",
                 session_id=event["session_id"],
@@ -184,7 +187,10 @@ async def _publish_job(
         js = nc.jetstream()
         with suppress(Exception):
             await js.add_stream(StreamConfig(name=stream, subjects=[subject]))
-        await js.publish(subject, body)
+        from app.core.tracing import span
+
+        with span("nats", subject=subject, operation="publish"):
+            await js.publish(subject, body)
         log.info(log_event, **fields)
 
     try:
