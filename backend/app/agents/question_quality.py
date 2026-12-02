@@ -16,6 +16,7 @@ def quality_system_prompt() -> str:
     """Deterministic quality module has no model prompt; the template says so."""
     return render_prompt("question_quality", "structured-json").system
 
+
 # One module constant, pasted into the bank prompt and both interviewer prompts.
 SINGLE_FOCUS_RULE = """Each turn asks exactly one focused question: at most two short
 sentences, plus an optional code snippet or a set of options. No stacked

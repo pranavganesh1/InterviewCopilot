@@ -43,3 +43,6 @@ Plan 1 done
 - [x] Task 4: Per-user daily cost budget
 - [x] Task 5: Untrusted-input delimiting and evidence caps
 - [x] Task 6: Admin provider and model stats panel
+- [x] Task 7: Close-out
+
+Plan 2 done

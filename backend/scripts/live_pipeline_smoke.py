@@ -1,14 +1,23 @@
 """One-shot live smoke of goals → track → session → feedback against host API."""
 
+# ruff: noqa: E402
+
 from __future__ import annotations
 
+import argparse
 import asyncio
+import os
 import sys
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from sqlalchemy import delete, select
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
@@ -131,12 +140,46 @@ async def request_with_retry(
     return ok(label, last)
 
 
-async def main() -> None:
+async def _author_brief(track_id: str) -> None:
+    from app.services.track_service import author_brief_for_track
+
+    async with SessionFactory() as db:
+        await author_brief_for_track(db, uuid.UUID(track_id))
+
+
+async def _write_feedback(session_id: str) -> None:
+    from app.services.feedback_service import process_session_feedback
+
+    async with SessionFactory() as db:
+        await process_session_feedback(db, uuid.UUID(session_id))
+
+
+def _client(cookies: dict[str, str], *, mock: bool) -> httpx.AsyncClient:
+    if not mock:
+        return httpx.AsyncClient(base_url=BASE, cookies=cookies, timeout=180.0)
+    os.environ["LLM_MODE"] = "mock"
+    from app.db.mongo import get_mongo_db
+    from app.main import create_app
+
+    app = create_app()
+    app.state.mongo_db = get_mongo_db()
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        cookies=cookies,
+        timeout=180.0,
+    )
+
+
+async def main(*, mock: bool = False) -> None:
+    if mock:
+        os.environ["LLM_MODE"] = "mock"
+        print("LLM_MODE=mock (in-process API, no provider calls)")
     user_id, token = await seed_user()
     cookies = {"ic_access": token}
     results: dict[str, str] = {}
     try:
-        async with httpx.AsyncClient(base_url=BASE, cookies=cookies, timeout=180.0) as client:
+        async with _client(cookies, mock=mock) as client:
             me = ok("auth/me", await client.get("/api/v1/auth/me"))
             assert me.get("email") == SMOKE_EMAIL
             results["auth"] = "ok"
@@ -163,6 +206,8 @@ async def main() -> None:
             track_payload = track.get("track") if isinstance(track.get("track"), dict) else track
             track_id = track_payload["id"]
             results["track_create"] = f"status={track_payload.get('brief_status')}"
+            if mock:
+                await _author_brief(track_id)
 
             brief_ready = False
             for i in range(60):
@@ -219,6 +264,8 @@ async def main() -> None:
             else:
                 results["complete"] = "already_completed"
 
+            if mock:
+                await _write_feedback(session_id)
             report_ok = False
             for _ in range(60):
                 report = await client.get(f"/api/v1/sessions/{session_id}/report")
@@ -244,9 +291,16 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Smoke onboarding and one interview turn.")
+    parser.add_argument(
+        "--mock",
+        action="store_true",
+        help="Run against the in-process API with LLM_MODE=mock.",
+    )
+    args = parser.parse_args()
     started = time.monotonic()
     try:
-        asyncio.run(main())
+        asyncio.run(main(mock=args.mock))
     except SystemExit:
         raise
     except Exception as exc:

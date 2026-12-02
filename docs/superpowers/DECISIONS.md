@@ -20,3 +20,4 @@
 - [P1 T9] Incident list rows include `recent_entities` (the last 20 entity maps already stored). The incidents page needs those ids, and the previous response model dropped the field.
 - [P2 T1] Alias enablement runs in the API process, so `OPENROUTER_API_KEY`, `LOCAL_LLM_BASE_URL`, and `LOCAL_LLM_MODEL` are also passed to `backend-api`. LiteLLM receives the same variables plus model-name defaults. A caller-supplied `timeout_s` still wins over the capability timeout so resume and feedback budgets stay intact.
 - [P2 T5] The untrusted-data rule is prepended to every prompt template and the default snapshots were regenerated, because Task 5 requires the line in every template and Task 3 snapshots must match the rendered text.
+- [P2 T7] `--mock` runs the smoke against the in-process API. Brief authoring and feedback are invoked directly, because those jobs normally wait on NATS consumers that are not part of the ASGI app.

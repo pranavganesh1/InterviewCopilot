@@ -115,6 +115,6 @@
 
 ### Task 7: Plan 2 close-out
 
-- [ ] Manual smoke with mock: `LLM_MODE=mock` stack up, run one onboarding chat + one interview turn via `backend/scripts/live_pipeline_smoke.py` (update it to accept `--mock`).
-- [ ] Document in `backend/app/llm/providers/README.md`: how to enable OpenRouter, how to run Ollama locally (`ollama serve`, `ollama pull llama3.1:8b`, set `LOCAL_LLM_BASE_URL`, add `interview-chat-local` to `LLM_CHAIN_CHAT`).
-- [ ] All checks green; "Plan 2 done" in PROGRESS.md; commit `docs: plan 2 progress`.
+- [x] Manual smoke with mock: `LLM_MODE=mock` stack up, run one onboarding chat + one interview turn via `backend/scripts/live_pipeline_smoke.py` (update it to accept `--mock`).
+- [x] Document in `backend/app/llm/providers/README.md`: how to enable OpenRouter, how to run Ollama locally (`ollama serve`, `ollama pull llama3.1:8b`, set `LOCAL_LLM_BASE_URL`, add `interview-chat-local` to `LLM_CHAIN_CHAT`).
+- [x] All checks green; "Plan 2 done" in PROGRESS.md; commit `docs: plan 2 progress`.
