@@ -688,14 +688,25 @@ async def _chat_once(
                 "total_tokens": usage.get("total_tokens"),
                 "prompt_sha256": hashlib.sha256(repr(messages).encode()).hexdigest(),
                 "status": "ok",
-                "estimated_cost_usd": estimate_cost_usd(
-                    model,
-                    usage.get("prompt_tokens") or 0,
-                    usage.get("completion_tokens") or 0,
+                "estimated_cost_usd": (
+                    cost := estimate_cost_usd(
+                        model,
+                        usage.get("prompt_tokens") or 0,
+                        usage.get("completion_tokens") or 0,
+                    )
                 ),
                 **(meta or {}),
                 "created_at": datetime.now(UTC),
             }
+        )
+        from app.llm.budget import record_usage
+
+        await record_usage(
+            mongo_db,
+            user_id=(meta or {}).get("user_id"),
+            tokens_in=int(usage.get("prompt_tokens") or 0),
+            tokens_out=int(usage.get("completion_tokens") or 0),
+            cost_usd=cost,
         )
     from app.core.metrics import LLM_CALLS
 

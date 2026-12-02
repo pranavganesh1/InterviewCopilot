@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     feedback_catch_up_interval_seconds: int = 300
     healer_interval_s: int = 60
     healer_max_attempts: int = 5
+    user_daily_budget_usd: float = 0.50
+    budget_degrade_at: float = 0.8
 
     # S3-compatible object storage (SeaweedFS)
     s3_endpoint_url: str = "http://localhost:9000"

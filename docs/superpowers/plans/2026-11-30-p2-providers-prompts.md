@@ -86,8 +86,8 @@
 
 **Interfaces:** settings `user_daily_budget_usd: float = 0.50`, `budget_degrade_at: float = 0.8`. `async def budget_state(user_id) -> Literal["ok","degrade","exhausted"]`. `def apply_budget(chain: list[str], state) -> list[str]` — `degrade` → keep only `tier in {"cheap","local"}` aliases if any else unchanged; `exhausted` → raise `BudgetExhausted` which the API maps to 429 `{"detail":"daily_limit_reached"}` for **new** sessions/onboarding chats only; an in-progress interview session continues using cheapest alias + deterministic fallbacks (never cut mid-session). Budget events open an incident with `phase="budget"` (`open`, not exhausted) for admin visibility.
 
-- [ ] **Step 1: Failing tests:** `test_cost_recorded_per_call`, `test_degrade_switches_to_cheap_chain`, `test_exhausted_blocks_new_session_429`, `test_exhausted_mid_session_continues`, `test_budget_incident_opened`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(llm): per-user daily cost budget with graceful degradation`.
+- [x] **Step 1: Failing tests:** `test_cost_recorded_per_call`, `test_degrade_switches_to_cheap_chain`, `test_exhausted_blocks_new_session_429`, `test_exhausted_mid_session_continues`, `test_budget_incident_opened`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(llm): per-user daily cost budget with graceful degradation`.
 
 ### Task 5: Prompt-injection hardening
 

@@ -20,6 +20,7 @@ from app.core.idempotency import run_idempotent
 from app.core.pagination import paginate
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail, gateway_http_status
+from app.llm.budget import BudgetExhausted, budget_state, open_budget_incident
 from app.models.user import User
 from app.services import interview_service
 
@@ -108,6 +109,11 @@ async def start_session(
     db: AsyncSession = Depends(get_db),
 ):
     try:
+        state = await budget_state(str(user.id), getattr(request.app.state, "mongo_db", None))
+        if state != "ok":
+            await open_budget_incident(str(user.id), state)
+        if state == "exhausted":
+            raise BudgetExhausted("daily_limit_reached")
         return await run_idempotent(
             request,
             user,
@@ -128,6 +134,8 @@ async def start_session(
                 request_id=request.headers.get("x-request-id"),
             ),
         )
+    except BudgetExhausted:
+        raise HTTPException(status_code=429, detail="daily_limit_reached") from None
     except LLMGatewayError as exc:
         raise HTTPException(
             status_code=gateway_http_status(exc),

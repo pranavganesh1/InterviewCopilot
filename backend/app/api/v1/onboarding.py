@@ -10,6 +10,7 @@ from app.core.idempotency import run_idempotent
 from app.core.logging import get_logger
 from app.db.sqlalchemy import get_db
 from app.gateway.llm import LLMGatewayError, gateway_error_detail
+from app.llm.budget import budget_state, open_budget_incident
 from app.models.user import User
 from app.services import conversation_store, onboarding_service
 from app.services.preparation_goals import preferences_ready
@@ -123,6 +124,11 @@ async def chat(
 ):
     await onboarding_service.ensure_review_opener(db, mongo, user)
     await onboarding_service.ensure_goals_intro(db, mongo, user)
+    state = await budget_state(str(user.id), mongo)
+    if state != "ok":
+        await open_budget_incident(str(user.id), state)
+    if state == "exhausted":
+        raise HTTPException(status_code=429, detail="daily_limit_reached")
     try:
         return await run_idempotent(
             request,

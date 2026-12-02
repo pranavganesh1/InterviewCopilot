@@ -27,6 +27,7 @@ NEW_MODULES = [
     "app/llm",
     "app/llm/providers",
     "app/llm/prompts",
+    "app/llm/budget",
 ]
 
 
