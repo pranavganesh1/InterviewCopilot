@@ -215,6 +215,17 @@ async def heal_once(now: datetime | None = None) -> HealReport:
             from app.interview.concept_graph import BACKFILL_PER_TICK, enqueue_backfill
 
             await enqueue_backfill(db, batch=BACKFILL_PER_TICK)
+            try:
+                from app.db.mongo import get_mongo_db
+                from app.privacy import heal_pending_deletions
+
+                await heal_pending_deletions(db, get_mongo_db())
+            except Exception as exc:
+                log.warning(
+                    "healer_deletions_failed",
+                    module="resilience.healer",
+                    error=type(exc).__name__,
+                )
     except Exception as exc:
         log.warning("healer_pass_failed", module="resilience.healer", error=type(exc).__name__)
     log.info(

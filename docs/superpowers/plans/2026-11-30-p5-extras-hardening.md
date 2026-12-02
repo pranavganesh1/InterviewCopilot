@@ -91,7 +91,7 @@
 
 **Covers:** PG rows (existing cascades + `session_metrics`, `user_concept_mastery`, `user_answer_patterns`, `refresh_tokens`), Mongo (`conversations`, `coach_contexts`, `deep_dive_runs`, `interview_traces` by session ids, `idempotency_keys`, `usage_daily`, `llm_call_logs` → unset `user_id`, `analytics_events` → set `user_id: null`), Qdrant (`vault_items` where `user_id`; `concepts` where `track_id in user's tracks`), S3 resumes (existing). In-progress sessions aborted first. Each store step wrapped in `run_phase(DB_WRITE)`; failure → incident + healer retry (add healer job "pending deletions" using a Mongo `deletion_requests` queue).
 
-- [ ] Steps: failing tests (`test_user_delete_removes_all_stores` (fake Qdrant), `test_vault_item_delete_removes_vector`, `test_inflight_session_aborted`, `test_partial_failure_queued_and_healed`) → implement → PASS → commit `feat(privacy): cross-store deletion cascade`.
+- [x] Steps: failing tests (`test_user_delete_removes_all_stores` (fake Qdrant), `test_vault_item_delete_removes_vector`, `test_inflight_session_aborted`, `test_partial_failure_queued_and_healed`) → implement → PASS → commit `feat(privacy): cross-store deletion cascade`.
 
 ### Task 6: Integrity signals (admin-only)
 

@@ -533,12 +533,9 @@ async def update_item(
 
 
 async def delete_item(db: AsyncSession, user_id, item_id: uuid.UUID) -> bool:
-    item = await db.get(VaultItem, item_id)
-    if item is None or item.user_id != user_id:
-        return False
-    await db.delete(item)
-    await db.commit()
-    return True
+    from app.privacy import delete_vault_item_everywhere
+
+    return await delete_vault_item_everywhere(db, user_id, item_id)
 
 
 async def vault_probe_ready(db: AsyncSession, user_id) -> bool:
