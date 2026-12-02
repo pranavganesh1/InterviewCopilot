@@ -79,6 +79,9 @@ async function mockShell(page: Page) {
   await page.route("**/api/v1/admin/overview", (route) =>
     route.fulfill({ json: OVERVIEW }),
   );
+  await page.route("**/api/v1/admin/insights/providers**", (route) =>
+    route.fulfill({ json: [] }),
+  );
 }
 
 test("banner hidden with zero incidents", async ({ page }) => {

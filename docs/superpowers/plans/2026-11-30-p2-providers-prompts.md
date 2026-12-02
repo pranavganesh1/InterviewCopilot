@@ -111,7 +111,7 @@
 - Create: `frontend/src/features/admin-insights/ProvidersPanel.tsx` (+ add to `AdminOverviewPage.tsx`)
 - Test: `backend/tests/admin/test_provider_stats.py`, Playwright `frontend/e2e/adminProviders.spec.ts`
 
-- [ ] Steps: failing tests → implement → PASS → regenerate OpenAPI + `api.gen.ts` → commit `feat(admin): provider and model stats panel`.
+- [x] Steps: failing tests → implement → PASS → regenerate OpenAPI + `api.gen.ts` → commit `feat(admin): provider and model stats panel`.
 
 ### Task 7: Plan 2 close-out
 

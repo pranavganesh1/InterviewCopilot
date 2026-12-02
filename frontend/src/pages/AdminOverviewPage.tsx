@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { IncidentBanner } from "../features/admin-incidents";
+import { ProvidersPanel } from "../features/admin-insights";
 import { api, type AdminOverview } from "../lib/api";
 
 function Stat({ label, value }: { label: string; value: string | number }) {
@@ -84,6 +85,8 @@ export default function AdminOverviewPage() {
           </table>
         )}
       </section>
+
+      <ProvidersPanel />
 
       <section className="rounded-lg border border-stone-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-stone-500">By model</h2>
