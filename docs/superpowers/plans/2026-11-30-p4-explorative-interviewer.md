@@ -225,8 +225,8 @@
 - Modify: `backend/app/api/v1/schemas/interviews.py` (ensure response models don't declare the new admin fields), `backend/app/services/feedback_report_builder.py` (never read `hire_signal`)
 - Test: `backend/tests/interview/test_no_leak.py`
 
-- [ ] **Step 1: Failing test** `test_candidate_endpoints_never_expose_admin_fields`: create a completed explorative session with a hire signal; call every candidate endpoint (`GET /sessions/{id}`, `/sessions/{id}/state`, `POST /turns` response, `/me/open-sessions`, `/tracks/{id}/open-session`, report endpoints, guided summary from Task 12); recursively scan JSON for keys `hire_signal, verdict, bar_depth, bar_coverage, per_concept, beyond_bar, met, score` and for string values `strong_hire|lean_no|no_hire` → none present. Also `test_strict_mode_has_no_confidence_fields`.
-- [ ] **Step 2:** Make it pass → commit `test(interview): guard candidate endpoints against admin-field leaks`.
+- [x] **Step 1: Failing test** `test_candidate_endpoints_never_expose_admin_fields`: create a completed explorative session with a hire signal; call every candidate endpoint (`GET /sessions/{id}`, `/sessions/{id}/state`, `POST /turns` response, `/me/open-sessions`, `/tracks/{id}/open-session`, report endpoints, guided summary from Task 12); recursively scan JSON for keys `hire_signal, verdict, bar_depth, bar_coverage, per_concept, beyond_bar, met, score` and for string values `strong_hire|lean_no|no_hire` → none present. Also `test_strict_mode_has_no_confidence_fields`.
+- [x] **Step 2:** Make it pass → commit `test(interview): guard candidate endpoints against admin-field leaks`.
 
 ### Task 12: Guided-mode end-of-session confidence summary
 

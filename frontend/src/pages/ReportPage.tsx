@@ -393,7 +393,9 @@ export default function ReportPage() {
                   className="mr-2"
                 >
                   {qa.coverage}
-                  {qa.score != null ? ` · ${qa.score}%` : ""}
+                  {(qa.coverage_pct ?? qa.score) != null
+                    ? ` · ${qa.coverage_pct ?? qa.score}%`
+                    : ""}
                 </Badge>
                 {(qa.executed === false || qa.review_label) && (
                   <span className="mr-2 rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-stone-700">

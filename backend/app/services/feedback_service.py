@@ -389,13 +389,41 @@ async def list_assessments_for_user(db: AsyncSession, user_id) -> dict:
     }
 
 
+_ADMIN_ONLY_KEYS = frozenset(
+    {
+        "hire_signal",
+        "verdict",
+        "bar_depth",
+        "bar_coverage",
+        "per_concept",
+        "beyond_bar",
+        "met",
+    }
+)
+
+
+def _candidate_view(value):
+    """Drop admin-only keys. Rename bare `score` so it cannot collide with the hire score."""
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if key in _ADMIN_ONLY_KEYS:
+                continue
+            name = "coverage_pct" if key == "score" else key
+            out[name] = _candidate_view(item)
+        return out
+    if isinstance(value, list):
+        return [_candidate_view(item) for item in value]
+    return value
+
+
 def _report_dict(report: FeedbackReport) -> dict:
     content = report.content if isinstance(report.content, dict) else {}
     score = overall_score_from_content(content)
     return {
         "id": str(report.id),
         "session_id": str(report.session_id),
-        "content": content,
+        "content": _candidate_view(content),
         "overall_score": score,
         "performance_level": performance_level_from_score(score),
         "questions_attempted": len(content.get("question_assessments") or []),

@@ -2,6 +2,7 @@
 
 Used as the reliable base for final reports (and as a fallback when the LLM
 feedback agent is unavailable). Only submitted answers are assessed.
+This builder never reads session.hire_signal or any admin verdict field.
 """
 
 from __future__ import annotations
