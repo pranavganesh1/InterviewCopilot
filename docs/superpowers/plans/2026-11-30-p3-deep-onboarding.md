@@ -45,8 +45,8 @@
 - `def next_question_target(run: DeepDiveRun) -> tuple[DeepDiveItem | None, Facet | None]` (pure): first `active`/`pending` item, first facet in `FACET_ORDER` that's missing and not asked; at most **2 facets asked per item** before moving on (keeps it light); item becomes `done` when ≥1 facet filled and either 2 asked or none missing.
 - Store (Mongo `deep_dive_runs`, index `(user_id, status)`): `async def get_active(mongo_db, user_id) -> DeepDiveRun | None`, `async def save(mongo_db, run) -> None`, `async def supersede_active(mongo_db, user_id) -> None`, `async def mark_prompt_dismissed(mongo_db, user_id) -> None`, `async def prompt_state(mongo_db, user_id) -> Literal["show","hidden"]` (show when there's no completed/skipped run for the latest resume and not dismissed for that resume).
 
-- [ ] **Step 1: Failing tests:** `test_build_plan_picks_projects_and_roles_most_recent_first`, `test_build_plan_caps_at_6`, `test_build_plan_missing_facets_from_details`, `test_build_plan_general_mode_when_no_items`, `test_next_target_two_facets_per_item_then_moves_on`, `test_next_target_none_when_all_done`, `test_store_roundtrip`, `test_supersede_active`, `test_prompt_state_show_then_hidden_after_dismiss`, `test_prompt_state_shows_again_after_new_resume`.
-- [ ] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): plan builder and run store`.
+- [x] **Step 1: Failing tests:** `test_build_plan_picks_projects_and_roles_most_recent_first`, `test_build_plan_caps_at_6`, `test_build_plan_missing_facets_from_details`, `test_build_plan_general_mode_when_no_items`, `test_next_target_two_facets_per_item_then_moves_on`, `test_next_target_none_when_all_done`, `test_store_roundtrip`, `test_supersede_active`, `test_prompt_state_show_then_hidden_after_dismiss`, `test_prompt_state_shows_again_after_new_resume`.
+- [x] **Step 2:** FAIL → implement → PASS → commit `feat(deep-dive): plan builder and run store`.
 
 ### Task 2: Deep-dive turn — question generation via onboarding agent + deterministic control
 

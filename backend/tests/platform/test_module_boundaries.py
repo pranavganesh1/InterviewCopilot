@@ -31,6 +31,7 @@ NEW_MODULES = [
     "app/llm/safety",
     "app/admin",
     "app/admin/insights",
+    "app/onboarding/deep_dive",
 ]
 
 
