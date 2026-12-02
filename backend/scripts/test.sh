@@ -20,7 +20,9 @@ fi
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-180}"
 KEEP_INFRA="${KEEP_INFRA:-0}"
 USE_TESTCONTAINERS="${USE_TESTCONTAINERS:-0}"
-TEST_DB="interviewcopilot_test"
+# Task-specific DBs are opt-in; the default stays the shared interviewcopilot_test.
+TEST_DB="${IC_TEST_DB:-interviewcopilot_test}"
+TEST_MONGO_DB="${IC_TEST_MONGO_DB:-interviewcopilot_test}"
 
 STARTED_SERVICES=()
 EPHEMERAL_IDS=()
@@ -144,7 +146,7 @@ else
     start_compose_infra
 fi
 
-export MONGO_DB="$TEST_DB"
+export MONGO_DB="$TEST_MONGO_DB"
 echo "test.sh: applying migrations to $TEST_DB"
 (cd "$ROOT/backend" && uv run alembic upgrade head)
 

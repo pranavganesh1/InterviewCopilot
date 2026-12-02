@@ -38,6 +38,15 @@ def test_preflight_message_without_services_stays_silent():
     assert exits == []
 
 
+def test_task_db_env_overrides_are_honored():
+    task_db = "interviewcopilot_test_task4"
+    assert conftest.resolve_database_url("", task_db).endswith(f"/{task_db}")
+    assert conftest.resolve_mongo_db("interviewcopilot", task_db) == task_db
+    # The application DB must never be selected, even via an override.
+    assert conftest.resolve_database_url("", "interviewcopilot").endswith("/interviewcopilot_test")
+    assert conftest.resolve_mongo_db("", "interviewcopilot") == "interviewcopilot_test"
+
+
 def test_tcp_reachable_is_bounded_by_timeout(monkeypatch):
     seen: list[float] = []
 

@@ -20,6 +20,7 @@ SECRETS = {
     "POSTGRES_PASSWORD": "pg-password-value-only-in-env-fff",
     "DATABASE_URL": "postgresql+asyncpg://interview:pg-password-value-only-in-env-fff@localhost:5433/interviewcopilot",
     "MONGO_URL": "mongodb://user:mongo-secret-value-only-in-env-ggg@localhost:27018",
+    "GROQ_API_KEY": "gsk-value-only-in-env-hhh",
     "S3_ACCESS_KEY": "access-value-only-in-env-iii",
     "NATS_URL": "nats://localhost:4222",
 }
@@ -60,12 +61,19 @@ def test_doctor_reports_missing_keys_without_values():
 
 
 def test_secret_values_cover_all_key_suffixes():
-    env = {**SECRETS, "RANDOM_SERVICE_KEY": "opaque-token-value-jjj"}
+    env = {
+        **SECRETS,
+        "RANDOM_SERVICE_KEY": "opaque-token-value-jjj",
+        "ACCESS_TOKEN": "opaque-token-value-kkk",
+    }
 
     values = secret_values(env)
 
     assert "opaque-token-value-jjj" in values
+    assert "opaque-token-value-kkk" in values, "every *_TOKEN value must be redacted"
     assert SECRETS["DATABASE_URL"] in values
-    redacted = redact_secrets("db=" + SECRETS["DATABASE_URL"], env)
+    payload = "db=" + SECRETS["DATABASE_URL"] + " token=opaque-token-value-kkk"
+    redacted = redact_secrets(payload, env)
     assert SECRETS["DATABASE_URL"] not in redacted
     assert SECRETS["POSTGRES_PASSWORD"] not in redacted
+    assert "opaque-token-value-kkk" not in redacted

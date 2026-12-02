@@ -23,8 +23,8 @@ from pathlib import Path
 
 REDACTED = "<redacted>"
 
-# Keys whose values must never reach stdout/stderr, plus every *_KEY, *_SECRET,
-# *_PASSWORD and *_URL key discovered at runtime.
+# Keys whose values must never reach stdout/stderr, plus every *_KEY, *_TOKEN,
+# *_SECRET, *_PASSWORD and *_URL key discovered at runtime.
 SECRET_ENV_NAMES = frozenset(
     {
         "JWT_SECRET",
@@ -38,7 +38,7 @@ SECRET_ENV_NAMES = frozenset(
         "MONGO_URL",
     }
 )
-_REDACT_SUFFIXES = ("_KEY", "_SECRET", "_PASSWORD", "_URL")
+_REDACT_SUFFIXES = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_URL")
 
 REQUIRED_ENV_KEYS = (
     "DATABASE_URL",
@@ -54,6 +54,9 @@ OPTIONAL_ENV_KEYS = (
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "S3_ACCESS_KEY",
+    "GROQ_API_KEY",
+    "GEMINI_API_KEY",
+    "NVIDIA_NIM_API_KEY",
 )
 
 SERVICE_PORTS = {"postgres": 5433, "mongo": 27018, "nats": 4222, "qdrant": 6333}
