@@ -46,6 +46,7 @@ NEW_MODULES = [
     "app/interview/revision/scheduler",
     "app/privacy",
     "app/llm_access",
+    "app/websearch",
 ]
 
 
