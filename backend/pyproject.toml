@@ -41,6 +41,7 @@ dev = [
     "pre-commit>=4.0",
     "mongomock-motor>=0.0.35",
     "pyyaml>=6.0.3",
+    "opentelemetry-sdk>=1.27",
 ]
 
 [tool.pytest.ini_options]

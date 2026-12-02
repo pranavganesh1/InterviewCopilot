@@ -852,6 +852,7 @@ otel = [
 [package.dev-dependencies]
 dev = [
     { name = "mongomock-motor" },
+    { name = "opentelemetry-sdk" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -890,6 +891,7 @@ provides-extras = ["otel"]
 [package.metadata.requires-dev]
 dev = [
     { name = "mongomock-motor", specifier = ">=0.0.35" },
+    { name = "opentelemetry-sdk", specifier = ">=1.27" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.25" },

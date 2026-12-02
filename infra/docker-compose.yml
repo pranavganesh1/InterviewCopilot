@@ -45,7 +45,7 @@ services:
     image: chrislusf/seaweedfs@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-master.volumeSizeLimitMB=1024", "-volume.max=0", "-ip=seaweedfs"]
     ports:
-      - "9000:8333"
+      - "${S3_HOST_PORT:-9000}:8333"
       - "9333:9333"
     volumes:
       - seaweedfs_data:/data
@@ -117,7 +117,7 @@ services:
       NATS_URL: nats://nats:4222
       LITELLM_URL: http://litellm:4000
       QDRANT_URL: http://qdrant:6333
-      # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
+      # SeaweedFS S3 listens on 8333 in-network; host maps ${S3_HOST_PORT:-9000}→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/v1/auth/google/callback}
@@ -173,7 +173,7 @@ services:
       OR_SITE_URL: ${OR_SITE_URL:-}
       OR_APP_NAME: ${OR_APP_NAME:-}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
-      # SeaweedFS S3 listens on 8333 in-network; host maps 9000→8333.
+      # SeaweedFS S3 listens on 8333 in-network; host maps ${S3_HOST_PORT:-9000}→8333.
       S3_ENDPOINT_URL: http://seaweedfs:8333
       JWT_SECRET: ${JWT_SECRET}
       FEEDBACK_CATCH_UP_INTERVAL_SECONDS: ${FEEDBACK_CATCH_UP_INTERVAL_SECONDS:-300}
@@ -196,7 +196,7 @@ services:
     restart: "no"
     entrypoint: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://interview:interview@postgres:5432/interviewcopilot
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-interview}:${POSTGRES_PASSWORD:-interview}@postgres:5432/${POSTGRES_DB:-interviewcopilot}
     depends_on:
       postgres:
         condition: service_healthy

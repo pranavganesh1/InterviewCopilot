@@ -165,6 +165,7 @@ export interface QuestionAssessment {
   time_complexity?: string;
   space_complexity?: string;
   score?: number | null;
+  coverage_pct?: number | null;
   /** false when coding answer was reviewed statically (never run). */
   executed?: boolean | null;
   review_label?: string;
@@ -211,4 +212,10 @@ export interface Report {
   questions_attempted?: number;
   max_turns?: number;
   created_at: string;
+  habits?: {
+    pattern: string;
+    occurrences: number;
+    opportunities: number;
+    rate: number;
+  }[];
 }

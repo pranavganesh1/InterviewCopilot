@@ -85,10 +85,12 @@ export async function api<T>(
   if (!res.ok) {
     let detail: unknown = res.statusText;
     let topLevelCode: string | undefined;
+    let topLevelRetryAfter: number | undefined;
     try {
       const body = await res.json();
       detail = body.detail ?? detail;
       if (typeof body.code === "string") topLevelCode = body.code;
+      if (typeof body.retry_after === "number") topLevelRetryAfter = body.retry_after;
     } catch {
       /* keep statusText */
     }
@@ -116,9 +118,13 @@ export async function api<T>(
             : undefined,
       });
     }
+    // A bare string detail (e.g. {"detail": "turn_retryable", "retry_after": 5})
+    // is itself the machine-readable code when no top-level code is sent.
+    const stringCode = typeof detail === "string" ? detail : undefined;
     throw new ApiError(res.status, typeof detail === "string" ? detail : res.statusText, {
-      code: topLevelCode,
+      code: topLevelCode ?? stringCode,
       causeCode: topLevelCode,
+      retryAfterSeconds: topLevelRetryAfter,
     });
   }
   if (res.status === 204 || res.headers.get("content-length") === "0") {

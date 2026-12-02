@@ -167,7 +167,7 @@ docker compose --env-file ../.env -f docker-compose.yml up -d --build
 | **LiteLLM Gateway** | `http://localhost:4000` | OpenAI-compatible proxy routing LLM calls |
 | **PostgreSQL** | `localhost:5433` | Host-mapped port (avoids Windows 5432 conflict) |
 | **MongoDB** | `localhost:27018` | Host-mapped port (avoids Windows 27017 conflict) |
-| **SeaweedFS S3** | `http://localhost:9000` | S3 API endpoint for resume storage |
+| **SeaweedFS S3** | `http://localhost:9000` | S3 API endpoint for resume storage (`S3_HOST_PORT` / `S3_ENDPOINT_URL` in `.env` move it if 9000 is taken) |
 | **NATS Monitor** | `http://localhost:8222` | NATS JetStream monitoring UI |
 
 ---

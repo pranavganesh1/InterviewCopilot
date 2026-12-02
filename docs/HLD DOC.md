@@ -75,7 +75,7 @@ breaking the product.
 | **AI** | LiteLLM proxy, OpenRouter, or a local OpenAI-compatible server. `LLM_MODE=mock` keeps tests and smoke off the network |
 | **Auth** | Google OAuth 2.0 + backend-issued JWT in HttpOnly cookies |
 | **Deployment** | 8 containers orchestrated by Docker Compose; Nginx serves the SPA and proxies `/api` |
-| **Tests** | 830 backend pytest tests passed (1 skipped), 133 Playwright end-to-end tests. `make counts` reprints the live totals |
+| **Tests** | Pytest backend suite and Playwright end-to-end browser tests. `make counts` prints the live totals |
 
 The design deliberately keeps **policy in code, judgement in models**. The LLM proposes questions
 and evaluations; deterministic services enforce turn caps, deadlines, guided-mode locks, duplicate

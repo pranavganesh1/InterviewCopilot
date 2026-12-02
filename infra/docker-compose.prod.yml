@@ -10,7 +10,7 @@
 # required through ${VAR:?...}: Compose refuses to render a config with a
 # missing value, so no dev default credential can leak into this profile.
 # Only the frontend publishes a host port; Postgres, Mongo, NATS, LiteLLM,
-# SeaweedFS and the backend stay on the internal Compose network.
+# SeaweedFS, Qdrant and the backend stay on the internal Compose network.
 # Kubernetes manifests are not shipped in this repository (see README.md).
 
 x-prod-logging: &prod-logging
@@ -60,6 +60,15 @@ services:
     deploy:
       resources:
         limits: *small-limits
+
+  qdrant:
+    # Vector store for concept retrieval: internal network only in prod.
+    ports: !reset []
+    restart: unless-stopped
+    logging: *prod-logging
+    deploy:
+      resources:
+        limits: *medium-limits
 
   nats:
     # nats:2 is scratch-based; no in-container shell/probe is possible. Its

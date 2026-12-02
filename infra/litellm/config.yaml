@@ -30,14 +30,6 @@ model_list:
     litellm_params:
       model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
-  - model_name: interview-chat-openrouter
-    litellm_params:
-      model: openrouter/meta-llama/llama-3.3-70b-instruct
-      api_key: os.environ/OPENROUTER_API_KEY
-  - model_name: structured-json-openrouter
-    litellm_params:
-      model: openrouter/meta-llama/llama-3.3-70b-instruct
-      api_key: os.environ/OPENROUTER_API_KEY
   - model_name: interview-chat-local
     litellm_params:
       model: openai/llama3.1:8b

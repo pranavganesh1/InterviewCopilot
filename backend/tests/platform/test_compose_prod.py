@@ -134,6 +134,7 @@ def test_prod_compose_does_not_publish_database_ports() -> None:
         "seaweedfs",
         "nats",
         "litellm",
+        "qdrant",
         "backend-api",
         "backend-worker",
         "migrate",
