@@ -126,6 +126,15 @@ async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)
     return resolved.user if resolved is not None else None
 
 
+async def get_optional_user(request: Request, db: AsyncSession = Depends(get_db)) -> User | None:
+    """Resolve the access cookie without raising — used by idempotent logout.
+
+    CSRF middleware (Task 8) can depend on this without changing the auth
+    surface: it sees the same verification rules as ``get_current_user``.
+    """
+    return await _user_from_access_cookie(request, db)
+
+
 async def require_admin(user: User = Depends(get_current_user)) -> User:
     """403 unless the signed-in email is in ADMIN_EMAILS (M11 admin portal)."""
     allowed = get_settings().admin_email_set
