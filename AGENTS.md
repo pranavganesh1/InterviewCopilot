@@ -37,3 +37,8 @@ Implementation plans in `docs/superpowers/plans/` are built by **at most two sub
 - Fix bugs at the root cause. No workarounds, no symptom patches.
 - Follow the module rules: public APIs only, module READMEs, the module-boundary test.
 - Provider keys never come from `.env` (see the 2026-12-02 providers spec).
+- The dev API hot-reloads code from the main working tree. When a builder adds or changes a
+  migration, it applies it to the dev database in the same step as the model change, from the host
+  (the `migrate` container uses baked-in code):
+  `cd backend && set -a && . ../.env && set +a && DATABASE_URL="postgresql+asyncpg://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5433/$POSTGRES_DB" uv run alembic upgrade head`.
+  Otherwise live requests fail with "column ... does not exist".
