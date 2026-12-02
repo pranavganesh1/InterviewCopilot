@@ -3,6 +3,8 @@
 No database, settings or HTTP imports: every input arrives as an argument.
 """
 
+from app.providers import ProviderId, get_provider
+
 from .contracts import (
     AccessDecision,
     AccessProfile,
@@ -28,6 +30,23 @@ def decide_access(profile: AccessProfile, *, free_onboarding: bool) -> AccessDec
         onboarding_uses_admin_keys=profile.is_admin
         or (not blocked and (free_onboarding or allowed)),
     )
+
+
+# Preference when a default order is built from a user's keys: the order existing
+# credentials were migrated in, then the local server last.
+_DEFAULT_PREFERENCE = ("gemini", "openrouter", "nim", "groq", "local")
+
+
+def _default_order(user_keys: dict[str, KeyMaterial]) -> list[OrderEntry]:
+    """One entry per usable key of the user, using the provider's catalog default model."""
+    entries: list[OrderEntry] = []
+    for provider in _DEFAULT_PREFERENCE:
+        if not _usable(provider, user_keys.get(provider)):
+            continue
+        alias = get_provider(provider).default_alias
+        model = alias.split("/", 1)[1] if "/" in alias else alias
+        entries.append(OrderEntry(provider=ProviderId(provider), model=model))
+    return entries
 
 
 def litellm_model(provider: str, model: str) -> str:
@@ -101,6 +120,11 @@ def select_entries(
     # only where admin keys are allowed.
     order = user_order or admin_order
     resolved = _walk(order, user_keys, admin_keys, use_admin_keys=use_admin)
+    if not resolved and not user_order:
+        # A usable key of their own must never be a dead end because no order exists (or
+        # the admin order names other providers): serve the user's key with the
+        # catalog's default model for it.
+        resolved = _walk(_default_order(user_keys), user_keys, {}, use_admin_keys=False)
     if not resolved and user_order and use_admin and purpose == "onboarding":
         # Own order has nothing usable: onboarding falls back to the admin default order.
         resolved = _walk(admin_order, user_keys, admin_keys, use_admin_keys=True)

@@ -57,6 +57,12 @@ def reset_catch_up_failures() -> None:
     _catch_up_failures.clear()
 
 
+def _is_foreign_database(event: dict) -> bool:
+    """Jobs published by another environment (e.g. pytest) must not touch this database."""
+    publisher_db = event.get("database")
+    return bool(publisher_db) and publisher_db != _worker_database_name()
+
+
 async def process_event(data: bytes, *, num_delivered: int = 1) -> dict:
     event = json.loads(data)
     session_id = event.get("session_id")
@@ -274,6 +280,9 @@ async def process_authoring_event(data: bytes) -> dict:
     track_id = event.get("track_id")
     if not track_id:
         raise PermanentFeedbackError("authoring job missing track_id")
+    if _is_foreign_database(event):
+        log.warning("authoring_job_foreign_database", track_id=str(track_id))
+        return {"skipped": True, "reason": "foreign_database"}
     async with SessionFactory() as db:
         from app.services.track_service import author_brief_for_track
 
@@ -304,6 +313,9 @@ async def process_graph_backfill_event(data: bytes) -> str:
     track_id = event.get("track_id")
     if not track_id:
         raise PermanentFeedbackError("graph backfill missing track_id")
+    if _is_foreign_database(event):
+        log.warning("graph_backfill_foreign_database", track_id=str(track_id))
+        return "skipped"
     async with SessionFactory() as db:
         from app.interview.concept_graph import backfill_one
 

@@ -45,12 +45,15 @@ def published(monkeypatch):
 
     async def authoring(track_id, user_id):
         calls["authoring"].append(str(track_id))
+        return True
 
     async def backfill(track_id):
         calls["backfill"].append(str(track_id))
+        return True
 
     async def feedback(session_id, track_id, user_id, nc=None):
         calls["feedback"].append(str(session_id))
+        return True
 
     monkeypatch.setattr("app.services.events.publish_track_authoring_job", authoring)
     monkeypatch.setattr("app.services.events.publish_graph_backfill", backfill)
@@ -311,3 +314,161 @@ async def test_requeue_resumes_briefs_graphs_and_reports(published):
         assert (await db.execute(select(FeedbackReport.status))).scalar_one() == "pending"
     # Idempotent: nothing is left to queue.
     assert await requeue_needs_key(user.id) == 0
+
+
+async def _own_gemini_key(user_id) -> None:
+    from app.providers import ProviderCredential, upsert_credential
+
+    async with SessionFactory() as db:
+        await upsert_credential(
+            db,
+            credential=ProviderCredential(provider="gemini", api_key=GEMINI_KEY),
+            user_id=user_id,
+        )
+
+
+async def test_concurrent_requeues_publish_each_job_once(published):
+    import asyncio
+
+    user = await _user()
+    tracks = [await _track(user.id, brief_status="needs_key") for _ in range(3)]
+    await _own_gemini_key(user.id)  # no order needed: the key resolves with its default model
+    counts = await asyncio.gather(*(requeue_needs_key(user.id) for _ in range(3)))
+    assert sum(counts) == 3
+    assert sorted(published["authoring"]) == sorted(str(t.id) for t in tracks)
+
+
+async def test_failed_publish_returns_the_job_to_needs_key(monkeypatch, published):
+    user = await _user()
+    brief = await _track(user.id, brief_status="needs_key")
+    graph = await _track(user.id, brief_status="ready", graph_status="needs_key")
+    await _own_gemini_key(user.id)
+
+    async def down(*args, **kwargs):
+        return False
+
+    monkeypatch.setattr("app.services.events.publish_track_authoring_job", down)
+    monkeypatch.setattr("app.services.events.publish_graph_backfill", down)
+    assert await requeue_needs_key(user.id) == 0
+    assert (await _reload(brief.id)).brief_status == "needs_key"
+    assert (await _reload(graph.id)).graph_status == "needs_key"
+    # NATS is back: the very next trigger resumes them.
+    monkeypatch.setattr(
+        "app.services.events.publish_track_authoring_job",
+        lambda *a, **k: _true(),
+    )
+    monkeypatch.setattr("app.services.events.publish_graph_backfill", lambda *a, **k: _true())
+    assert await requeue_needs_key(user.id) == 2
+    assert (await _reload(brief.id)).brief_status == "authoring"
+    assert (await _reload(graph.id)).graph_status == "queued"
+
+
+async def _true():
+    return True
+
+
+async def test_failed_feedback_publish_returns_the_report_to_needs_key(monkeypatch):
+    session_id = await _make_completed_strict_session()
+    async with SessionFactory() as db:
+        await feedback_service.process_session_feedback(db, session_id)
+        report = (await db.execute(select(FeedbackReport))).scalar_one()
+        user_id = report.user_id
+    await _own_gemini_key(user_id)
+
+    async def down(*args, **kwargs):
+        return False
+
+    monkeypatch.setattr("app.services.events.publish_feedback_job", down)
+    assert await requeue_needs_key(user_id) == 0
+    async with SessionFactory() as db:
+        assert (await db.execute(select(FeedbackReport.status))).scalar_one() == "needs_key"
+
+
+async def test_requeue_without_a_user_resumes_every_owner_who_resolves(published):
+    paid = await _user(paid=True)
+    unpaid = await _user()
+    stalled_paid = await _track(paid.id, brief_status="needs_key")
+    stalled_unpaid = await _track(unpaid.id, brief_status="needs_key")
+    from app.providers import ProviderCredential, upsert_credential
+
+    async with SessionFactory() as db:
+        await upsert_credential(
+            db, credential=ProviderCredential(provider="gemini", api_key=GEMINI_KEY), user_id=None
+        )
+    await save_order(None, [OrderEntry(provider="gemini", model="gemini-flash-latest")])
+    assert await requeue_needs_key() == 1
+    assert published["authoring"] == [str(stalled_paid.id)]
+    assert (await _reload(stalled_unpaid.id)).brief_status == "needs_key"
+
+
+async def test_authoring_and_backfill_jobs_from_another_database_are_skipped():
+    user = await _user()
+    track = await _track(user.id, brief_status="authoring", graph_status="queued")
+    foreign = json.dumps({"track_id": str(track.id), "database": "some_other_db"}).encode()
+    assert await feedback_worker.process_authoring_event(foreign) == {
+        "skipped": True,
+        "reason": "foreign_database",
+    }
+    assert await feedback_worker.process_graph_backfill_event(foreign) == "skipped"
+    fresh = await _reload(track.id)
+    assert (fresh.brief_status, fresh.graph_status) == ("authoring", "queued")
+
+
+async def test_a_users_rejected_key_opens_no_admin_incident():
+    from app.gateway.llm import LLMCause, LLMGatewayError
+    from app.resilience.incidents import list_incidents, record
+
+    before = len(await list_incidents(module="needs_key_test_user"))
+    user_error = LLMGatewayError("HTTP 401", cause=LLMCause.auth_failed, key_source="user")
+    admin_error = LLMGatewayError("HTTP 401", cause=LLMCause.auth_failed, key_source="admin")
+    await record(
+        "BRIEF_AUTHORING",
+        "needs_key_test_user",
+        "auth",
+        entity=None,
+        error=user_error,
+        exhausted=True,
+    )
+    assert len(await list_incidents(module="needs_key_test_user")) == before
+    await record(
+        "BRIEF_AUTHORING",
+        "needs_key_test_user",
+        "auth",
+        entity=None,
+        error=admin_error,
+        exhausted=True,
+    )
+    assert len(await list_incidents(module="needs_key_test_user")) == before + 1
+
+
+async def test_gateway_marks_whose_key_failed(monkeypatch):
+    from app.gateway import llm as gateway_llm
+    from app.gateway.llm import LLMCause, LLMGatewayError, chat_completion
+    from app.llm_access import SYSTEM
+    from tests.llm_stub import entry, stub_resolved_chain
+
+    stub_resolved_chain(monkeypatch, entry("gemini", "g", key="BAD", source="user"))
+
+    async def rejected(client, **kwargs):
+        raise LLMGatewayError("401", cause=LLMCause.auth_failed, status_code=401)
+
+    monkeypatch.setattr(gateway_llm, "_chat_once", rejected)
+    with pytest.raises(LLMGatewayError) as exc:
+        await chat_completion(
+            None, model="interview-chat", messages=[], user_id=SYSTEM, max_attempts=1
+        )
+    assert exc.value.key_source == "user"
+
+
+async def test_user_with_a_key_and_no_order_resolves_with_the_default_model(published):
+    from app.llm_access import resolve_chain
+
+    user = await _user()
+    stalled = await _track(user.id, brief_status="needs_key")
+    await _own_gemini_key(user.id)
+    chain = await resolve_chain(user.id)
+    assert [(e.provider, e.litellm_model, e.source) for e in chain] == [
+        ("gemini", "gemini/gemini-flash-latest", "user")
+    ]
+    assert await requeue_needs_key(user.id) == 1
+    assert published["authoring"] == [str(stalled.id)]

@@ -34,8 +34,10 @@ async def _open_nats():
     )
 
 
-async def publish_track_authoring_job(track_id, user_id) -> None:
-    """Queue async brief authoring for a freshly created track (M11)."""
+async def publish_track_authoring_job(track_id, user_id) -> bool:
+    """Queue async brief authoring for a freshly created track (M11).
+
+    Returns whether the job was published (callers that must not strand work check it)."""
     event = {
         "event_id": str(uuid.uuid4()),
         "event_type": "track.brief.authoring_requested",
@@ -44,8 +46,10 @@ async def publish_track_authoring_job(track_id, user_id) -> None:
         "track_id": str(track_id),
         "user_id": str(user_id),
         "occurred_at": datetime.now(UTC).isoformat(),
+        # Workers skip jobs published by another environment (e.g. a test run).
+        "database": get_settings().database_url.rsplit("/", 1)[-1],
     }
-    await _publish_job(
+    return await _publish_job(
         subject=AUTHORING_SUBJECT,
         stream=AUTHORING_STREAM,
         body=json.dumps(event).encode(),
@@ -55,15 +59,16 @@ async def publish_track_authoring_job(track_id, user_id) -> None:
     )
 
 
-async def publish_graph_backfill(track_id) -> None:
-    """Queue concept-graph authoring for one existing track."""
+async def publish_graph_backfill(track_id) -> bool:
+    """Queue concept-graph authoring for one existing track; returns whether it was published."""
     event = {
         "event_id": str(uuid.uuid4()),
         "event_type": "tracks.graph_backfill",
         "track_id": str(track_id),
         "occurred_at": datetime.now(UTC).isoformat(),
+        "database": get_settings().database_url.rsplit("/", 1)[-1],
     }
-    await _publish_job(
+    return await _publish_job(
         subject=GRAPH_BACKFILL_SUBJECT,
         stream=GRAPH_BACKFILL_STREAM,
         body=json.dumps(event).encode(),
@@ -88,7 +93,7 @@ async def connect_nats(*, required: bool = False):
         return None
 
 
-async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> None:
+async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> bool:
     """Publish a feedback job event. Never raises: a failed dispatch must not
     fail the interview — the worker's catch-up scan heals any gap.
 
@@ -119,7 +124,7 @@ async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> None:
             session_id=str(session_id),
             job_id=event["job_id"],
         )
-        return
+        return False
 
     if nc is not None:
         try:
@@ -145,9 +150,10 @@ async def publish_feedback_job(session_id, track_id, user_id, nc=None) -> None:
                 job_id=event["job_id"],
                 error=str(exc),
             )
-        return
+            return False
+        return True
 
-    await _publish_job(
+    return await _publish_job(
         subject=FEEDBACK_SUBJECT,
         stream=FEEDBACK_STREAM,
         body=json.dumps(event).encode(),
@@ -171,8 +177,9 @@ async def _publish_job(
     log_event: str,
     fail_event: str,
     fields: dict,
-) -> None:
-    """Retry a JetStream publish. A final failure is logged and recorded, not raised."""
+) -> bool:
+    """Retry a JetStream publish. A final failure is logged and recorded, not raised;
+    the result says whether the job was published."""
     from app.resilience import Phase, run_phase
 
     held: dict = {"nc": None}
@@ -195,8 +202,10 @@ async def _publish_job(
 
     try:
         await run_phase(Phase.NATS_PUBLISH, _attempt, entity={"module": "events"})
+        return True
     except Exception as exc:
         log.error(fail_event, error=str(exc), **fields)
+        return False
     finally:
         nc = held["nc"]
         if nc is not None:

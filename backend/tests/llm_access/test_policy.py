@@ -294,3 +294,35 @@ def test_policy_module_is_pure():
             names = [node.module]
         for name in names:
             assert not name.startswith(forbidden), name
+
+
+def test_own_key_with_no_order_anywhere_gets_the_catalog_default_model():
+    out = _select(user_keys=_keys("gemini", "groq"), admin_keys=_keys("nim"))
+    assert [(e.provider, e.litellm_model, e.source) for e in out] == [
+        ("gemini", "gemini/gemini-flash-latest", "user"),
+        ("groq", "groq/openai/gpt-oss-120b", "user"),
+    ]
+
+
+def test_own_key_default_applies_when_the_admin_order_names_other_providers():
+    out = _select(
+        admin_order=_order("nim"),
+        user_keys=_keys("groq"),
+        admin_keys=_keys("nim"),
+    )
+    assert _pairs(out) == [("groq", "user")]
+    assert out[0].litellm_model == "groq/openai/gpt-oss-120b"
+
+
+def test_default_order_never_uses_admin_keys_and_respects_an_explicit_order():
+    assert _select(admin_keys=_keys("gemini")) == []
+    # An explicit personal order is honoured: no silent extras from other keys.
+    out = _select(user_order=_order("nim"), user_keys=_keys("groq"))
+    assert out == []
+
+
+def test_local_key_without_a_base_url_is_not_a_default_route():
+    out = _select(user_keys={"local": KeyMaterial(api_key="k", base_url=None)})
+    assert out == []
+    out = _select(user_keys={"local": KeyMaterial(base_url="http://h/v1")})
+    assert (out[0].litellm_model, out[0].api_base) == ("openai/llama3.1:8b", "http://h/v1")

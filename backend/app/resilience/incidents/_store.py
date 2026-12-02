@@ -57,6 +57,11 @@ def _status(exhausted: bool) -> str:
     return "exhausted" if exhausted else "open"
 
 
+def _is_user_key_rejection(error: BaseException) -> bool:
+    cause = getattr(getattr(error, "cause", None), "value", None)
+    return cause == "auth_failed" and getattr(error, "key_source", None) == "user"
+
+
 async def record(
     phase: str,
     module: str,
@@ -66,6 +71,10 @@ async def record(
     error: BaseException,
     exhausted: bool,
 ) -> None:
+    if _is_user_key_rejection(error):
+        # The user's own key was rejected: they fix it in Profile; it is not an
+        # operations incident for the admin.
+        return
     mongo_db = _db()
     await ensure_indexes(mongo_db)
     now = datetime.now(UTC)

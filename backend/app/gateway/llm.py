@@ -107,8 +107,12 @@ class LLMGatewayError(Exception):
         retry_after_seconds: float | None = None,
         model: str | None = None,
         provider_code: str | None = None,
+        key_source: str | None = None,
     ):
         super().__init__(message)
+        # "user" or "admin": whose key the failing route used (a user's rejected key is
+        # that user's problem, not an operations incident).
+        self.key_source = key_source
         self.cause = cause
         self.status_code = status_code
         self.retry_after_seconds = retry_after_seconds
@@ -482,6 +486,7 @@ async def _chat_completion_body(
                     count_budget=entry.source == "admin",
                 )
             except LLMGatewayError as exc:
+                exc.key_source = entry.source
                 last_error = exc
                 causes_seen.append(exc.cause.value)
                 cool = _cooldown_for_error(exc)
@@ -571,6 +576,7 @@ async def _chat_completion_body(
                 retry_after_seconds=err.retry_after_seconds or 20.0,
                 model=err.model,
                 provider_code=err.provider_code,
+                key_source=err.key_source,
             )
     log.warning(
         "llm_chain_exhausted",
