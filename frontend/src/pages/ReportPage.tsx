@@ -8,6 +8,7 @@ import {
   nextReportPollInterval,
 } from "../lib/feedbackStatus";
 import Badge from "../components/ui/Badge";
+import { GuidedSummaryPanel } from "../features/guided-summary";
 import DiagnosticSection from "../components/DiagnosticSection";
 import StartInterviewModal from "../components/StartInterviewModal";
 import { COVERAGE_TONE, LEVEL_TONE } from "../lib/status";
@@ -188,6 +189,8 @@ export default function ReportPage() {
           </Link>
         </div>
       </div>
+
+      {sessionId && <GuidedSummaryPanel sessionId={sessionId} />}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-line bg-surface p-4 text-center shadow-card sm:col-span-2 lg:col-span-1">

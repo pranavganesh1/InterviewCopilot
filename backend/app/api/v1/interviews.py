@@ -190,6 +190,30 @@ async def abort_session(
     return result
 
 
+@router.get("/sessions/{session_id}/summary")
+async def session_summary(
+    session_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Concept confidence for a completed guided explorative session."""
+    from app.interview.turn_engine import summary_for_session
+    from app.models.interview import InterviewSession
+
+    session = await db.get(InterviewSession, session_id)
+    available = (
+        session is not None
+        and session.user_id == user.id
+        and session.status == "completed"
+        and session.mode == "guided"
+        and session.engine == "explorative"
+    )
+    if not available:
+        raise HTTPException(status_code=404, detail="summary_unavailable")
+    summary = await summary_for_session(db, session)
+    return summary.model_dump(mode="json")
+
+
 @router.get("/sessions/{session_id}", response_model=SessionWithTurns)
 async def get_session(
     session_id: uuid.UUID,

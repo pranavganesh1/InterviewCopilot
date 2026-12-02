@@ -238,7 +238,7 @@
 
 **UI:** list of concepts with a horizontal bar per confidence (low = amber, medium = slate, high = emerald, reuse existing Tailwind tokens) and two short bullet lists. Copy: heading "Concept confidence", sub "Based on how clearly and specifically you explained each concept in this session."
 
-- [ ] Steps: failing tests (`test_summary_guided_ok`, `test_summary_strict_404`, `test_summary_legacy_404`, `test_summary_has_no_bar_fields`; Playwright `guided report shows confidence`, `strict report has no confidence section`) → implement → PASS → OpenAPI/api.gen → commit `feat(guided): end-of-session concept confidence summary`.
+- [x] Steps: failing tests (`test_summary_guided_ok`, `test_summary_strict_404`, `test_summary_legacy_404`, `test_summary_has_no_bar_fields`; Playwright `guided report shows confidence`, `strict report has no confidence section`) → implement → PASS → OpenAPI/api.gen → commit `feat(guided): end-of-session concept confidence summary`.
 
 ### Task 13: Admin insights — per-session interview intelligence
 
