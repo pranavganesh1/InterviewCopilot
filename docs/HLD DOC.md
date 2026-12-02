@@ -1420,8 +1420,11 @@ flowchart TB
     worker --> llm
 ```
 
+<<<<<<< HEAD
 Kubernetes manifests under `infra/k8s/base` carry the same settings, including `QDRANT_URL` and `OTEL_ENABLED` (default `false`). When tracing is on, the API exports OTLP spans for HTTP, `phase:<name>`, gateway calls, and NATS publish/consume. A one-shot migrate job applies Alembic before the API deployment rolls.
 
+=======
+>>>>>>> ensemble-interviewcopilot-interviewcopilot-hardening#rcckde-docs-truth-builder
 **One network, not three.** `infra/docker-compose.yml` declares no `networks:` key, so
 Compose places every service on the single default network it creates for the project.
 There is no edge/app/data segmentation in this repository: all containers can reach each
