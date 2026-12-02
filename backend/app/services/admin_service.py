@@ -13,6 +13,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.llm_access import get_access
 from app.models.feedback import FeedbackReport
 from app.models.interview import InterviewSession
 from app.models.track import Track
@@ -336,6 +337,7 @@ async def user_detail(
     user = await db.get(User, user_id)
     if user is None:
         return None
+    access = await get_access(user_id)
     tracks = (await db.execute(select(Track).where(Track.user_id == user_id))).scalars().all()
     sessions = (
         (
@@ -370,7 +372,16 @@ async def user_detail(
     c = cost_rows[0] if cost_rows else {"calls": 0, "tokens": 0, "estimated_cost_usd": 0}
     report_by_session = {str(r.session_id): r.content for r in reports}
     return {
-        "user": {"id": str(user.id), "email": user.email, "name": user.name},
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "name": user.name,
+            "is_admin": access.is_admin,
+            "is_paid": user.is_paid,
+            "onboarding_access": user.onboarding_access,
+            "may_use_admin_keys": access.may_use_admin_keys,
+            "onboarding_uses_admin_keys": access.onboarding_uses_admin_keys,
+        },
         "llm": {
             "calls": c.get("calls") or 0,
             "tokens": c.get("tokens") or 0,

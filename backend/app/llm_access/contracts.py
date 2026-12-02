@@ -76,6 +76,30 @@ class EmbeddingChoice(BaseModel):
     model: str
 
 
+# Embedding models the vector collections accept: 768 dimensions, matching
+# ``Settings.embedding_dim``. The admin UI offers only these.
+EMBEDDING_MODELS: tuple[EmbeddingChoice, ...] = (
+    EmbeddingChoice(provider=ProviderId.GEMINI, model="text-embedding-004"),
+    EmbeddingChoice(provider=ProviderId.LOCAL, model="nomic-embed-text"),
+)
+
+
+class OrderView(BaseModel):
+    """A user's model order plus the decided facts a client needs to render it."""
+
+    entries: list[OrderEntry]
+    uses_admin_default: bool  # no personal order: the admin default order's shape applies
+    can_use_admin: bool  # admin keys back this user's calls (admin or paid)
+    selectable_providers: list[ProviderId]  # providers this user may put in an order
+    has_usable_model: bool  # a default-purpose call would resolve right now
+
+
+class AdminOrderView(BaseModel):
+    entries: list[OrderEntry]
+    embedding: EmbeddingChoice
+    embedding_options: list[EmbeddingChoice]
+
+
 class KeyMaterial(BaseModel):
     """Stored credential for one (scope, provider). Never log or serialise."""
 

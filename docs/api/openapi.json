@@ -47,6 +47,61 @@
         "title": "ActiveRunView",
         "type": "object"
       },
+      "AdminOrderIn": {
+        "properties": {
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEntryIn"
+            },
+            "maxItems": 10,
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "AdminOrderIn",
+        "type": "object"
+      },
+      "AdminOrderView": {
+        "properties": {
+          "embedding": {
+            "$ref": "#/components/schemas/EmbeddingChoice"
+          },
+          "embedding_options": {
+            "items": {
+              "$ref": "#/components/schemas/EmbeddingChoice"
+            },
+            "title": "Embedding Options",
+            "type": "array"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries",
+          "embedding",
+          "embedding_options"
+        ],
+        "title": "AdminOrderView",
+        "type": "object"
+      },
       "AssistanceEvent": {
         "properties": {
           "assistance_event_id": {
@@ -313,6 +368,17 @@
       "CredentialOut": {
         "description": "Masked credential view \u2014 deliberately has no key/encrypted_key field.",
         "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -381,6 +447,18 @@
               }
             ],
             "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
           },
           "enabled": {
             "default": true,
@@ -473,6 +551,24 @@
           "discard_id"
         ],
         "title": "DuplicateResolveRequest",
+        "type": "object"
+      },
+      "EmbeddingChoice": {
+        "description": "The embedding model chosen on the admin order row.",
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderId"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "EmbeddingChoice",
         "type": "object"
       },
       "EnrichmentApplyRequest": {
@@ -778,6 +874,19 @@
         "title": "LLMCheckRequest",
         "type": "object"
       },
+      "LlmSettingsIO": {
+        "properties": {
+          "free_onboarding_enabled": {
+            "title": "Free Onboarding Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "free_onboarding_enabled"
+        ],
+        "title": "LlmSettingsIO",
+        "type": "object"
+      },
       "ManualItem": {
         "properties": {
           "category": {
@@ -962,6 +1071,110 @@
           "answered_count"
         ],
         "title": "OpenSessionRow",
+        "type": "object"
+      },
+      "OrderEntry": {
+        "description": "One row of a model order: a provider, a model id and an on/off switch.",
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderId"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "OrderEntry",
+        "type": "object"
+      },
+      "OrderEntryIn": {
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderId"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "OrderEntryIn",
+        "type": "object"
+      },
+      "OrderIn": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEntryIn"
+            },
+            "maxItems": 10,
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "OrderIn",
+        "type": "object"
+      },
+      "OrderView": {
+        "description": "A user's model order plus the decided facts a client needs to render it.",
+        "properties": {
+          "can_use_admin": {
+            "title": "Can Use Admin",
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "has_usable_model": {
+            "title": "Has Usable Model",
+            "type": "boolean"
+          },
+          "selectable_providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderId"
+            },
+            "title": "Selectable Providers",
+            "type": "array"
+          },
+          "uses_admin_default": {
+            "title": "Uses Admin Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "uses_admin_default",
+          "can_use_admin",
+          "selectable_providers",
+          "has_usable_model"
+        ],
+        "title": "OrderView",
         "type": "object"
       },
       "PathTurn": {
@@ -1187,6 +1400,17 @@
         "title": "ProfileUpdate",
         "type": "object"
       },
+      "ProviderId": {
+        "enum": [
+          "groq",
+          "gemini",
+          "openrouter",
+          "nim",
+          "local"
+        ],
+        "title": "ProviderId",
+        "type": "string"
+      },
       "ProviderStat": {
         "properties": {
           "alias": {
@@ -1228,6 +1452,40 @@
           "fallback_share"
         ],
         "title": "ProviderStat",
+        "type": "object"
+      },
+      "ProviderStatus": {
+        "description": "Outcome of a test-connection call. ``error`` is a class name only.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderId"
+          }
+        },
+        "required": [
+          "provider",
+          "ok"
+        ],
+        "title": "ProviderStatus",
         "type": "object"
       },
       "QualityPoint": {
@@ -1948,6 +2206,18 @@
             ],
             "title": "Api Key"
           },
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -2210,6 +2480,39 @@
           "evaluation"
         ],
         "title": "TurnResult",
+        "type": "object"
+      },
+      "UserAccessIn": {
+        "properties": {
+          "is_paid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Paid"
+          },
+          "onboarding_access": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "allowed",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Access"
+          }
+        },
+        "title": "UserAccessIn",
         "type": "object"
       },
       "ValidationError": {
@@ -2803,6 +3106,110 @@
         ]
       }
     },
+    "/api/v1/admin/providers/order": {
+      "get": {
+        "description": "The admin default model order and the embedding model (with the allowed options).",
+        "operationId": "get_admin_order_api_v1_admin_providers_order_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Admin Order",
+        "tags": [
+          "admin-providers"
+        ]
+      },
+      "put": {
+        "description": "Replace the admin default order. A changed embedding model reindexes the vectors.",
+        "operationId": "put_admin_order_api_v1_admin_providers_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Admin Order",
+        "tags": [
+          "admin-providers"
+        ]
+      }
+    },
+    "/api/v1/admin/providers/order/test": {
+      "post": {
+        "description": "Ping one admin-order entry on the admin keys.",
+        "operationId": "test_admin_order_entry_api_v1_admin_providers_order_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Admin Order Entry",
+        "tags": [
+          "admin-providers"
+        ]
+      }
+    },
     "/api/v1/admin/providers/users/{user_id}": {
       "get": {
         "operationId": "list_user_credentials_api_v1_admin_providers_users__user_id__get",
@@ -3102,6 +3509,67 @@
         ]
       }
     },
+    "/api/v1/admin/settings/llm": {
+      "get": {
+        "operationId": "get_llm_settings_api_v1_admin_settings_llm_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmSettingsIO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Llm Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      },
+      "put": {
+        "description": "Turn free onboarding on admin keys on or off (new users can try the product).",
+        "operationId": "put_llm_settings_api_v1_admin_settings_llm_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmSettingsIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmSettingsIO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Llm Settings",
+        "tags": [
+          "admin-settings"
+        ]
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "operationId": "users_api_v1_admin_users_get",
@@ -3204,6 +3672,56 @@
           }
         },
         "summary": "User Detail",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Mark a user paid and/or set their onboarding access. Admin accounts are 422.",
+        "operationId": "update_user_access_route_api_v1_admin_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update User Access Route",
         "tags": [
           "admin"
         ]
@@ -4246,6 +4764,110 @@
           }
         },
         "summary": "List My Credentials",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/providers/me/order": {
+      "get": {
+        "description": "The user's model order plus decided facts: which providers they may select, whether\nthe admin default applies, and whether a model is usable right now.",
+        "operationId": "get_my_order_api_v1_providers_me_order_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Order",
+        "tags": [
+          "providers"
+        ]
+      },
+      "put": {
+        "description": "Replace the user's model order; their stalled background jobs resume.",
+        "operationId": "put_my_order_api_v1_providers_me_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put My Order",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/providers/me/order/test": {
+      "post": {
+        "description": "Send a one-line prompt through the real resolution for this single entry.",
+        "operationId": "test_my_order_entry_api_v1_providers_me_order_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test My Order Entry",
         "tags": [
           "providers"
         ]

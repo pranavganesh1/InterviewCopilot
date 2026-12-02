@@ -34,7 +34,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.sqlalchemy import SessionFactory
 from app.gateway.llm import llm_model_used
-from app.llm_access import LlmNotConfigured
+from app.llm_access import LlmNotConfigured, resolve_chain
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
@@ -435,6 +435,14 @@ def _opening_from_question_bank(
     )
 
 
+async def _require_usable_model(user_id) -> None:
+    """Refuse to start when no model can answer: a 409 now, not a failure on the first turn."""
+    from app.gateway.mock import mock_mode_enabled
+
+    if not mock_mode_enabled("interview-chat"):
+        await resolve_chain(user_id)
+
+
 async def start_session(
     db: AsyncSession,
     user: User,
@@ -469,6 +477,7 @@ async def start_session(
     if mode == "guided" and not await guided_unlocked(db, track_id):
         raise PermissionError("guided_locked")
     persona_id = normalize_persona_id(persona_id)
+    await _require_usable_model(user.id)
 
     brief_content = track_brief["brief"]["content"]
     practice = practice_label_for(brief_content)

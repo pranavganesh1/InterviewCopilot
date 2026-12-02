@@ -10,6 +10,7 @@ from app.core.errors import AppError
 from app.core.security import IC_ACCESS_COOKIE, IC_REFRESH_COOKIE
 from app.db.sqlalchemy import get_db
 from app.limits import LimitScope, PolicyName, rate_limit
+from app.llm_access import get_access
 from app.models.user import User
 from app.security.contracts import InvalidRefreshToken, RefreshTokenReuse
 from app.security.csrf import new_csrf_token, set_csrf_cookie
@@ -206,6 +207,12 @@ async def me(
     data = profile_service.user_dict(user)
     allowed = get_settings().admin_email_set
     data["is_admin"] = user.email.lower() in allowed
+    # Decided here (spec 1.1): the client renders these and never re-derives the rules.
+    access = await get_access(user.id)
+    data["is_paid"] = access.is_paid
+    data["onboarding_access"] = access.onboarding_access
+    data["may_use_admin_keys"] = access.may_use_admin_keys
+    data["onboarding_uses_admin_keys"] = access.onboarding_uses_admin_keys
     mongo = getattr(request.app.state, "mongo_db", None)
     if mongo is not None:
         from app.services import conversation_store, onboarding_service

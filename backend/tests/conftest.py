@@ -105,6 +105,18 @@ from app.models.vault import VaultItem  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
+def _no_model_guard_on_start(monkeypatch):
+    """Starting an interview refuses when no model is usable (409). Most tests start
+    sessions with the interviewer stubbed and no provider keys, so the guard is off by
+    default; ``tests/llm_access/test_start_guard.py`` turns the real one back on."""
+
+    async def _usable(_user_id) -> None:
+        return None
+
+    monkeypatch.setattr("app.services.interview_service._require_usable_model", _usable)
+
+
+@pytest.fixture(autouse=True)
 def _noop_publish_feedback_job(monkeypatch):
     """Prevent ASGITransport tests from publishing real JetStream jobs.
 

@@ -7,6 +7,7 @@ gate the feature flag before authentication and require an admin account.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Any
 
@@ -15,15 +16,48 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin
 from app.api.v1 import providers as _common
+from app.api.v1.schemas.llm_access import AdminOrderIn, OrderEntryIn
 from app.core.errors import AppError
 from app.db.sqlalchemy import get_db
+from app.llm_access import (
+    SYSTEM,
+    AdminOrderView,
+    get_admin_order_view,
+    requeue_needs_key,
+    save_admin_order,
+)
 from app.models.user import User
+from app.providers import ProviderStatus
 
 router = APIRouter(
     prefix="/admin/providers",
     tags=["admin-providers"],
     dependencies=[Depends(_common.require_provider_feature), Depends(require_admin)],
 )
+
+
+@router.get("/order", response_model=AdminOrderView)
+async def get_admin_order():
+    """The admin default model order and the embedding model (with the allowed options)."""
+    return await get_admin_order_view()
+
+
+@router.put("/order", response_model=AdminOrderView)
+async def put_admin_order(body: AdminOrderIn):
+    """Replace the admin default order. A changed embedding model reindexes the vectors."""
+    view, embedding_changed = await save_admin_order(
+        [item.to_entry() for item in body.entries], body.embedding
+    )
+    _common.audit("admin_model_order_saved", entries=len(view.entries))
+    if embedding_changed:
+        _start_reindex()
+    return view
+
+
+@router.post("/order/test", response_model=ProviderStatus)
+async def test_admin_order_entry(body: OrderEntryIn):
+    """Ping one admin-order entry on the admin keys."""
+    return await _common.run_entry_test(SYSTEM, body.to_entry())
 
 
 @router.get("", response_model=_common.CredentialListOut)
@@ -43,17 +77,11 @@ async def upsert_global_credential(
     backend: Any = Depends(_common.get_provider_backend),
 ):
     provider_id = _common.validate_provider(backend, provider)
-    key = await _common.resolve_upsert_key(
-        backend, db, provider_id, body.api_key, None
-    )
-    credential = backend.ProviderCredential(
-        provider=provider_id,
-        api_key=key,
-        model_alias=body.model_alias,
-        enabled=body.enabled,
-    )
+    credential = await _common.build_credential(backend, db, provider_id, body, None)
     cred = await backend.upsert_credential(db, credential=credential, user_id=None)
     _common.audit("provider_key_upserted", provider=provider, scope="global", enabled=body.enabled)
+    # A new admin key may unblock stalled jobs of paid users (and admins).
+    await _requeue_everyone()
     return _common.credential_out(cred)
 
 
@@ -79,15 +107,7 @@ async def test_global_credential(
     probe: Any = Depends(_common.get_connection_probe),
 ):
     provider_id = _common.validate_provider(backend, provider)
-    if body.api_key:
-        key = _common.validate_key(backend, provider_id, body.api_key)
-    else:
-        key = await backend.load_secret(db, user_id=None, provider=provider_id)
-        if not key:
-            raise AppError(
-                code="credential_not_found", message="Credential not found", status_code=404
-            )
-    result = await probe(provider=provider, api_key=key)
+    result = await _common.run_probe(backend, db, probe, provider, provider_id, body, None)
     response = _common.connection_result(provider, result)
     _common.audit("provider_connection_tested", provider=provider, scope="global", ok=response.ok)
     return response
@@ -114,17 +134,10 @@ async def upsert_user_credential(
 ):
     await _require_known_user(db, user_id)
     provider_id = _common.validate_provider(backend, provider)
-    key = await _common.resolve_upsert_key(
-        backend, db, provider_id, body.api_key, user_id
-    )
-    credential = backend.ProviderCredential(
-        provider=provider_id,
-        api_key=key,
-        model_alias=body.model_alias,
-        enabled=body.enabled,
-    )
+    credential = await _common.build_credential(backend, db, provider_id, body, user_id)
     cred = await backend.upsert_credential(db, credential=credential, user_id=user_id)
     _common.audit("provider_key_upserted", provider=provider, scope="user_override")
+    await requeue_needs_key(user_id)
     return _common.credential_out(cred)
 
 
@@ -146,3 +159,31 @@ async def delete_user_credential(
 async def _require_known_user(db: AsyncSession, user_id: uuid.UUID) -> None:
     if await db.get(User, user_id) is None:
         raise AppError(code="user_not_found", message="User not found", status_code=404)
+
+
+async def _requeue_everyone() -> None:
+    """Resume stalled jobs of every owner who resolves a model now; never fails the save."""
+    try:
+        await requeue_needs_key()
+    except Exception as exc:  # noqa: BLE001 — the key is saved; the next admin save retries
+        _common.log.warning("needs_key_requeue_all_failed", error_class=type(exc).__name__)
+
+
+_reindex_tasks: set[asyncio.Task] = set()
+
+
+def _start_reindex() -> None:
+    """Re-embed every stored vector after the embedding model changed (background)."""
+
+    async def _run() -> None:
+        from app.retrieval import reindex_all
+
+        try:
+            stored = await reindex_all()
+            _common.log.info("embedding_reindex_done", module="providers", stored=stored)
+        except Exception as exc:  # noqa: BLE001 — logged; an admin can change the model again
+            _common.log.warning("embedding_reindex_failed", error_class=type(exc).__name__)
+
+    task = asyncio.get_running_loop().create_task(_run())
+    _reindex_tasks.add(task)
+    task.add_done_callback(_reindex_tasks.discard)

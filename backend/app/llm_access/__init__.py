@@ -11,20 +11,34 @@ from ._load import (
     save_order,
     set_app_setting,
     set_onboarding_access,
+)
+from ._manage import (
+    MAX_ORDER_ENTRIES,
+    get_admin_order_view,
+    get_free_onboarding,
+    get_user_order_view,
+    resolve_single,
+    save_admin_order,
+    save_user_order,
+    set_free_onboarding,
     set_paid,
+    update_user_access,
 )
 from ._policy import decide_access, litellm_model, select_entries
 from ._requeue import requeue_needs_key
 from .contracts import (
+    EMBEDDING_MODELS,
     SYSTEM,
     AccessDecision,
     AccessProfile,
+    AdminOrderView,
     AppSettingValue,
     EmbeddingChoice,
     KeyMaterial,
     LlmNotConfigured,
     OnboardingAccess,
     OrderEntry,
+    OrderView,
     Owner,
     OwnerRequired,
     Purpose,
@@ -34,6 +48,18 @@ from .contracts import (
 )
 
 __all__ = [
+    "update_user_access",
+    "set_free_onboarding",
+    "save_user_order",
+    "save_admin_order",
+    "resolve_single",
+    "get_user_order_view",
+    "get_free_onboarding",
+    "get_admin_order_view",
+    "OrderView",
+    "AdminOrderView",
+    "MAX_ORDER_ENTRIES",
+    "EMBEDDING_MODELS",
     "FREE_ONBOARDING_KEY",
     "AccessDecision",
     "AccessProfile",

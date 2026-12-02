@@ -5,7 +5,9 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_request_mongo, require_admin
+from app.api.v1.schemas.llm_access import UserAccessIn
 from app.db.sqlalchemy import get_db
+from app.llm_access import update_user_access
 from app.models.user import User
 from app.services import admin_service
 
@@ -48,6 +50,27 @@ async def users(
         return await admin_service.users_rollup(db, mongo, limit=limit, cursor=cursor)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Invalid cursor") from exc
+
+
+@router.patch("/users/{user_id}")
+async def update_user_access_route(
+    user_id: uuid.UUID,
+    body: UserAccessIn,
+    _admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    mongo: AsyncIOMotorDatabase = Depends(get_request_mongo),
+):
+    """Mark a user paid and/or set their onboarding access. Admin accounts are 422."""
+    access = await update_user_access(
+        user_id, is_paid=body.is_paid, onboarding_access=body.onboarding_access
+    )
+    if access is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    db.expire_all()
+    result = await admin_service.user_detail(db, mongo, user_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return result
 
 
 @router.get("/users/{user_id}")

@@ -191,6 +191,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/providers/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Order
+         * @description The admin default model order and the embedding model (with the allowed options).
+         */
+        get: operations["get_admin_order_api_v1_admin_providers_order_get"];
+        /**
+         * Put Admin Order
+         * @description Replace the admin default order. A changed embedding model reindexes the vectors.
+         */
+        put: operations["put_admin_order_api_v1_admin_providers_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/providers/order/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Admin Order Entry
+         * @description Ping one admin-order entry on the admin keys.
+         */
+        post: operations["test_admin_order_entry_api_v1_admin_providers_order_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/providers/users/{user_id}": {
         parameters: {
             query?: never;
@@ -261,6 +305,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Llm Settings */
+        get: operations["get_llm_settings_api_v1_admin_settings_llm_get"];
+        /**
+         * Put Llm Settings
+         * @description Turn free onboarding on admin keys on or off (new users can try the product).
+         */
+        put: operations["put_llm_settings_api_v1_admin_settings_llm_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -292,7 +357,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update User Access Route
+         * @description Mark a user paid and/or set their onboarding access. Admin accounts are 422.
+         */
+        patch: operations["update_user_access_route_api_v1_admin_users__user_id__patch"];
         trace?: never;
     };
     "/api/v1/auth/csrf": {
@@ -903,6 +972,51 @@ export interface paths {
         get: operations["list_my_credentials_api_v1_providers_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/me/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Order
+         * @description The user's model order plus decided facts: which providers they may select, whether
+         *     the admin default applies, and whether a model is usable right now.
+         */
+        get: operations["get_my_order_api_v1_providers_me_order_get"];
+        /**
+         * Put My Order
+         * @description Replace the user's model order; their stalled background jobs resume.
+         */
+        put: operations["put_my_order_api_v1_providers_me_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/me/order/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test My Order Entry
+         * @description Send a one-line prompt through the real resolution for this single entry.
+         */
+        post: operations["test_my_order_entry_api_v1_providers_me_order_test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1544,6 +1658,20 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
+        /** AdminOrderIn */
+        AdminOrderIn: {
+            embedding?: components["schemas"]["EmbeddingChoice"] | null;
+            /** Entries */
+            entries: components["schemas"]["OrderEntryIn"][];
+        };
+        /** AdminOrderView */
+        AdminOrderView: {
+            embedding: components["schemas"]["EmbeddingChoice"];
+            /** Embedding Options */
+            embedding_options: components["schemas"]["EmbeddingChoice"][];
+            /** Entries */
+            entries: components["schemas"]["OrderEntry"][];
+        };
         /** AssistanceEvent */
         AssistanceEvent: {
             /** Assistance Event Id */
@@ -1668,6 +1796,8 @@ export interface components {
          * @description Masked credential view — deliberately has no key/encrypted_key field.
          */
         CredentialOut: {
+            /** Base Url */
+            base_url?: string | null;
             /** Created At */
             created_at?: string | null;
             /**
@@ -1688,6 +1818,8 @@ export interface components {
         CredentialUpsertIn: {
             /** Api Key */
             api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
             /**
              * Enabled
              * @default true
@@ -1728,6 +1860,15 @@ export interface components {
              * @default true
              */
             merge_details: boolean;
+        };
+        /**
+         * EmbeddingChoice
+         * @description The embedding model chosen on the admin order row.
+         */
+        EmbeddingChoice: {
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderId"];
         };
         /** EnrichmentApplyRequest */
         EnrichmentApplyRequest: {
@@ -1852,6 +1993,11 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /** LlmSettingsIO */
+        LlmSettingsIO: {
+            /** Free Onboarding Enabled */
+            free_onboarding_enabled: boolean;
+        };
         /** ManualItem */
         ManualItem: {
             /** Category */
@@ -1927,6 +2073,52 @@ export interface components {
             /** Track Subject */
             track_subject: string;
         };
+        /**
+         * OrderEntry
+         * @description One row of a model order: a provider, a model id and an on/off switch.
+         */
+        OrderEntry: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderId"];
+        };
+        /** OrderEntryIn */
+        OrderEntryIn: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Model */
+            model: string;
+            provider: components["schemas"]["ProviderId"];
+        };
+        /** OrderIn */
+        OrderIn: {
+            /** Entries */
+            entries: components["schemas"]["OrderEntryIn"][];
+        };
+        /**
+         * OrderView
+         * @description A user's model order plus the decided facts a client needs to render it.
+         */
+        OrderView: {
+            /** Can Use Admin */
+            can_use_admin: boolean;
+            /** Entries */
+            entries: components["schemas"]["OrderEntry"][];
+            /** Has Usable Model */
+            has_usable_model: boolean;
+            /** Selectable Providers */
+            selectable_providers: components["schemas"]["ProviderId"][];
+            /** Uses Admin Default */
+            uses_admin_default: boolean;
+        };
         /** PathTurn */
         PathTurn: {
             /** Alias */
@@ -1990,6 +2182,11 @@ export interface components {
             /** Skills */
             skills?: string[] | null;
         };
+        /**
+         * ProviderId
+         * @enum {string}
+         */
+        ProviderId: "groq" | "gemini" | "openrouter" | "nim" | "local";
         /** ProviderStat */
         ProviderStat: {
             /** Alias */
@@ -2006,6 +2203,22 @@ export interface components {
             p50_ms: number;
             /** P95 Ms */
             p95_ms: number;
+        };
+        /**
+         * ProviderStatus
+         * @description Outcome of a test-connection call. ``error`` is a class name only.
+         */
+        ProviderStatus: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at?: string;
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok: boolean;
+            provider: components["schemas"]["ProviderId"];
         };
         /** QualityPoint */
         QualityPoint: {
@@ -2241,6 +2454,8 @@ export interface components {
         TestConnectionIn: {
             /** Api Key */
             api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
             /**
              * Enabled
              * @default true
@@ -2378,6 +2593,13 @@ export interface components {
             completed: boolean;
             evaluation: components["schemas"]["TurnEvaluation"];
             turn?: components["schemas"]["TurnOut"] | null;
+        };
+        /** UserAccessIn */
+        UserAccessIn: {
+            /** Is Paid */
+            is_paid?: boolean | null;
+            /** Onboarding Access */
+            onboarding_access?: ("default" | "allowed" | "blocked") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2719,6 +2941,92 @@ export interface operations {
             };
         };
     };
+    get_admin_order_api_v1_admin_providers_order_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderView"];
+                };
+            };
+        };
+    };
+    put_admin_order_api_v1_admin_providers_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_admin_order_entry_api_v1_admin_providers_order_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_user_credentials_api_v1_admin_providers_users__user_id__get: {
         parameters: {
             query?: never;
@@ -2919,6 +3227,59 @@ export interface operations {
             };
         };
     };
+    get_llm_settings_api_v1_admin_settings_llm_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmSettingsIO"];
+                };
+            };
+        };
+    };
+    put_llm_settings_api_v1_admin_settings_llm_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmSettingsIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmSettingsIO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     users_api_v1_admin_users_get: {
         parameters: {
             query?: {
@@ -2961,6 +3322,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_access_route_api_v1_admin_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAccessIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3881,6 +4277,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialListOut"];
+                };
+            };
+        };
+    };
+    get_my_order_api_v1_providers_me_order_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    put_my_order_api_v1_providers_me_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_my_order_entry_api_v1_providers_me_order_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
