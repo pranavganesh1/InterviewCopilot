@@ -45,7 +45,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
                                      v
        +-----------------------------------------------------------+
        |                 Multi-Tier LLM Gateway                    |
-       |     Groq (Primary) → NVIDIA NIM (Tier 2) → Gemini Flash   |
+       |      the caller's model order (any provider)              |
        +-----------------------------------------------------------+
 ```
 
@@ -97,7 +97,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
 | **Backend API** | Python 3.13+, FastAPI, SQLAlchemy (asyncpg), Motor (async MongoDB), Pydantic v2, uv, Ruff |
 | **Databases** | PostgreSQL 16 (Relational state & tracks), MongoDB 7 (Chat sessions, logs & context) |
 | **Storage & Messaging**| SeaweedFS (S3-compatible resume storage), NATS 2 JetStream (Async queue) |
-| **LLM Gateway** | LiteLLM Proxy with 3-tier fallback (`Groq` → `NVIDIA NIM Nemotron-3.5` → `Gemini 2.5 Flash`) |
+| **LLM Gateway** | LiteLLM Proxy (wildcard routes). The app walks each caller's model order, using keys saved in the app |
 | **Testing** | Pytest (830 passed, 1 skipped), Playwright (133 end-to-end browser tests). `make counts` reprints the live totals |
 
 ---
@@ -118,32 +118,24 @@ cd InterviewCopilot
 cp .env.example .env
 ```
 
-Configure your API keys in `.env`:
+Configure your secrets in `.env`. Provider API keys are **not** set here: add them in the app after signing in (Profile → AI providers for your own keys, Admin → Providers for the shared admin keys and the default model order; local models such as Ollama take a base URL there too).
 ```env
 APP_ENV=local
 JWT_SECRET=your-secure-random-jwt-secret
 SESSION_SECRET=your-secure-random-session-secret
-
-# LLM Providers (at least one key required; multi-tier failover supported)
-GROQ_API_KEY=gsk_...
-NVIDIA_NIM_API_KEY=nvapi-...
-GEMINI_API_KEY=AIzaSy...
 
 # Optional: Google OAuth (for web sign-in)
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_REDIRECT_URI=http://localhost:8080/api/v1/auth/google/callback
 
-# Local and tests. mock never calls Groq, OpenRouter, or a local model.
+# Local and tests. mock never calls a provider or a local model.
 LLM_MODE=mock
 QDRANT_URL=http://localhost:6333
-OPENROUTER_API_KEY=
-LOCAL_LLM_BASE_URL=
-LOCAL_LLM_MODEL=
 OTEL_ENABLED=false
 ```
 
-`LLM_MODE=live` is the Docker default when a provider key is set. Qdrant is optional for readiness: a down vector store is reported and does not fail `/readyz`. OpenTelemetry stays off until `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` point at a collector.
+`LLM_MODE=live` is the Docker default; a call fails with `llm_not_configured` (409) until a key and model order exist. Qdrant is optional for readiness: a down vector store is reported and does not fail `/readyz`. OpenTelemetry stays off until `OTEL_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` point at a collector.
 
 ---
 
@@ -334,7 +326,7 @@ InterviewCopilot/
 │   └── vite.config.ts             # Vite configuration with Tailwind CSS v4
 │
 ├── infra/                         # Infrastructure & Containerization
-│   ├── litellm/                   # LiteLLM router configuration & model fallbacks
+│   ├── litellm/                   # LiteLLM wildcard provider routes (keys come from the app)
 │   ├── docker-compose.yml         # DEVELOPMENT ONLY local stack (8 services)
 │   └── docker-compose.prod.yml    # Production-like overlay (add on top of the dev file); no k8s manifests yet
 │

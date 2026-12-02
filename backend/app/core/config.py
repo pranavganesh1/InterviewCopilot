@@ -92,10 +92,6 @@ class Settings(BaseSettings):
     llm_mode: str = "live"
     # memory | mongo | redis. redis is deferred and raises at construction.
     cache_backend: str = "mongo"
-    # Optional opt-in provider. Empty env key means OpenRouter deployments are
-    # configured but never used by existing default traffic.
-    openrouter_api_key: str = ""
-    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Gates the provider/BYOK routes and gateway resolution (spec §10).
     provider_credentials_enabled: bool = True
     # Soft per-user cap for onboarding chat turns (rolling window).
@@ -123,7 +119,6 @@ class Settings(BaseSettings):
     # Qdrant vector store (derived data). Readiness degrades when it is down.
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
-    embedding_model: str = "embedding"
     embedding_dim: int = 768
 
     # Worker process. WORKER_ROLE selects a subset; blank runs every loop.

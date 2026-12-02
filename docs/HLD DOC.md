@@ -230,8 +230,8 @@ flowchart LR
     end
 
     google["Google Identity<br/>OAuth 2.0"]
-    groq["Groq API<br/>primary model"]
-    gemini["Google Gemini API<br/>fallback model"]
+    groq["LLM provider<br/>first in the caller's model order"]
+    gemini["LLM provider<br/>next in the order"]
 
     candidate -->|"HTTPS"| spa
     admin -->|"HTTPS"| spa
@@ -270,7 +270,7 @@ flowchart TB
     subgraph app["Application tier"]
         api["backend-api<br/>FastAPI / Uvicorn"]
         worker["backend-worker<br/>NATS consumers<br/>catch-up scheduler"]
-        litellm["LiteLLM proxy<br/>routing + fallbacks"]
+        litellm["LiteLLM proxy<br/>wildcard routes"]
     end
 
     subgraph state["Stateful tier"]
@@ -280,8 +280,8 @@ flowchart TB
         nats[("NATS JetStream<br/>FEEDBACK + AUTHORING")]
     end
 
-    groq["Groq"]
-    gemini["Gemini"]
+    groq["Provider (first in order)"]
+    gemini["Provider (next in order)"]
 
     browser -->|"HTTP :8080"| nginx
     nginx -->|"/api/*"| api
@@ -305,7 +305,7 @@ flowchart TB
 | `frontend` (Nginx) | Serve the built SPA, reverse-proxy `/api/`, SPA fallback routing | Static assets, proxy config | Business logic, auth |
 | `backend-api` | HTTP API, authentication, validation, orchestration, synchronous LLM turns | Request lifecycle, policy enforcement | Long-running report authoring |
 | `backend-worker` | Consume `feedback.jobs` and `track-authoring.jobs`, periodic catch-up for missing reports and stuck tracks | Async jobs, retries, idempotent writes | HTTP surface |
-| `litellm` | OpenAI-compatible proxy, model aliases, provider fallback | Provider credentials, routing | Prompt construction, schema validation |
+| `litellm` | OpenAI-compatible proxy with wildcard provider routes | Routing only; keys arrive per request from the gateway | Provider credentials, model order, fallback, prompt construction, schema validation |
 | `postgres` | Durable relational domain state | Users, vault, tracks, briefs, sessions, turns, reports, progression | Chat transcripts |
 | `mongo` | Document state and analytics | Onboarding conversations, coach context, LLM call logs, readiness cache | Authoritative interview state |
 | `seaweedfs` | S3-compatible object storage | Resume PDFs | Parsed text |
@@ -1468,7 +1468,7 @@ compose and do not depend on an on-disk `.env`.
 | `INTERVIEW_MAX_TURNS` | 15 | Turn cap per session |
 | `ONBOARDING_CHAT_RPM` | 20 | Chat rate limit per user |
 | `LITELLM_URL` / `LITELLM_MASTER_KEY` | `http://localhost:4000` / dev placeholder | Gateway endpoint and key |
-| `GROQ_API_KEY` / `GEMINI_API_KEY` | empty | Provider credentials (LiteLLM) |
+| _(no provider key settings)_ | | Provider keys are stored encrypted in the database and managed in the app (Profile / Admin → Providers); the gateway sends the resolved key per request |
 | `DATABASE_URL` / `MONGO_URL` / `NATS_URL` / `S3_*` | compose defaults | Store connections |
 
 In `staging` and `prod`, startup fails fast if `JWT_SECRET`, `SESSION_SECRET`, `LITELLM_MASTER_KEY`,

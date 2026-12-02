@@ -83,11 +83,6 @@ services:
   litellm:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set for prod compose}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      NVIDIA_NIM_API_KEY: ${NVIDIA_NIM_API_KEY:-}
-      # OpenRouter aliases in litellm/config.yaml read this key. Optional.
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # Optional OpenRouter rank attribution (OR_SITE_URL / OR_APP_NAME).
       OR_SITE_URL: ${OR_SITE_URL:-}
       OR_APP_NAME: ${OR_APP_NAME:-}
@@ -144,7 +139,6 @@ services:
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for prod compose}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set for prod compose}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     # Replace the dev entrypoint (which adds hot reload and auto-migration).
     entrypoint: !override ["/opt/venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports: !reset []

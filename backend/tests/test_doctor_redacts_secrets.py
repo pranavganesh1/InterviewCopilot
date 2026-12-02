@@ -20,7 +20,6 @@ SECRETS = {
     "POSTGRES_PASSWORD": "pg-password-value-only-in-env-fff",
     "DATABASE_URL": "postgresql+asyncpg://interview:pg-password-value-only-in-env-fff@localhost:5433/interviewcopilot",
     "MONGO_URL": "mongodb://user:mongo-secret-value-only-in-env-ggg@localhost:27018",
-    "GROQ_API_KEY": "gsk-value-only-in-env-hhh",
     "S3_ACCESS_KEY": "access-value-only-in-env-iii",
     "NATS_URL": "nats://localhost:4222",
 }

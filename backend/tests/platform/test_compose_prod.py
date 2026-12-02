@@ -39,9 +39,6 @@ _DUMMY_ENV = {
     "GOOGLE_REDIRECT_URI": "http://localhost:8080/api/v1/auth/google/callback",
     "FRONTEND_URL": "http://localhost:8080",
     "ADMIN_EMAILS": "",
-    "GROQ_API_KEY": "",
-    "GEMINI_API_KEY": "",
-    "NVIDIA_NIM_API_KEY": "",
     "FEEDBACK_CATCH_UP_INTERVAL_SECONDS": "300",
 }
 

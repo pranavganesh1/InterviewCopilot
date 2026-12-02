@@ -54,9 +54,6 @@ OPTIONAL_ENV_KEYS = (
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "S3_ACCESS_KEY",
-    "GROQ_API_KEY",
-    "GEMINI_API_KEY",
-    "NVIDIA_NIM_API_KEY",
 )
 
 SERVICE_PORTS = {"postgres": 5433, "mongo": 27018, "nats": 4222, "qdrant": 6333}

@@ -1,17 +1,18 @@
-"""Probe LiteLLM model groups used by the app (never prints keys or bodies).
+"""Probe the admin default model order through LiteLLM (never prints keys or bodies).
 
 Usage (from backend/):
   uv run python scripts/llm_check.py
   uv run python scripts/llm_check.py --structured
 
-Do not run this in CI with production keys. It only prints status/cause/latency.
+Provider keys live in the database (Admin -> Providers), so this resolves the admin
+default order with the admin keys exactly as the gateway does and sends one tiny request
+per entry. Do not run it with production keys in CI. It only prints status/cause/latency.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import re
 import sys
 import time
 from pathlib import Path
@@ -22,18 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_settings  # noqa: E402
 from app.gateway.llm import LLMCause, classify_http_failure  # noqa: E402
-
-
-def _model_groups(config_path: Path) -> list[str]:
-    names: list[str] = []
-    # Prefer names declared in the LiteLLM config (no YAML dependency).
-    if config_path.is_file():
-        text = config_path.read_text(encoding="utf-8")
-        for match in re.finditer(r"^\s*-\s*model_name:\s*([^\s#]+)", text, re.M):
-            name = match.group(1).strip().strip("\"'")
-            if name and name not in names:
-                names.append(name)
-    return names
+from app.llm_access import SYSTEM, LlmNotConfigured, ResolvedEntry, resolve_chain  # noqa: E402
 
 
 def _provider_code(body: object) -> str | None:
@@ -52,12 +42,12 @@ async def _probe(
     client: httpx.AsyncClient,
     *,
     base: str,
-    key: str,
-    model: str,
+    master_key: str,
+    entry: ResolvedEntry,
     structured: bool,
 ) -> tuple[int | None, str, float]:
     payload: dict = {
-        "model": model,
+        "model": entry.litellm_model,
         "messages": [
             {
                 "role": "user",
@@ -70,6 +60,10 @@ async def _probe(
         ],
         "max_tokens": 16,
     }
+    if entry.api_key:
+        payload["api_key"] = entry.api_key
+    if entry.api_base:
+        payload["api_base"] = entry.api_base
     if structured:
         payload["response_format"] = {"type": "json_object"}
     started = time.monotonic()
@@ -77,7 +71,7 @@ async def _probe(
         resp = await client.post(
             f"{base.rstrip('/')}/v1/chat/completions",
             json=payload,
-            headers={"Authorization": f"Bearer {key}"},
+            headers={"Authorization": f"Bearer {master_key}"},
             timeout=20.0,
         )
     except httpx.TimeoutException:
@@ -100,42 +94,33 @@ async def _probe(
 
 
 async def main() -> int:
-    parser = argparse.ArgumentParser(description="Probe LiteLLM model groups")
+    parser = argparse.ArgumentParser(description="Probe the admin default model order")
     parser.add_argument(
         "--structured",
         action="store_true",
-        help="Also send a tiny JSON-mode request per group",
-    )
-    parser.add_argument(
-        "--config",
-        default=str(Path(__file__).resolve().parents[2] / "infra" / "litellm" / "config.yaml"),
-        help="Path to LiteLLM config.yaml (structure only; keys never printed)",
+        help="Also send a tiny JSON-mode request per entry",
     )
     args = parser.parse_args()
     settings = get_settings()
-    groups = _model_groups(Path(args.config))
-    print(f"{'group':<28} {'status':>6} {'cause':<16} {'ms':>8}")
-    print("-" * 64)
+    try:
+        entries = await resolve_chain(SYSTEM)
+    except LlmNotConfigured:
+        print("No admin model order with a usable key. Configure it in Admin -> Providers.")
+        return 1
+    print(f"{'model':<44} {'status':>6} {'cause':<16} {'ms':>8}")
+    print("-" * 80)
     async with httpx.AsyncClient() as client:
-        for group in groups:
-            status, cause, ms = await _probe(
-                client,
-                base=settings.litellm_url,
-                key=settings.litellm_master_key,
-                model=group,
-                structured=False,
-            )
-            print(f"{group:<28} {str(status or '-'):>6} {cause:<16} {ms:8.0f}")
-            if args.structured:
+        for entry in entries:
+            for structured in (False, True) if args.structured else (False,):
                 status, cause, ms = await _probe(
                     client,
                     base=settings.litellm_url,
-                    key=settings.litellm_master_key,
-                    model=group,
-                    structured=True,
+                    master_key=settings.litellm_master_key,
+                    entry=entry,
+                    structured=structured,
                 )
-                label = f"{group}+json"
-                print(f"{label:<28} {str(status or '-'):>6} {cause:<16} {ms:8.0f}")
+                label = f"{entry.litellm_model}{'+json' if structured else ''}"
+                print(f"{label[:44]:<44} {str(status or '-'):>6} {cause:<16} {ms:8.0f}")
     return 0
 
 
