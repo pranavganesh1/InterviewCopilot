@@ -283,17 +283,22 @@ async def get_report_for_session(db: AsyncSession, user_id, session_id) -> dict 
     return payload
 
 
-async def get_progression_for_track(db: AsyncSession, user_id, track_id) -> dict | None:
+async def get_progression_for_track(
+    db: AsyncSession, user_id, track_id, *, is_admin: bool = False
+) -> dict | None:
     track = await db.get(Track, track_id)
     if track is None or track.user_id != user_id:
         return None
     prog = (
         await db.execute(select(ProgressionState).where(ProgressionState.track_id == track_id))
     ).scalar_one_or_none()
+    strict_completed = prog.strict_completed if prog else 0
+    guided_state = prog.guided_state if prog else "LOCKED"
     return {
         "track_id": str(track_id),
-        "strict_completed": prog.strict_completed if prog else 0,
-        "guided_state": prog.guided_state if prog else "LOCKED",
+        "strict_completed": strict_completed,
+        "guided_state": guided_state,
+        "guided_available": guided_state == "UNLOCKED" or is_admin,
     }
 
 

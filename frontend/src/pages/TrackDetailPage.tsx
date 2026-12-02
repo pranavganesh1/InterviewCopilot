@@ -71,13 +71,13 @@ export default function TrackDetailPage() {
             {progression.data.strict_completed} strict
             {progression.data.strict_completed === 1 ? "" : "s"} completed
           </span>
-          {progression.data.guided_state === "UNLOCKED" ? (
+          {progression.data.guided_available ? (
             <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
               Guided mode unlocked 🎉
             </span>
           ) : (
             <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-500">
-              Guided locked (3 strict attempts needed)
+              Guided unlocks after 3 strict interviews ({progression.data.strict_completed} of 3 done).
             </span>
           )}
         </div>

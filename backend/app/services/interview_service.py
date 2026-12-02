@@ -466,7 +466,9 @@ async def start_session(
     duration_minutes = max(15, min(int(duration_minutes), 240))
     if mode not in VALID_MODES:
         raise ValueError("invalid_mode")
-    if mode == "guided" and not await guided_unlocked(db, track_id):
+    admin_emails = get_settings().admin_email_set
+    is_admin = (getattr(user, "email", None) or "").strip().lower() in admin_emails
+    if mode == "guided" and not is_admin and not await guided_unlocked(db, track_id):
         raise PermissionError("guided_locked")
     persona_id = normalize_persona_id(persona_id)
 

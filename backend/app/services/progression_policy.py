@@ -3,7 +3,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.feedback import ProgressionState
 
-STRUGGLING_LEVELS = {"weak", "developing"}
 GUIDED_UNLOCK_AFTER = 3
 VALID_MODES = frozenset({"strict", "guided"})
 
@@ -37,32 +36,7 @@ async def apply_progression(
     prog.strict_completed += 1
 
     if prog.guided_state != "UNLOCKED" and prog.strict_completed >= GUIDED_UNLOCK_AFTER:
-        levels = await _recent_levels(db, track_id, GUIDED_UNLOCK_AFTER)
-        assessed = [lv for lv in levels if lv is not None]
-        if assessed and sum(1 for lv in assessed if lv in STRUGGLING_LEVELS) > len(assessed) / 2:
-            prog.guided_state = "UNLOCKED"
+        prog.guided_state = "UNLOCKED"
 
     await db.commit()
     return {"strict_completed": prog.strict_completed, "guided_state": prog.guided_state}
-
-
-async def _recent_levels(db: AsyncSession, track_id, limit: int) -> list[str | None]:
-    from app.models.feedback import FeedbackReport
-
-    reports = (
-        (
-            await db.execute(
-                select(FeedbackReport)
-                .where(FeedbackReport.track_id == track_id)
-                .order_by(FeedbackReport.created_at.desc())
-                .limit(limit)
-            )
-        )
-        .scalars()
-        .all()
-    )
-    levels: list[str | None] = []
-    for r in reports:
-        for comp in r.content.get("competency_assessments", []):
-            levels.append(comp.get("level"))
-    return levels

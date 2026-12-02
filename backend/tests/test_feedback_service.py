@@ -198,7 +198,7 @@ async def test_three_weak_in_same_track_unlocks(monkeypatch, clean_users_table):
 
 
 @pytest.mark.asyncio
-async def test_strong_performance_keeps_guided_locked(monkeypatch, clean_users_table):
+async def test_strong_performance_unlocks_after_three(monkeypatch, clean_users_table):
     import app.services.feedback_service as svc
 
     content = _agent_content(struggling=False)
@@ -247,4 +247,4 @@ async def test_strong_performance_keeps_guided_locked(monkeypatch, clean_users_t
 
         prog = (await db.execute(select(ProgressionState))).scalars().one()
         assert prog.strict_completed == 3
-        assert prog.guided_state == "LOCKED"
+        assert prog.guided_state == "UNLOCKED"
