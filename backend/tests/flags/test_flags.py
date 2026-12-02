@@ -53,9 +53,9 @@ def test_env_override_false(monkeypatch):
 
 def test_invalid_env_value_falls_back_to_default_and_warns(monkeypatch, caplog):
     _set_env(monkeypatch, "local")
-    monkeypatch.setenv("FLAG_EXPLORATIVE_INTERVIEWER", "ture")
+    monkeypatch.setenv("FLAG_STREAMING", "ture")
     with caplog.at_level(logging.WARNING):
-        assert is_enabled(Flag.EXPLORATIVE_INTERVIEWER) is True
+        assert is_enabled(Flag.STREAMING) is True
     assert "ture" in caplog.text.lower() or "flag_invalid_env" in caplog.text
 
 

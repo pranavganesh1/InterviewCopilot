@@ -24,9 +24,14 @@ def section_text(agent: str, section: str = "default") -> str:
     sections = {"default": parts[0].strip()}
     for index in range(1, len(parts), 2):
         sections[parts[index].lower()] = parts[index + 1].strip()
-    if section == "strict":
-        section = "default"
-    return sections.get(section, sections["default"])
+    key = (section or "default").lower()
+    if "strict" in sections:
+        chosen = sections.get("strict" if key == "default" else key) or sections["strict"]
+        head = sections["default"]
+        return f"{head}\n\n{chosen}".strip() if head else chosen
+    if key == "strict":
+        key = "default"
+    return sections.get(key, sections["default"])
 
 
 def _profile_name(alias: str) -> str:

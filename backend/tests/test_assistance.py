@@ -35,8 +35,6 @@ def test_coding_question_detection():
 
 
 async def _seed(monkeypatch, *, mode: str = "guided", guided_state: str = "UNLOCKED"):
-    from app.agents.interviewer import TurnDecision
-
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"as-{uuid.uuid4()}@example.com")
         session.add(user)
@@ -64,14 +62,6 @@ async def _seed(monkeypatch, *, mode: str = "guided", guided_state: str = "UNLOC
         )
         await session.commit()
 
-    async def fake_turn(*args, **kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "partial", "strengths": [], "gaps": ["ttl"]},
-            decision="follow_up",
-            next_question="How would you choose a Redis TTL?",
-            question_area="Redis",
-        )
-
     levels_seen: list[int] = []
 
     async def fake_assist(*, payload: dict, **_kwargs):
@@ -83,8 +73,21 @@ async def _seed(monkeypatch, *, mode: str = "guided", guided_state: str = "UNLOC
             content=f"help-level-{level}",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    async def fake_turn(*_args, **_kwargs):
+        from app.agents.interviewer import AnswerEvaluation
+        from app.interview.turn_engine import ExplorativeDecision
+
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=[]),
+            decision="follow_up",
+            next_question="How do you handle stampedes?",
+            question_area="Redis",
+            move="deepen",
+            target_concept="redis",
+        )
+
     monkeypatch.setattr("app.services.interview_service.run_assistance_turn", fake_assist)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     return (
         user,
         create_access_token(str(user.id)),

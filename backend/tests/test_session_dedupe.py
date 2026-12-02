@@ -20,8 +20,6 @@ from app.services import interview_service
 
 
 async def _setup(monkeypatch):
-    from app.agents.interviewer import TurnDecision
-
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"dedupe-{uuid.uuid4()}@ex.com")
         session.add(user)
@@ -44,15 +42,20 @@ async def _setup(monkeypatch):
         )
         await session.commit()
 
-    async def fake_turn(*args, **kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
-            decision="next_area",
-            next_question="What is an array?",
+    async def fake_turn(*_args, **_kwargs):
+        from app.agents.interviewer import AnswerEvaluation
+        from app.interview.turn_engine import ExplorativeDecision
+
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=[]),
+            decision="follow_up",
+            next_question="How do dynamic arrays resize?",
             question_area="Arrays",
+            move="deepen",
+            target_concept="arrays",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     return user, create_access_token(str(user.id)), track.id
 
 

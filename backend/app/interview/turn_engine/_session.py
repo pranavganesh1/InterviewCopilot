@@ -1,15 +1,19 @@
 """Start and continue an explorative session. Legacy sessions never enter here."""
 
+import asyncio
+import contextlib
 from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.agents.interviewer import AnswerEvaluation, TurnDecision
+from app.agents.question_plan import opening_areas_to_avoid
 from app.interview.agenda import build_agenda
 from app.interview.concept_graph import ConceptGraph, ConceptNode, load_graph
 from app.interview.concept_graph.core import concept_key
 from app.interview.confidence import ConceptConfidence
+from app.interview.history import track_history
 from app.interview.turn_engine._engine import run_explorative_turn
 from app.interview.turn_engine._stall import seed_question
 from app.models.metrics import UserConceptMastery
@@ -106,7 +110,19 @@ async def start_explorative(
             edges=[],
             is_flat=True,
         )
+    if graph.is_flat:
+        with contextlib.suppress(Exception):
+            from app.services.events import publish_graph_backfill
+
+            await publish_graph_backfill(session.track_id)
     due = await _revision_due(db, user.id)
+    history = await track_history(
+        db, session.user_id, session.track_id, exclude_session_id=session.id
+    )
+    avoid_areas = opening_areas_to_avoid(
+        [node.area for node in graph.nodes if node.area],
+        [row["area"] for row in history if row.get("turn_index") == 1],
+    )
     agenda = build_agenda(
         graph,
         duration_minutes=int(session.duration_minutes or 60),
@@ -115,6 +131,7 @@ async def start_explorative(
         revision_due_keys=due,
         persona_id=persona_id,
         seed=str(session.id),
+        avoid_opening_areas=avoid_areas,
     )
     session.engine = "explorative"
     session.concept_state = {}
@@ -123,9 +140,50 @@ async def start_explorative(
     flag_modified(session, "concept_state")
     flag_modified(session, "agenda")
     flag_modified(session, "question_plan")
-    question = seed_question(graph, agenda.opening_concept_id, []) or "Walk through one example."
     node = next(
         (item for item in graph.nodes if item.id == agenda.opening_concept_id), graph.nodes[0]
+    )
+    snapshot = {
+        "name": getattr(user, "name", None) or "",
+        "professional_title": getattr(user, "professional_title", None) or "",
+        "skills": list(getattr(user, "skills", None) or [])[:12],
+        "candidate_angle_notes": (brief_content or {}).get("candidate_angle_notes") or "",
+    }
+    prior_questions = [row["question"] for row in history if row.get("question")][-40:]
+    try:
+        result = await asyncio.wait_for(
+            run_explorative_turn(
+                session=session,
+                graph=graph,
+                states={},
+                agenda=agenda,
+                turns=[],
+                last_answer=None,
+                meta={
+                    "current_id": agenda.opening_concept_id,
+                    "mode": getattr(session, "mode", None) or "strict",
+                    "persona_id": persona_id,
+                    "track_id": str(session.track_id),
+                    "candidate_snapshot": snapshot,
+                    "prior_questions": prior_questions,
+                    "timeout_s": 12.0,
+                },
+                mongo_db=mongo_db,
+                opening=True,
+            ),
+            timeout=12.0,
+        )
+        question = (result.decision.next_question or "").strip()
+        if question:
+            decision = result.decision
+            object.__setattr__(decision, "move", "opening")
+            object.__setattr__(decision, "target_concept", result.concept_id or node.id)
+            return decision
+    except Exception:  # noqa: BLE001 — opening always falls back to seed on failure or timeout
+        pass
+    question = (
+        seed_question(graph, agenda.opening_concept_id, prior_questions)
+        or "Walk through one example."
     )
     decision = TurnDecision(
         evaluation=AnswerEvaluation(coverage="none"),
@@ -139,8 +197,14 @@ async def start_explorative(
 
 
 async def decide_explorative(db, session, brief_content, *, last_answer, mongo_db) -> TurnDecision:
-    graph = _with_dynamic(await load_graph(db, session.track_id), session.concept_state)
-    states = _states(session.concept_state if isinstance(session.concept_state, dict) else {})
+    raw_state = session.concept_state if isinstance(session.concept_state, dict) else {}
+    graph = _with_dynamic(await load_graph(db, session.track_id), raw_state)
+    states = _states(raw_state)
+    coach_counts = {
+        str(k): int(v)
+        for k, v in (raw_state.get("_coach_counts") or {}).items()
+        if isinstance(v, (int, float))
+    }
     from app.interview.agenda.contracts import Agenda
 
     agenda = Agenda.model_validate(session.agenda)
@@ -181,6 +245,10 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             consecutive += 1
         else:
             break
+    history = await track_history(
+        db, session.user_id, session.track_id, exclude_session_id=session.id
+    )
+    prior_questions = [row["question"] for row in history if row.get("question")][-40:]
     result = await run_explorative_turn(
         session=session,
         graph=graph,
@@ -196,13 +264,19 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             "mode": session.mode,
             "track_id": str(session.track_id),
             "assisted": bool(turns and turns[-1].assisted),
+            "coach_count": int(coach_counts.get(current, 0)) if current else 0,
+            "prior_questions": prior_questions,
         },
         mongo_db=mongo_db,
     )
+    if result.move == "coach" and result.concept_id:
+        coach_counts[result.concept_id] = int(coach_counts.get(result.concept_id, 0)) + 1
     stored = {key: value.model_dump() for key, value in result.states.items()}
     stored["_dynamic_nodes"] = [
         node.model_dump() for node in result.graph.nodes if node.origin == "dynamic"
     ]
+    if coach_counts:
+        stored["_coach_counts"] = coach_counts
     session.concept_state = stored
     flag_modified(session, "concept_state")
     decision = result.decision

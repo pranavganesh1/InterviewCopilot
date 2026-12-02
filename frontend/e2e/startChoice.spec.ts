@@ -318,3 +318,83 @@ test("a failed start stays in the modal with a way to retry", async ({ page }) =
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page).toHaveURL("/");
 });
+
+test("guided pre-selected when available", async ({ page }) => {
+  await mockShell(page);
+  await page.route("**/api/v1/tracks/t1/open-session", (route) =>
+    route.fulfill({ json: { session: null } }),
+  );
+  await page.route("**/api/v1/tracks/t1/progression", (route) =>
+    route.fulfill({
+      json: {
+        track_id: "t1",
+        strict_completed: 3,
+        guided_state: "UNLOCKED",
+        guided_available: true,
+      },
+    }),
+  );
+  let sentMode: string | undefined;
+  await page.route("**/api/v1/tracks/t1/sessions", async (route) => {
+    const body = route.request().postDataJSON() as { mode?: string };
+    sentMode = body?.mode;
+    await route.fulfill({
+      json: { session: { id: "s-guided" }, turn: { question: "Guided opener" } },
+    });
+  });
+  await page.route("**/api/v1/sessions/s-guided", (route) =>
+    route.fulfill({
+      json: {
+        session: { id: "s-guided", track_id: "t1", mode: "guided", status: "in_progress" },
+        turns: [
+          {
+            turn_index: 1,
+            question_area: "General",
+            question: "Guided opener",
+            answer: null,
+            evaluation: null,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start Interview", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const guidedBtn = dialog.getByRole("button", { name: /Guided/ });
+  const strictBtn = dialog.getByRole("button", { name: /Strict/ });
+  await expect(guidedBtn).toBeEnabled();
+  await expect(guidedBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(strictBtn).toHaveAttribute("aria-pressed", "false");
+
+  await dialog.getByRole("button", { name: "Start interview", exact: true }).click();
+  await expect(page).toHaveURL(/\/tracks\/t1\/interview\/s-guided/);
+  expect(sentMode).toBe("guided");
+});
+
+test("locked guided shows progress count", async ({ page }) => {
+  await mockShell(page);
+  await page.route("**/api/v1/tracks/t1/open-session", (route) =>
+    route.fulfill({ json: { session: null } }),
+  );
+  await page.route("**/api/v1/tracks/t1/progression", (route) =>
+    route.fulfill({
+      json: {
+        track_id: "t1",
+        strict_completed: 2,
+        guided_state: "LOCKED",
+        guided_available: false,
+      },
+    }),
+  );
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start Interview", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const guidedBtn = dialog.getByRole("button", { name: /Guided/ });
+  await expect(guidedBtn).toBeDisabled();
+  await expect(
+    dialog.getByText("Guided unlocks after 3 strict interviews (2 of 3 done)."),
+  ).toBeVisible();
+});

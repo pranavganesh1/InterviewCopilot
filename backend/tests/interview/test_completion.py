@@ -6,7 +6,6 @@ from types import SimpleNamespace
 import pytest
 
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.metrics import SessionMetrics, UserConceptMastery
@@ -56,17 +55,16 @@ async def _user_track():
         return SimpleNamespace(id=user.id), SimpleNamespace(id=track.id)
 
 
-async def _start(user, track, *, explorative: bool):
+async def _start(user, track):
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=explorative):
-            started = await svc.start_session(db, user, track.id, mode="strict")
+        started = await svc.start_session(db, user, track.id, mode="strict")
     return uuid.UUID(started["session"]["id"])
 
 
 @pytest.mark.asyncio
 async def test_completion_writes_hire_signal_and_metrics(clean_users_table):
     user, track = await _user_track()
-    session_id = await _start(user, track, explorative=True)
+    session_id = await _start(user, track)
     async with SessionFactory() as db:
         row = await db.get(InterviewSession, session_id)
         row.concept_state = {
@@ -108,7 +106,7 @@ async def test_completion_writes_hire_signal_and_metrics(clean_users_table):
 @pytest.mark.asyncio
 async def test_mastery_blend(clean_users_table):
     user, track = await _user_track()
-    session_id = await _start(user, track, explorative=True)
+    session_id = await _start(user, track)
     async with SessionFactory() as db:
         db.add(
             UserConceptMastery(
@@ -142,7 +140,7 @@ async def test_mastery_blend(clean_users_table):
 @pytest.mark.asyncio
 async def test_metrics_failure_does_not_block_completion(monkeypatch, clean_users_table):
     user, track = await _user_track()
-    session_id = await _start(user, track, explorative=True)
+    session_id = await _start(user, track)
 
     async def boom(*args, **kwargs):
         raise RuntimeError("metrics down")
@@ -171,7 +169,7 @@ async def test_metrics_failure_does_not_block_completion(monkeypatch, clean_user
 @pytest.mark.asyncio
 async def test_aborted_session_no_signal(clean_users_table):
     user, track = await _user_track()
-    session_id = await _start(user, track, explorative=True)
+    session_id = await _start(user, track)
     async with SessionFactory() as db:
         row = await db.get(InterviewSession, session_id)
         row.concept_state = {"n0": {"concept_id": "n0", "attempts": 1, "depth_estimate": 1}}
@@ -186,12 +184,16 @@ async def test_aborted_session_no_signal(clean_users_table):
 
 
 @pytest.mark.asyncio
-async def test_legacy_session_no_signal(clean_users_table, monkeypatch):
-    # The legacy engine asks the model for its opening; no model is configured in tests.
-    monkeypatch.setenv("LLM_MODE", "mock")
+async def test_legacy_session_no_signal(clean_users_table):
     user, track = await _user_track()
-    session_id = await _start(user, track, explorative=False)
     async with SessionFactory() as db:
+        legacy = InterviewSession(
+            track_id=track.id, user_id=user.id, mode="strict", engine="legacy"
+        )
+        db.add(legacy)
+        await db.commit()
+        await db.refresh(legacy)
+        session_id = legacy.id
         await svc.complete_session(db, user, session_id)
     async with SessionFactory() as db:
         row = await db.get(InterviewSession, session_id)

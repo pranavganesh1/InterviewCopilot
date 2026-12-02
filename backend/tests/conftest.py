@@ -15,8 +15,6 @@ if not _existing.rstrip("/").endswith(_TEST_DB_NAME):
 # Mongo: force a dedicated test DB name. Never allow the application DB
 # ``interviewcopilot`` (same host may hold both DBs).
 _TEST_MONGO_DB = os.environ.get("IC_TEST_MONGO_DB", "interviewcopilot_test")
-# Local defaults this flag on. The suite was written for the legacy loop.
-os.environ["FLAG_EXPLORATIVE_INTERVIEWER"] = "false"
 _existing_mongo = os.environ.get("MONGO_DB", "")
 if _existing_mongo == "interviewcopilot" or not _existing_mongo.endswith("_test"):
     os.environ["MONGO_DB"] = _TEST_MONGO_DB
@@ -129,6 +127,7 @@ def _noop_publish_feedback_job(monkeypatch):
 
     monkeypatch.setattr("app.services.interview_service.publish_feedback_job", _noop)
     monkeypatch.setattr("app.services.events.publish_feedback_job", _noop)
+    monkeypatch.setattr("app.services.events.publish_graph_backfill", _noop)
 
 
 @pytest.fixture

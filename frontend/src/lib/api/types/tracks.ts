@@ -60,6 +60,7 @@ export interface Progression {
   track_id: string;
   strict_completed: number;
   guided_state: string;
+  guided_available?: boolean;
 }
 
 export interface SessionInfo {

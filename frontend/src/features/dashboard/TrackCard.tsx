@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import TrackOptionsMenu from "../../components/TrackOptionsMenu";
 import type { AssessmentSummary, Track } from "../../lib/api";
-import { DEFAULT_MAX_QUESTIONS, TYPE_LABELS, trackDescription } from "./helpers";
+import { TYPE_LABELS, trackDescription } from "./helpers";
 
 interface TrackStats {
   attempts: number;
@@ -96,7 +96,6 @@ export default function TrackCard({
           </button>
           <p className="mt-0.5 text-sm text-ink-soft">{trackDescription(t)}</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
-            <span>{DEFAULT_MAX_QUESTIONS} Questions</span>
             <span>
               {attempts} Attempt{attempts === 1 ? "" : "s"}
             </span>

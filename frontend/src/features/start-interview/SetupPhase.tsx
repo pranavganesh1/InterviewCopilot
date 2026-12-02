@@ -7,7 +7,8 @@ interface Props {
   isBriefAuthoring: boolean;
   mode: Mode;
   setMode: (mode: Mode) => void;
-  guidedUnlocked: boolean;
+  guidedAvailable: boolean;
+  strictCompleted: number;
   personaId: PersonaId;
   setPersonaId: (id: PersonaId) => void;
   requestBusy: boolean;
@@ -37,7 +38,8 @@ export default function SetupPhase({
   isBriefAuthoring,
   mode,
   setMode,
-  guidedUnlocked,
+  guidedAvailable,
+  strictCompleted,
   personaId,
   setPersonaId,
   requestBusy,
@@ -93,7 +95,7 @@ export default function SetupPhase({
         <button
           type="button"
           aria-pressed={mode === "guided"}
-          disabled={!guidedUnlocked}
+          disabled={!guidedAvailable}
           onClick={() => setMode("guided")}
           className={`rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${
             mode === "guided"
@@ -102,7 +104,7 @@ export default function SetupPhase({
           }`}
         >
           <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-            {!guidedUnlocked && (
+            {!guidedAvailable && (
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
                 <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z" />
               </svg>
@@ -110,9 +112,9 @@ export default function SetupPhase({
             Guided
           </span>
           <span className="mt-1 block text-xs text-ink-soft">
-            {guidedUnlocked
+            {guidedAvailable
               ? "Hints and coaching"
-              : "Guided unlocks after 3 strict interviews."}
+              : `Guided unlocks after 3 strict interviews (${strictCompleted} of 3 done).`}
           </span>
         </button>
       </div>

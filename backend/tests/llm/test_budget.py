@@ -73,7 +73,7 @@ async def test_exhausted_blocks_new_session_429(monkeypatch, clean_users_table):
     async def should_not_start(*args, **kwargs):
         raise AssertionError("start_session should not run")
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", should_not_start)
+    monkeypatch.setattr("app.interview.turn_engine.start_explorative", should_not_start)
     import uuid
 
     from app.core.security import create_access_token

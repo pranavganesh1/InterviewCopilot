@@ -10,7 +10,6 @@ import pytest
 from app.api.v1.schemas.interviews import SessionOut, TurnOut
 from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.models.feedback import FeedbackReport
 from app.models.interview import InterviewSession
@@ -109,8 +108,7 @@ async def test_candidate_endpoints_never_expose_admin_fields(clean_users_table):
 
     user, track, token = await _setup()
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            started = await svc.start_session(db, user, track.id, mode="strict")
+        started = await svc.start_session(db, user, track.id, mode="strict")
     session_id = started["session"]["id"]
     app = create_app()
     cookies = {"ic_access": token}
@@ -179,8 +177,7 @@ async def test_strict_mode_has_no_confidence_fields(clean_users_table):
 
     user, track, token = await _setup()
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            started = await svc.start_session(db, user, track.id, mode="strict")
+        started = await svc.start_session(db, user, track.id, mode="strict")
     session_id = started["session"]["id"]
     app = create_app()
     async with httpx.AsyncClient(

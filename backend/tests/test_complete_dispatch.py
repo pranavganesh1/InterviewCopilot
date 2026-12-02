@@ -14,7 +14,8 @@ from app.models.user import User
 
 
 async def _seed_session(monkeypatch, *, complete_on_first_answer: bool = False):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation, TurnDecision
+    from app.interview.turn_engine import ExplorativeDecision
 
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"cd-{uuid.uuid4()}@example.com")
@@ -38,30 +39,37 @@ async def _seed_session(monkeypatch, *, complete_on_first_answer: bool = False):
         )
         await session.commit()
 
-    async def fake_turn(*args, **kwargs):
-        payload = kwargs.get("payload") or (args[0] if args else {})
-        if not payload.get("transcript"):
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
+    async def fake_structured(*args, **kwargs):
+        payload = kwargs.get("user_payload") or {}
+        if payload.get("move_hint") == "opening":
+            return ExplorativeDecision(
+                evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
                 decision="next_area",
                 next_question="Explain the TCP handshake.",
                 question_area="TCP",
+                move="deepen",
+                target_concept="tcp",
             )
-        if complete_on_first_answer:
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=[], gaps=["syn-ack"]),
+            decision="follow_up",
+            next_question="What does SYN-ACK mean?",
+            question_area="TCP",
+            move="deepen",
+            target_concept="tcp",
+        )
+
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_structured)
+    if complete_on_first_answer:
+        async def fake_decide(*args, **kwargs):
             return TurnDecision(
-                evaluation={"coverage": "good", "strengths": ["clear"], "gaps": []},
+                evaluation=AnswerEvaluation(coverage="good", strengths=["clear"], gaps=[]),
                 decision="complete",
                 next_question="",
                 question_area="TCP",
             )
-        return TurnDecision(
-            evaluation={"coverage": "partial", "strengths": [], "gaps": ["syn-ack"]},
-            decision="follow_up",
-            next_question="What does SYN-ACK mean?",
-            question_area="TCP",
-        )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+        monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_decide)
     return user, create_access_token(str(user.id)), track.id
 
 

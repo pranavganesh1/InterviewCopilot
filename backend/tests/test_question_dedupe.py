@@ -3,10 +3,10 @@
 import pytest
 
 from app.agents.interviewer import (
+    AnswerEvaluation,
     TurnDecision,
     decision_violation,
     force_unique_decision,
-    run_interviewer_turn,
 )
 from app.agents.question_dedupe import (
     concept_tags,
@@ -224,38 +224,66 @@ def test_fifteen_array_questions_have_distinct_concepts():
 
 
 @pytest.mark.asyncio
-async def test_run_interviewer_turn_falls_back_instead_of_raising(monkeypatch):
-    from app.agents import interviewer as mod
+async def test_run_explorative_turn_falls_back_instead_of_raising(monkeypatch):
+    from types import SimpleNamespace
 
-    async def always_dup(client=None, *, system, user_payload, schema, **_k):
-        return TurnDecision.model_validate(
-            {
-                "evaluation": {"coverage": "none", "strengths": [], "gaps": []},
-                "decision": "next_area",
-                "next_question": "Same question about arrays",
-                "question_area": "Arrays",
-            }
+    from app.interview.agenda import Agenda, AgendaEntry
+    from app.interview.concept_graph import ConceptGraph, ConceptNode
+    from app.interview.turn_engine import ExplorativeDecision, run_explorative_turn
+
+    nodes = [
+        ConceptNode(id="arrays", name="Arrays", area="Arrays", bar_depth=2, weight=1),
+        ConceptNode(
+            id="sliding", name="Sliding Window", area="Sliding Window", bar_depth=2, weight=1
+        ),
+        ConceptNode(id="two", name="Two Pointers", area="Two Pointers", bar_depth=2, weight=1),
+        ConceptNode(id="hash", name="Hash Maps", area="Hash Maps", bar_depth=2, weight=1),
+        ConceptNode(id="trees", name="Trees", area="Trees", bar_depth=2, weight=1),
+        ConceptNode(id="graphs", name="Graphs", area="Graphs", bar_depth=2, weight=1),
+    ]
+    graph = ConceptGraph(nodes=nodes, edges=[])
+    agenda = Agenda(
+        entries=[AgendaEntry(concept_id="sliding", reason="bar", priority=2)],
+        time_budget_min=60,
+        opening_concept_id="arrays",
+        created_from="graph",
+    )
+
+    async def always_dup(**_k):
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=["missed"]),
+            decision="next_area",
+            next_question="Same question about arrays",
+            question_area="Arrays",
+            move="deepen",
+            target_concept="arrays",
         )
 
-    monkeypatch.setattr(mod, "structured_completion", always_dup)
-    decision = await run_interviewer_turn(
-        payload={
-            "mode": "strict",
-            "asked_questions": ["Same question about arrays"],
-            "turns_in_current_area": 0,
-            "remaining_areas": ["Sliding Window"],
-            "covered_areas": ["Arrays"],
-            "questions_remaining": 10,
-        }
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", always_dup)
+    result = await run_explorative_turn(
+        session=SimpleNamespace(id="s", user_id="u"),
+        graph=graph,
+        states={},
+        agenda=agenda,
+        turns=[{"concept_id": "arrays", "question": "Same question about arrays"}],
+        last_answer="Arrays store items contiguously in memory for fast indexing.",
+        meta={"current_id": "arrays", "time_left_ratio": 0.8, "mode": "strict"},
+        mongo_db=None,
     )
-    assert decision.decision != "complete"
-    assert decision.next_question != "Same question about arrays"
-    assert not is_duplicate_question(decision.next_question, ["Same question about arrays"])
+    assert result.decision.decision != "complete"
+    assert result.decision.next_question != "Same question about arrays"
+    assert not is_duplicate_question(
+        result.decision.next_question, ["Same question about arrays"]
+    )
 
 
 @pytest.mark.asyncio
-async def test_run_interviewer_rejects_semantic_paraphrase(monkeypatch):
-    from app.agents import interviewer as mod
+async def test_run_explorative_rejects_semantic_paraphrase(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.interview.agenda import Agenda, AgendaEntry
+    from app.interview.concept_graph import ConceptGraph, ConceptNode
+    from app.interview.turn_engine import ExplorativeDecision, run_explorative_turn
 
     prior = (
         "Can you explain what an array is, how its elements are stored "
@@ -268,28 +296,47 @@ async def test_run_interviewer_rejects_semantic_paraphrase(monkeypatch):
         "arrays with resizable (dynamic) arrays in terms of allocation "
         "and resizing behavior."
     )
+    nodes = [
+        ConceptNode(id="arrays", name="Arrays", area="Arrays", bar_depth=2, weight=1),
+        ConceptNode(id="two", name="Two Pointers", area="Two Pointers", bar_depth=2, weight=1),
+        ConceptNode(
+            id="sliding", name="Sliding Window", area="Sliding Window", bar_depth=2, weight=1
+        ),
+        ConceptNode(id="hash", name="Hash Maps", area="Hash Maps", bar_depth=2, weight=1),
+        ConceptNode(id="trees", name="Trees", area="Trees", bar_depth=2, weight=1),
+        ConceptNode(id="graphs", name="Graphs", area="Graphs", bar_depth=2, weight=1),
+    ]
+    graph = ConceptGraph(nodes=nodes, edges=[])
+    agenda = Agenda(
+        entries=[AgendaEntry(concept_id="two", reason="bar", priority=2)],
+        time_budget_min=60,
+        opening_concept_id="arrays",
+        created_from="graph",
+    )
 
-    async def always_paraphrase(client=None, *, system, user_payload, schema, **_k):
-        return TurnDecision.model_validate(
-            {
-                "evaluation": {"coverage": "partial", "strengths": [], "gaps": []},
-                "decision": "next_area",
-                "next_question": paraphrase,
-                "question_area": "Arrays",
-            }
+    async def always_paraphrase(**_k):
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=[], gaps=["thin"]),
+            decision="next_area",
+            next_question=paraphrase,
+            question_area="Arrays",
+            move="deepen",
+            target_concept="arrays",
         )
 
-    monkeypatch.setattr(mod, "structured_completion", always_paraphrase)
-    decision = await run_interviewer_turn(
-        payload={
-            "mode": "strict",
-            "asked_questions": [prior],
-            "turns_in_current_area": 1,
-            "remaining_areas": ["Two Pointers", "Sliding Window"],
-            "covered_areas": ["Arrays"],
-            "questions_remaining": 14,
-        }
+    monkeypatch.setattr(
+        "app.interview.turn_engine._engine.structured_completion", always_paraphrase
     )
-    assert decision.decision != "complete"
-    assert not is_near_duplicate(decision.next_question, prior)
-    assert decision.next_question != paraphrase
+    result = await run_explorative_turn(
+        session=SimpleNamespace(id="s", user_id="u"),
+        graph=graph,
+        states={},
+        agenda=agenda,
+        turns=[{"concept_id": "arrays", "question": prior}],
+        last_answer="Arrays allocate contiguous blocks of memory for elements.",
+        meta={"current_id": "arrays", "time_left_ratio": 0.8, "mode": "strict"},
+        mongo_db=None,
+    )
+    assert result.decision.decision != "complete"
+    assert not is_near_duplicate(result.decision.next_question, prior)
+    assert result.decision.next_question != paraphrase

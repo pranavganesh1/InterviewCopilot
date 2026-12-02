@@ -128,19 +128,9 @@ async def test_flag_off_404(clean_users_table, monkeypatch):
     assert response.status_code == 404
 
 
-async def test_interview_start_not_blocked_by_deep_dive(clean_users_table, monkeypatch):
-    from app.agents.interviewer import TurnDecision
+async def test_interview_start_not_blocked_by_deep_dive(clean_users_table):
     from app.main import create_app
 
-    async def fake_turn(*_args, **_kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "partial", "strengths": ["ok"], "gaps": ["depth"]},
-            decision="follow_up",
-            next_question="How would you handle collisions?",
-            question_area="Hashmaps",
-        )
-
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"go-{uuid.uuid4()}@example.com")
         session.add(user)

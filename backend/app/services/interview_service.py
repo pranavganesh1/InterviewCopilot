@@ -3,7 +3,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -15,12 +15,11 @@ from app.agents.assistance import (
     max_level_for_question,
     next_assistance_level,
 )
-from app.agents.interviewer import TurnDecision, build_interviewer_graph
-from app.agents.question_dedupe import fingerprint_tuple, is_duplicate_question
+from app.agents.interviewer import TurnDecision
+from app.agents.question_dedupe import is_duplicate_question
 from app.agents.question_plan import opening_areas_to_avoid
 from app.agents.question_quality import (
     active_profile,
-    is_programming_brief,
     practice_label_for,
     public_question_meta,
     score_mcq,
@@ -34,6 +33,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.db.sqlalchemy import SessionFactory
 from app.gateway.llm import llm_model_used
+from app.interview.history import track_history
 from app.llm_access import LlmNotConfigured, resolve_chain
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
@@ -74,51 +74,9 @@ def _unseen_bank_count(bank: list, history: list[str]) -> int:
 _HISTORY_CAP = 80
 
 
-def _fingerprint(text: str) -> list[str]:
-    return list(fingerprint_tuple(text))
-
-
 async def _track_history(db, user_id, track_id, exclude_session_id=None) -> list[dict]:
-    """Questions already asked on this track, oldest first. Any session status counts.
-
-    Every session's opening question is kept. Other turns are capped so a long
-    track does not send its whole history to the planner.
-    """
-    try:
-        stmt = (
-            select(
-                InterviewSession.id,
-                SessionTurn.turn_index,
-                SessionTurn.question,
-                SessionTurn.question_area,
-            )
-            .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
-            .where(
-                InterviewSession.track_id == track_id,
-                InterviewSession.user_id == user_id,
-            )
-            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
-        )
-        if exclude_session_id is not None:
-            stmt = stmt.where(InterviewSession.id != exclude_session_id)
-        result = await db.execute(stmt)
-    except Exception:
-        return []
-    rows = [
-        {
-            "session_id": str(session_id),
-            "turn_index": turn_index,
-            "question": question,
-            "area": area or "",
-            "fingerprint": _fingerprint(question),
-        }
-        for session_id, turn_index, question, area in result.all()
-        if question
-    ]
-    openings = [row for row in rows if row["turn_index"] == 1]
-    others = [row for row in rows if row["turn_index"] != 1][-_HISTORY_CAP:]
-    kept = {id(row) for row in openings + others}
-    return [row for row in rows if id(row) in kept]
+    """Delegate to interview.history.track_history."""
+    return await track_history(db, user_id, track_id, exclude_session_id=exclude_session_id)
 
 
 _background_tasks: set[asyncio.Task] = set()
@@ -175,18 +133,8 @@ async def _run_pool_topup(track_id) -> None:
         log.warning("pool_topup_failed", error=str(exc))
 
 
-async def run_interviewer_turn(**kwargs):
-    from app.agents.interviewer import run_interviewer_turn as _run
-
-    return await _run(**kwargs)
-
-
 async def run_assistance_turn(**kwargs):
     return await generate_assistance(**kwargs)
-
-
-def _graph():
-    return build_interviewer_graph(turn_runner=run_interviewer_turn)
 
 
 def build_covered_so_far(
@@ -371,70 +319,6 @@ async def _list_open_sessions_for_track(
     return list((await db.execute(stmt)).scalars().all())
 
 
-def _opening_from_question_bank(
-    brief_content: dict,
-    *,
-    plan: list | None,
-    session_id,
-    mode: str,
-    history: list[dict],
-) -> "TurnDecision | None":
-    """Serve Q1 from the validated bank when possible — no LLM round-trip."""
-    from app.agents.interviewer import TurnDecision
-    from app.agents.session_pool import pick_pool_question
-
-    bank = [
-        q
-        for q in (brief_content.get("question_bank") or [])
-        if isinstance(q, dict) and (q.get("question") or "").strip()
-    ]
-    if not bank:
-        return None
-    slot = plan[0] if isinstance(plan, list) and plan and isinstance(plan[0], dict) else None
-    prior_texts = [row["question"] for row in history if row.get("question")]
-    avoid = opening_areas_to_avoid(
-        [qa.get("topic") for qa in (brief_content.get("question_areas") or []) if qa.get("topic")],
-        [row["area"] for row in history if row.get("turn_index") == 1 and row.get("area")],
-    )
-    chosen = pick_pool_question(
-        bank,
-        seed=str(session_id),
-        slot=slot,
-        asked=[],
-        history=prior_texts,
-        covered_areas=[],
-        mode=mode,
-        fingerprints=[
-            tuple(fp) for row in history if (fp := row.get("fingerprint")) and len(fp) >= 4
-        ],
-        avoid_areas=avoid,
-        reuse=False,
-    )
-    if not chosen:
-        return None
-    area = (chosen.get("area") or "").strip() or (slot or {}).get("topic") or "Core concepts"
-    qtype = (chosen.get("type") or chosen.get("question_type") or "conceptual").strip()
-    if qtype not in (
-        "coding",
-        "conceptual",
-        "behavioral",
-        "mcq",
-        "code_read",
-        "case_study",
-        "numeric",
-    ):
-        qtype = "conceptual"
-    return TurnDecision(
-        evaluation={"coverage": "none", "strengths": [], "gaps": []},
-        decision="next_area",
-        next_question=(chosen.get("question") or "").strip(),
-        question_area=str(area)[:255],
-        question_type=qtype,  # type: ignore[arg-type]
-        objective=str((slot or {}).get("objective") or "")[:500],
-        notes_for_report="question_bank",
-    )
-
-
 async def _require_usable_model(user_id) -> None:
     """Refuse to start when no model can answer: a 409 now, not a failure on the first turn."""
     from app.gateway.mock import mock_mode_enabled
@@ -474,7 +358,9 @@ async def start_session(
     duration_minutes = max(15, min(int(duration_minutes), 240))
     if mode not in VALID_MODES:
         raise ValueError("invalid_mode")
-    if mode == "guided" and not await guided_unlocked(db, track_id):
+    admin_emails = get_settings().admin_email_set
+    is_admin = (getattr(user, "email", None) or "").strip().lower() in admin_emails
+    if mode == "guided" and not is_admin and not await guided_unlocked(db, track_id):
         raise PermissionError("guided_locked")
     persona_id = normalize_persona_id(persona_id)
     await _require_usable_model(user.id)
@@ -551,22 +437,17 @@ async def start_session(
             if turn is None:
                 # Rare orphan (in_progress, no turns): mint Q1 instead of creating a twin.
                 try:
-                    hist = await _track_history(db, user.id, track_id, exclude_session_id=chosen.id)
-                    decision = _opening_from_question_bank(
+                    from app.interview.turn_engine import start_explorative
+
+                    decision = await start_explorative(
+                        db,
+                        chosen,
                         brief_content,
-                        plan=getattr(chosen, "question_plan", None),
-                        session_id=chosen.id,
-                        mode=mode,
-                        history=hist,
+                        user=user,
+                        mongo_db=mongo_db,
+                        persona_id=persona_id,
+                        defense_mode=defense_mode,
                     )
-                    if decision is None:
-                        decision = await _decide(
-                            db,
-                            chosen,
-                            brief_content,
-                            last_answer=None,
-                            mongo_db=mongo_db,
-                        )
                 except Exception:
                     chosen.status = "aborted"
                     chosen.completed_at = datetime.now(UTC)
@@ -795,6 +676,7 @@ async def start_session(
         mode=mode,
         duration_minutes=duration_minutes,
         question_plan=plan,
+        engine="explorative",
     )
     db.add(session)
     await db.commit()
@@ -813,36 +695,19 @@ async def start_session(
     # the user retries cleanly and nothing is stuck on "Preparing…".
     try:
         t_q1 = time.monotonic()
-        from app.flags import Flag, is_enabled
+        from app.interview.turn_engine import start_explorative
 
-        if is_enabled(Flag.EXPLORATIVE_INTERVIEWER):
-            from app.interview.turn_engine import start_explorative
-
-            q1_path = "explorative_seed"
-            decision = await start_explorative(
-                db,
-                session,
-                brief_content,
-                user=user,
-                mongo_db=mongo_db,
-                weak_names=weak_names,
-                persona_id=persona_id,
-                defense_mode=defense_mode,
-            )
-        else:
-            decision = _opening_from_question_bank(
-                brief_content,
-                plan=plan,
-                session_id=session.id,
-                mode=mode,
-                history=history,
-            )
-            q1_path = "question_bank"
-            if decision is None:
-                q1_path = "llm"
-                decision = await _decide(
-                    db, session, brief_content, last_answer=None, mongo_db=mongo_db
-                )
+        q1_path = "explorative"
+        decision = await start_explorative(
+            db,
+            session,
+            brief_content,
+            user=user,
+            mongo_db=mongo_db,
+            weak_names=weak_names,
+            persona_id=persona_id,
+            defense_mode=defense_mode,
+        )
         turn = await _append_turn(db, session, decision)
         log.info(
             "interview_start_timing",
@@ -1015,7 +880,11 @@ async def submit_answer(
     # Open question, or a legacy row whose answer was saved without an evaluation.
     last_turn.answer = answer
     last_turn.answered_at = datetime.now(UTC)
-    last_turn.assisted = bool(last_turn.assistance_level and last_turn.assistance_level > 0)
+    last_turn.assisted = bool(
+        last_turn.assisted
+        or last_turn.move == "coach"
+        or (last_turn.assistance_level and last_turn.assistance_level > 0)
+    )
     scored = annotate_integrity(answer, integrity)
     if scored is not None:
         last_turn.integrity = scored
@@ -1177,7 +1046,7 @@ async def submit_answer(
             turn_index=last_turn.turn_index,
         )
 
-    turns_so_far = await _count_turns(db, session.id)
+    turns_so_far = await _count_turns_for_cap(db, session.id)
     if (
         decision.decision == "complete"
         or time_up
@@ -1485,278 +1354,11 @@ async def _decide(
     last_answer: str | None,
     mongo_db: object = None,
 ) -> "TurnDecision":
-    if getattr(session, "engine", None) == "explorative" and session.concept_state is not None:
-        from app.interview.turn_engine import decide_explorative
+    from app.interview.turn_engine import decide_explorative
 
-        return await decide_explorative(
-            db, session, brief_content, last_answer=last_answer, mongo_db=mongo_db
-        )
-    turns = await _turns(db, session.id)
-    last_question = turns[-1].question if turns else None
-    current_area = turns[-1].question_area if turns else None
-    asked_areas = [t.question_area for t in turns]
-    covered_areas = list(dict.fromkeys(asked_areas))  # stable unique
-    brief_areas = [qa["topic"] for qa in brief_content.get("question_areas", []) if qa.get("topic")]
-    max_turns = get_settings().interview_max_turns
-    questions_asked = len(turns)
-    # After this decision we will append one more turn when not completing,
-    # so remaining slots for *new* questions accounts for the open turn already counted.
-    questions_remaining = max(0, max_turns - questions_asked)
-    difficulty = (
-        "foundational"
-        if questions_asked < 5
-        else "intermediate"
-        if questions_asked < 10
-        else "advanced"
+    return await decide_explorative(
+        db, session, brief_content, last_answer=last_answer, mongo_db=mongo_db
     )
-    diversity = ""  # static rules live in the system prompts (M11 trim)
-    raw_plan = getattr(session, "question_plan", None)
-    plan = raw_plan if isinstance(raw_plan, list) else None
-    # Prefer subjects from the persisted plan (includes duration enrichment) so
-    # progression works even when the brief itself is thin.
-    subject_pool = question_plan.plan_topics(plan) or brief_areas
-    covered_keys = {a.lower() for a in covered_areas if a}
-    remaining_areas = [t for t in subject_pool if t.lower() not in covered_keys]
-    covered_so_far = build_covered_so_far(turns, plan=plan, questions_asked=questions_asked)
-    # Adaptive Knowledge: reorder remaining subjects toward session gaps first.
-    session_weak = [
-        str(row.get("area") or "")
-        for row in (covered_so_far.get("weak_areas") or [])
-        if isinstance(row, dict) and row.get("area")
-    ]
-    remaining_areas = weakness_service.prioritize_remaining_areas(
-        remaining_areas,
-        session_weak_areas=session_weak,
-    )
-
-    duration = int(getattr(session, "duration_minutes", None) or 60)
-    # Tests may pass a lightweight namespace without created_at / duration.
-    try:
-        minutes_remaining = round(max(0.0, _minutes_remaining(session)), 1)
-        minutes_elapsed = round(duration - minutes_remaining, 1)
-    except Exception:
-        minutes_remaining = float(duration)
-        minutes_elapsed = 0.0
-    history: list[dict] = []
-    owner_id = getattr(session, "user_id", None)
-    owner_track = getattr(session, "track_id", None)
-    if owner_id and owner_track:
-        history = await _track_history(
-            db, owner_id, owner_track, exclude_session_id=getattr(session, "id", None)
-        )
-    prior_texts = [row["question"] for row in history]
-    prior_areas = list(dict.fromkeys(row["area"] for row in history if row.get("area")))
-    avoid_areas = (
-        []
-        if turns
-        else opening_areas_to_avoid(
-            brief_areas,
-            [row["area"] for row in history if row.get("turn_index") == 1 and row.get("area")],
-        )
-    )
-    if avoid_areas:
-        diversity += (
-            " The opening question must use an area other than: " + ", ".join(avoid_areas) + "."
-        )
-    asked_set = {t.question for t in turns}
-    opts = probe_service.session_opts_from_plan(plan)
-    payload = {
-        "mode": session.mode,
-        "persona_id": opts.get("persona_id") or "balanced",
-        "meta": {
-            # getattr: test doubles may use lightweight namespaces (M11).
-            "user_id": str(getattr(session, "user_id", "") or ""),
-            "track_id": str(getattr(session, "track_id", "") or ""),
-            "session_id": str(getattr(session, "id", "") or ""),
-        },
-        "duration_minutes": duration,
-        "minutes_elapsed": minutes_elapsed,
-        "minutes_remaining": minutes_remaining,
-        # M11 trim: compact brief — the interviewer needs areas, angle, types
-        # and the unused bank; not the student's preparation_plan or long
-        # competency descriptions (token weight per turn).
-        "brief": {
-            "summary": (brief_content.get("summary") or "")[:300],
-            "question_areas": [
-                {
-                    "topic": qa.get("topic", ""),
-                    "guidance": (qa.get("guidance") or "")[:100],
-                }
-                for qa in (brief_content.get("question_areas") or [])
-            ],
-            "candidate_angle_notes": (brief_content.get("candidate_angle_notes") or "")[:250],
-            "domain_profile": brief_content.get("domain_profile") or {},
-            "allowed_types": brief_content.get("allowed_types") or [],
-            "pool": brief_content.get("pool") or {},
-            # Only UNUSED bank entries, question text only (no sketches).
-            "question_bank": [
-                {"area": q.get("area", ""), "question": q.get("question", "")}
-                for q in (brief_content.get("question_bank") or [])
-                if q.get("question") and q["question"] not in asked_set
-            ],
-        },
-        "transcript": [
-            {
-                "area": t.question_area,
-                "question": t.question,
-                "answer": (t.answer or "")[:400],
-                "assisted": bool(t.assisted),
-                "assistance_level": t.assistance_level or 0,
-            }
-            for t in turns
-        ],
-        "last_question": last_question,
-        "last_answer": last_answer,
-        "open_question_type": getattr(turns[-1], "question_type", None) if turns else None,
-        "turns_in_current_area": sum(1 for t in turns if t.question_area == current_area),
-        "current_area": current_area,
-        "topic_budget": question_plan.topic_block_size(plan, current_area),
-        "remaining_areas": remaining_areas,
-        "covered_areas": covered_areas,
-        "question_plan": plan,
-        "questions_asked": questions_asked,
-        "questions_remaining": questions_remaining,
-        "max_turns": max_turns,
-        "difficulty_target": difficulty,
-        # Persistent asked list (survives refresh because turns are in Postgres).
-        "asked_questions": [t.question for t in turns],
-        "prior_track_questions": prior_texts,
-        "prior_areas": prior_areas,
-        "prior_fingerprints": [row["fingerprint"] for row in history],
-        "avoid_areas": avoid_areas,
-        # M9: validated question bank — only UNUSED entries are exposed, so the
-        # interviewer can use them verbatim without tripping duplicate checks.
-        "question_bank": [
-            q
-            for q in (brief_content.get("question_bank") or [])
-            if q.get("question") and q["question"] not in asked_set
-        ],
-        "covered_so_far": covered_so_far,
-        "memory_instruction": (
-            "Use covered_so_far and knowledge_state: avoid repeating covered_objectives; "
-            "prefer next_planned_objective when present; stay on the planned subject for "
-            "about topic_budget questions, then advance to the next planned subject "
-            "automatically — do not wait for the candidate to ask for the next topic. "
-            "follow_up only once for none/partial coverage; never burn the plan on soft "
-            "same-concept follow-ups. Prefer remaining_areas order (weak gaps first). "
-            "You may revisit ONE weak_areas entry with a DIFFERENT question "
-            "(never a rephrase of asked_questions). Do not invent resume gaps."
-        ),
-        "diversity_instruction": diversity,
-        "programming_track": is_programming_brief(brief_content),
-    }
-    profile = active_profile(brief_content)
-    if profile:
-        payload["domain_profile"] = {
-            "category": profile["category"],
-            "uses_code": profile["uses_code"],
-            "uses_math": profile["uses_math"],
-            "risk_level": profile["risk_level"],
-            "style_hint": profile["style_hint"],
-            "allowed_types": profile["allowed_types"],
-        }
-        payload["allowed_types"] = profile["allowed_types"]
-        # Profile-first: domain profile overrides regex programming_track.
-        payload["programming_track"] = profile["uses_code"]
-    if turns:
-        stored = turns[-1].evaluation_detail
-        detail = stored if isinstance(stored, dict) else {}
-        question_meta = detail.get("question_meta") if isinstance(detail, dict) else {}
-        if isinstance(question_meta, dict) and question_meta.get("key_points"):
-            payload["key_points"] = list(question_meta["key_points"])
-        if isinstance(question_meta, dict) and question_meta.get("probe_context"):
-            payload["probe_context"] = str(question_meta["probe_context"])[:160]
-            payload["probe_origin"] = question_meta.get("origin")
-    if covered_so_far.get("next_planned_objective"):
-        slot = covered_so_far["next_planned_objective"]
-        payload["question_plan_slot"] = slot
-        payload["preferred_format"] = slot.get("format") or "conceptual"
-        payload["diversity_instruction"] = (
-            f"{diversity} Ask about this objective: {slot.get('objective', '')}."
-        )
-    vault_items: list[dict] = []
-    weak_names: list[str] = []
-    vault_personalize = probe_service.personalize_from_vault(opts)
-    defense_on = bool(opts.get("defense_mode"))
-    if defense_on:
-        payload["defense_mode"] = True
-        payload["defense_instruction"] = probe_service.defense_system_rules()
-    if vault_personalize or opts.get("focus_weak"):
-        if vault_personalize:
-            raw_items = await list_items(db, session.user_id)
-            selected = list(opts.get("selected_projects") or [])
-            if selected:
-                from app.services.candidate_intelligence import (
-                    filter_vault_items_for_selected_projects,
-                )
-
-                raw_items = filter_vault_items_for_selected_projects(
-                    raw_items, selected, include_non_projects=not defense_on
-                )
-            elif defense_on:
-                # No explicit project selected — do not inject arbitrary projects.
-                raw_items = []
-            if defense_on:
-                vault_items = probe_service.sanitize_vault_items(raw_items, categories=("project",))
-            else:
-                vault_items = probe_service.sanitize_vault_items(raw_items)
-            if vault_items:
-                payload["vault_prompt_block"] = probe_service.vault_prompt_block(vault_items)
-        ctx = opts.get("candidate_context")
-        if isinstance(ctx, dict) and ctx:
-            payload["candidate_prep_context"] = {
-                "selected_projects": list(ctx.get("selected_projects") or [])[:4],
-                "demonstrated_strengths": list(ctx.get("demonstrated_strengths") or [])[:6],
-                "demonstrated_weaknesses": list(ctx.get("demonstrated_weaknesses") or [])[:6],
-                "covered_concepts": list(ctx.get("covered_concepts") or [])[:8],
-                "not_assessed": list(ctx.get("not_assessed") or [])[:6],
-                "evidence_scope": ctx.get("evidence_scope"),
-                "policy": ctx.get("policy"),
-            }
-        answered_turns, session_ids = await _track_answered_turns(
-            db, session.user_id, session.track_id
-        )
-        weak_summary = weakness_service.aggregate_turns(answered_turns, session_order=session_ids)
-        weak_names = weakness_service.weak_concept_names(
-            weak_summary, focus=bool(opts.get("focus_weak"))
-        )
-
-    result = await _graph().ainvoke(
-        {
-            "payload": payload,
-            "mongo_db": mongo_db,
-            "user_id": coerce_user_id(getattr(session, "user_id", None)),
-        }
-    )
-    decision = TurnDecision.model_validate(result["decision"])
-    # Defense in depth: never persist a duplicate even if the agent slipped through.
-    from app.agents.interviewer import decision_violation, force_unique_decision
-
-    if decision.decision != "complete" and decision_violation(decision, payload):
-        decision = force_unique_decision(decision, payload)
-
-    # Opt-in probes replace a plan slot; they never extend the session or
-    # overwrite the evaluator's coverage of the answer just given.
-    if decision.decision != "complete" and (vault_personalize or opts.get("focus_weak")):
-        probe = probe_service.pick_probe(
-            opts=opts,
-            vault_items=vault_items,
-            weak_concepts=weak_names,
-            last_answer=last_answer,
-            current_area=current_area or "",
-            turns=turns,
-            prior_questions=prior_texts,
-            mode=session.mode,
-            max_turns=max_turns,
-            questions_asked=questions_asked,
-            questions_remaining=questions_remaining,
-            minutes_remaining=minutes_remaining,
-        )
-        if probe:
-            kept = decision.evaluation.model_dump()
-            decision = TurnDecision.model_validate({**probe, "evaluation": kept})
-
-    return decision
 
 
 async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> SessionTurn:
@@ -1793,6 +1395,7 @@ async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> Ses
             meta["probe_label"] = f"From your project: {title}"
         elif origin == "weakness_retest":
             meta["probe_label"] = "Weak area re-test"
+    move_val = getattr(decision, "move", None)
     turn = SessionTurn(
         session_id=session.id,
         turn_index=index,
@@ -1800,8 +1403,9 @@ async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> Ses
         question=decision.next_question,
         question_type=decision.question_type,
         evaluation_detail={"question_meta": meta} if meta else None,
-        move=getattr(decision, "move", None),
+        move=move_val,
         concept_id=(getattr(decision, "target_concept", None) or None),
+        assisted=(move_val == "coach"),
     )
     db.add(turn)
     await db.commit()
@@ -1828,6 +1432,19 @@ async def _turns(db: AsyncSession, session_id) -> list[SessionTurn]:
 async def _count_turns(db: AsyncSession, session_id) -> int:
     result = await db.execute(
         select(func.count()).select_from(SessionTurn).where(SessionTurn.session_id == session_id)
+    )
+    return int(result.scalar_one())
+
+
+async def _count_turns_for_cap(db: AsyncSession, session_id) -> int:
+    """Count turns toward interview_max_turns, excluding guided coach turns."""
+    result = await db.execute(
+        select(func.count())
+        .select_from(SessionTurn)
+        .where(
+            SessionTurn.session_id == session_id,
+            or_(SessionTurn.move.is_(None), SessionTurn.move != "coach"),
+        )
     )
     return int(result.scalar_one())
 

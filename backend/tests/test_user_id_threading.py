@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agents import feedback_agent, interviewer, onboarding, track_creator
+from app.agents import feedback_agent, onboarding, track_creator
 from app.agents.feedback_agent import FeedbackReportContent, _EvidenceList
 from app.agents.interviewer import TurnDecision
 from app.agents.onboarding import OnboardingTurn
@@ -45,81 +45,67 @@ def _interview_payload() -> dict:
 
 
 @pytest.mark.asyncio
-async def test_interviewer_turn_forwards_user_id_to_gateway(monkeypatch):
+async def test_turn_engine_forwards_user_id_to_gateway(monkeypatch):
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.agenda import Agenda, AgendaEntry
+    from app.interview.concept_graph import ConceptGraph, ConceptNode
+    from app.interview.turn_engine import ExplorativeDecision, run_explorative_turn
+
     seen: list[uuid.UUID | None] = []
 
-    async def fake_structured(client=None, *, user_id=None, **_kwargs):
+    async def fake_structured(*, user_id=None, **_kwargs):
         seen.append(user_id)
-        return _decision()
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="good", strengths=["s"], gaps=[]),
+            decision="follow_up",
+            next_question="What is the average lookup complexity of a hashmap?",
+            question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
+        )
 
-    monkeypatch.setattr(interviewer, "structured_completion", fake_structured)
+    nodes = [
+        ConceptNode(id="hashmaps", name="Hashmaps", area="Hashmaps", bar_depth=2, weight=1),
+        ConceptNode(id="n1", name="N1", area="N1", bar_depth=2, weight=1),
+        ConceptNode(id="n2", name="N2", area="N2", bar_depth=2, weight=1),
+        ConceptNode(id="n3", name="N3", area="N3", bar_depth=2, weight=1),
+        ConceptNode(id="n4", name="N4", area="N4", bar_depth=2, weight=1),
+        ConceptNode(id="n5", name="N5", area="N5", bar_depth=2, weight=1),
+    ]
+    graph = ConceptGraph(nodes=nodes, edges=[])
+    agenda = Agenda(
+        entries=[AgendaEntry(concept_id="hashmaps", reason="bar", priority=2)],
+        time_budget_min=60,
+        opening_concept_id="hashmaps",
+        created_from="graph",
+    )
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_structured)
 
-    await interviewer.run_interviewer_turn(payload=_interview_payload(), user_id=UID)
-
-    assert seen
-    assert all(value == UID for value in seen)
-
-
-@pytest.mark.asyncio
-async def test_interviewer_turn_normalizes_user_id_from_meta(monkeypatch):
-    """Older callers pass the id in meta; it must still reach the gateway."""
-    seen: list[uuid.UUID | None] = []
-
-    async def fake_structured(client=None, *, user_id=None, **_kwargs):
-        seen.append(user_id)
-        return _decision()
-
-    monkeypatch.setattr(interviewer, "structured_completion", fake_structured)
-
-    await interviewer.run_interviewer_turn(payload=_interview_payload(), meta={"user_id": str(UID)})
-
-    assert seen
-    assert all(value == UID for value in seen)
-
-
-@pytest.mark.asyncio
-async def test_interviewer_graph_passes_user_id_to_turn_runner():
-    seen: list[uuid.UUID | None] = []
-
-    async def turn_runner(*, payload, user_id=None, **_kwargs):
-        seen.append(user_id)
-        return _decision()
-
-    graph = interviewer.build_interviewer_graph(turn_runner=turn_runner)
-    await graph.ainvoke({"payload": _interview_payload(), "user_id": UID})
+    await run_explorative_turn(
+        session=SimpleNamespace(id=uuid.uuid4(), user_id=UID),
+        graph=graph,
+        states={},
+        agenda=agenda,
+        turns=[{"concept_id": "hashmaps", "question": "Explain hashmaps."}],
+        last_answer="A hashmap stores key-value pairs and gives average O(1) lookup.",
+        meta={"current_id": "hashmaps", "time_left_ratio": 0.8, "mode": "strict"},
+        mongo_db=None,
+    )
 
     assert seen == [UID]
 
 
 @pytest.mark.asyncio
-async def test_interview_service_state_carries_user_id(monkeypatch):
+async def test_interview_service_decide_forwards_user_id(monkeypatch):
     from app.services import interview_service
 
-    states: list[dict] = []
+    seen: list[uuid.UUID | None] = []
 
-    class FakeGraph:
-        async def ainvoke(self, state):
-            states.append(state)
-            return {"decision": _decision().model_dump()}
+    async def fake_decide(db, session, brief_content, *, last_answer, mongo_db=None):
+        seen.append(getattr(session, "user_id", None))
+        return _decision()
 
-    async def no_turns(*_args, **_kwargs):
-        return []
-
-    async def no_history(*_args, **_kwargs):
-        return []
-
-    async def no_answered(*_args, **_kwargs):
-        return [], []
-
-    monkeypatch.setattr(interview_service, "_graph", lambda: FakeGraph())
-    monkeypatch.setattr(interview_service, "_turns", no_turns)
-    monkeypatch.setattr(interview_service, "_track_history", no_history)
-    monkeypatch.setattr(interview_service, "_track_answered_turns", no_answered)
-    monkeypatch.setattr(
-        interview_service.probe_service,
-        "session_opts_from_plan",
-        lambda _plan: {},
-    )
+    monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_decide)
 
     session = SimpleNamespace(
         id=uuid.uuid4(),
@@ -133,8 +119,7 @@ async def test_interview_service_state_carries_user_id(monkeypatch):
         None, session, brief_content={}, last_answer="a substantive answer"
     )
 
-    assert len(states) == 1
-    assert states[0]["user_id"] == UID
+    assert seen == [UID]
 
 
 @pytest.mark.asyncio

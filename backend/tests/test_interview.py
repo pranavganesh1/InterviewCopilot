@@ -11,7 +11,8 @@ from app.models.user import User
 
 
 async def _setup_track_with_brief(monkeypatch):
-    from app.agents.interviewer import TurnDecision
+    from app.agents.interviewer import AnswerEvaluation, TurnDecision
+    from app.interview.turn_engine import ExplorativeDecision
 
     async with SessionFactory() as session:
         user = User(google_sub=f"sub-{uuid.uuid4()}", email=f"iv-{uuid.uuid4()}@example.com")
@@ -41,41 +42,60 @@ async def _setup_track_with_brief(monkeypatch):
         await session.commit()
     token = create_access_token(str(user.id))
 
-    async def fake_turn(*args, **kwargs):
-        payload = kwargs.get("payload") or (args[0] if args else {})
-        transcript = payload.get("transcript", [])
-        last_area = transcript[-1]["area"] if transcript else None
-        turns_in_area = payload.get("turns_in_current_area", 0)
-
-        if last_area is None:
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
+    async def fake_llm(*args, **kwargs):
+        payload = kwargs.get("user_payload") or {}
+        if payload.get("move_hint") == "opening":
+            return ExplorativeDecision(
+                evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
                 decision="next_area",
                 next_question="Explain hashmaps and collisions.",
                 question_area="Hashmaps",
+                move="deepen",
+                target_concept="hashmaps",
             )
-        if last_area == "Hashmaps":
-            if turns_in_area >= 2:  # question + one follow-up already asked
-                return TurnDecision(
-                    evaluation={"coverage": "good", "strengths": ["clear"], "gaps": []},
-                    decision="next_area",
-                    next_question="What is Big-O of a hashmap lookup?",
-                    question_area="Big-O",
-                )
-            return TurnDecision(
-                evaluation={"coverage": "partial", "strengths": ["ok"], "gaps": ["collisions"]},
-                decision="follow_up",
-                next_question="How would you handle collisions?",
-                question_area="Hashmaps",
+        recent = payload.get("recent_turns") or []
+        if len(recent) >= 2:
+            return ExplorativeDecision(
+                evaluation=AnswerEvaluation(
+                    coverage="good",
+                    strengths=["chaining with linked lists or open addressing"],
+                    gaps=[],
+                ),
+                decision="next_area",
+                next_question="What is Big-O of a hashmap lookup?",
+                question_area="Big-O",
+                move="neighbour",
+                target_concept="big_o",
             )
-        return TurnDecision(  # Big-O answered -> done
-            evaluation={"coverage": "good", "strengths": ["concise"], "gaps": []},
-            decision="complete",
-            next_question="",
-            question_area="Big-O",
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=["collisions"]),
+            decision="follow_up",
+            next_question="How would you handle collisions?",
+            question_area="Hashmaps",
+            move="deepen",
+            target_concept="hashmaps",
         )
 
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
+    calls = {"n": 0}
+    from app.interview import turn_engine
+
+    orig_decide = turn_engine.decide_explorative
+
+    async def fake_decide(db, session, brief_content, *, last_answer, mongo_db):
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            return TurnDecision(
+                evaluation=AnswerEvaluation(coverage="good", strengths=["concise"], gaps=[]),
+                decision="complete",
+                next_question="",
+                question_area="Big-O",
+            )
+        return await orig_decide(
+            db, session, brief_content, last_answer=last_answer, mongo_db=mongo_db
+        )
+
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_llm)
+    monkeypatch.setattr("app.interview.turn_engine.decide_explorative", fake_decide)
     return user, token, track.id
 
 
@@ -100,7 +120,7 @@ async def test_full_strict_interview_flow(monkeypatch, clean_users_table):
 
         r = await client.post(
             f"/api/v1/sessions/{sid}/turns",
-            json={"answer": "Chaining or open addressing..."},
+            json={"answer": "Chaining with linked lists or open addressing with linear probing"},
             cookies={"ic_access": token},
         )
         assert r.json()["completed"] is False
@@ -154,94 +174,3 @@ async def test_sessions_require_auth():
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         r = await c.get(f"/api/v1/sessions/{uuid.uuid4()}")
     assert r.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_interviewer_draws_from_question_bank(monkeypatch, clean_users_table):
-    """M9: the interviewer prefers unused validated bank questions verbatim."""
-    import httpx
-
-    from app.db.mongo import get_mongo_db
-
-    captured = {}
-
-    async def fake_turn(*args, **kwargs):
-        payload = kwargs.get("payload") or (args[0] if args else {})
-        captured.update(payload)
-        # The mocked agent returns the first unused bank question VERBATIM —
-        # validation must accept it even though it is word-for-word from the bank.
-        bank = payload.get("question_bank") or []
-        if bank:
-            return TurnDecision(
-                evaluation={"coverage": "none", "strengths": [], "gaps": []},
-                decision="next_area",
-                next_question=bank[0]["question"],
-                question_area=bank[0]["area"],
-            )
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
-            decision="next_area",
-            next_question="Generic improvised question?",
-            question_area="General",
-        )
-
-    from app.agents.interviewer import TurnDecision  # noqa: F401
-
-    monkeypatch.setattr("app.services.interview_service.run_interviewer_turn", fake_turn)
-
-    email = f"bk-{uuid.uuid4()}@example.com"
-    async with SessionFactory() as session:
-        user = User(google_sub=f"sub-{uuid.uuid4()}", email=email)
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        track = Track(user_id=user.id, track_type="topic", subject="DSA")
-        session.add(track)
-        await session.commit()
-        await session.refresh(track)
-        session.add(
-            InterviewBrief(
-                track_id=track.id,
-                version=1,
-                content={
-                    "summary": "DSA",
-                    "question_areas": [{"topic": "Hashmaps", "guidance": "collisions"}],
-                    "question_bank": [
-                        {
-                            "area": "Hashmaps",
-                            "question": "Walk through how a Python dict resolves collisions.",
-                            "difficulty": "foundational",
-                            "type": "conceptual",
-                            "expected_answer_sketch": "open addressing",
-                        },
-                        {
-                            "area": "Hashmaps",
-                            "question": "When would you pick a hashmap over an array?",
-                            "difficulty": "intermediate",
-                            "type": "conceptual",
-                            "expected_answer_sketch": "key-based lookup",
-                        },
-                    ],
-                },
-            )
-        )
-        await session.commit()
-    token = create_access_token(str(user.id))
-
-    app = create_app()
-    app.state.mongo_db = get_mongo_db()
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        r = await client.post(f"/api/v1/tracks/{track.id}/sessions", cookies={"ic_access": token})
-        assert r.status_code == 201
-        # The first question IS the first bank question, verbatim.
-        assert r.json()["turn"]["question"] == "Walk through how a Python dict resolves collisions."
-        sid = r.json()["session"]["id"]
-
-        # Answer it: the NEXT bank question arrives (verbatim, still accepted).
-        await client.post(
-            f"/api/v1/sessions/{sid}/turns",
-            json={"answer": "open addressing and chaining"},
-            cookies={"ic_access": token},
-        )
-        assert captured["question_bank"][0]["question"].startswith("When would you")

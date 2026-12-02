@@ -27,7 +27,7 @@ export default function StartInterviewModal({
     useCustom, setUseCustom, useResume, setUseResume, defenseMode, setDefenseMode,
     focusWeak, setFocusWeak, personaId, setPersonaId, error, errorNeedsKey, setFinishId, olderOpen,
     setOlderOpen, starting, start, closeEmpty, finish, requestBusy, isBriefAuthoring,
-    guidedUnlocked, openSessions, openSessionsLoading, navigateToSession, unfinished,
+    guidedAvailable, strictCompleted, openSessions, openSessionsLoading, navigateToSession, unfinished,
     olderSessions, emptyCount, vaultReady, projectReady, weakReady, startMinutes,
     choose, close, tryAgain, requestStart
   } = useStartInterviewController({
@@ -124,7 +124,8 @@ export default function StartInterviewModal({
               isBriefAuthoring={isBriefAuthoring}
               mode={mode}
               setMode={setMode}
-              guidedUnlocked={guidedUnlocked}
+              guidedAvailable={guidedAvailable}
+              strictCompleted={strictCompleted}
               personaId={personaId}
               setPersonaId={setPersonaId}
               requestBusy={requestBusy}

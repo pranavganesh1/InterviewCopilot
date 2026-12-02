@@ -8,7 +8,6 @@ import pytest
 
 from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
@@ -83,7 +82,7 @@ async def _setup():
         )
 
 
-async def _start(user, track, *, explorative: bool, mode: str = "strict"):
+async def _start(user, track, *, mode: str = "strict"):
     async def unlocked(*args, **kwargs):
         return True
 
@@ -91,8 +90,7 @@ async def _start(user, track, *, explorative: bool, mode: str = "strict"):
         if mode == "guided":
             svc.guided_unlocked = unlocked  # type: ignore[method-assign]
         try:
-            with override_for_tests(explorative_interviewer=explorative):
-                started = await svc.start_session(db, user, track.id, mode=mode)
+            started = await svc.start_session(db, user, track.id, mode=mode)
         finally:
             if mode == "guided":
                 from app.services.progression_policy import guided_unlocked
@@ -106,7 +104,7 @@ async def test_summary_guided_ok(clean_users_table):
     from app.main import create_app
 
     user, track, token = await _setup()
-    session_id = await _start(user, track, explorative=True, mode="guided")
+    session_id = await _start(user, track, mode="guided")
     async with SessionFactory() as db:
         row = await db.get(InterviewSession, uuid.UUID(session_id))
         row.concept_state = {
@@ -150,7 +148,7 @@ async def test_summary_strict_404(clean_users_table):
     from app.main import create_app
 
     user, track, token = await _setup()
-    session_id = await _start(user, track, explorative=True, mode="strict")
+    session_id = await _start(user, track, mode="strict")
     async with SessionFactory() as db:
         await svc.complete_session(db, user, uuid.UUID(session_id))
     app = create_app()
@@ -165,16 +163,19 @@ async def test_summary_strict_404(clean_users_table):
 
 
 @pytest.mark.asyncio
-async def test_summary_legacy_404(clean_users_table, monkeypatch):
+async def test_summary_legacy_404(clean_users_table):
     from app.main import create_app
 
-    # The legacy engine asks the model for its opening; no model is configured in tests.
-    monkeypatch.setenv("LLM_MODE", "mock")
-
     user, track, token = await _setup()
-    session_id = await _start(user, track, explorative=False)
     async with SessionFactory() as db:
-        await svc.complete_session(db, user, uuid.UUID(session_id))
+        legacy = InterviewSession(
+            track_id=track.id, user_id=user.id, mode="guided", engine="legacy"
+        )
+        db.add(legacy)
+        await db.commit()
+        await db.refresh(legacy)
+        session_id = str(legacy.id)
+        await svc.complete_session(db, user, legacy.id)
     app = create_app()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -191,7 +192,7 @@ async def test_summary_has_no_bar_fields(clean_users_table):
     from app.main import create_app
 
     user, track, token = await _setup()
-    session_id = await _start(user, track, explorative=True, mode="guided")
+    session_id = await _start(user, track, mode="guided")
     async with SessionFactory() as db:
         row = await db.get(InterviewSession, uuid.UUID(session_id))
         row.concept_state = {

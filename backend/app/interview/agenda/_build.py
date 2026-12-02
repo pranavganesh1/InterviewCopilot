@@ -42,6 +42,7 @@ def build_agenda(
     revision_due_keys: list[str],
     persona_id: str | None,
     seed: str,
+    avoid_opening_areas: list[str] | None = None,
 ) -> Agenda:
     weak = {concept_key(key) for key in weak_concept_keys}
     due = {concept_key(key) for key in revision_due_keys}
@@ -69,6 +70,16 @@ def build_agenda(
     count = target_subject_count(max(len(graph.nodes), 1), duration_minutes)
     chosen = ranked[: max(count, 1)] if ranked else []
     warm = [item for item in ranked if item[0].bar_depth <= 2] or ranked
+    avoid_set = {concept_key(area) for area in (avoid_opening_areas or []) if area}
+    if avoid_set:
+        fresh = [
+            item
+            for item in warm
+            if concept_key(item[0].area) not in avoid_set
+            and concept_key(item[0].name) not in avoid_set
+        ]
+        if fresh:
+            warm = fresh
     opening = warm[0][0].id if warm else (graph.nodes[0].id if graph.nodes else "")
     return Agenda(
         entries=[

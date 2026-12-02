@@ -373,11 +373,16 @@ async def test_history_covers_every_status_and_a_failed_topup_still_starts(
     from app.services import interview_service as svc
 
     async def fake_turn(**_kwargs):
-        return TurnDecision(
-            evaluation={"coverage": "none", "strengths": [], "gaps": []},
+        from app.agents.interviewer import AnswerEvaluation
+        from app.interview.turn_engine import ExplorativeDecision
+
+        return ExplorativeDecision(
+            evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
             decision="next_area",
             next_question="What is zephyr99 known for?",
             question_area="Kestrels",
+            move="deepen",
+            target_concept="kestrels",
         )
 
     calls = {"n": 0}
@@ -386,7 +391,7 @@ async def test_history_covers_every_status_and_a_failed_topup_still_starts(
         calls["n"] += 1
         raise RuntimeError("topup down")
 
-    monkeypatch.setattr(svc, "run_interviewer_turn", fake_turn)
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_turn)
     monkeypatch.setattr(svc, "extend_question_pool", boom)
 
     async with SessionFactory() as db:

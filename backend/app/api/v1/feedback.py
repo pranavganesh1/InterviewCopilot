@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.db.sqlalchemy import get_db
 from app.models.user import User
 from app.services import career_intelligence as career_intel
@@ -33,7 +34,10 @@ async def get_progression(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await feedback_service.get_progression_for_track(db, user.id, track_id)
+    is_admin = (user.email or "").strip().lower() in get_settings().admin_email_set
+    result = await feedback_service.get_progression_for_track(
+        db, user.id, track_id, is_admin=is_admin
+    )
     if result is None:
         raise HTTPException(status_code=404, detail="Track not found")
     return result

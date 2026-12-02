@@ -101,7 +101,8 @@ export function useStartInterviewController({
   const unfinished = openSessions[0] ?? openSession.data?.session ?? null;
   const olderSessions = openSessions.slice(1);
   const emptyCount = openSessions.filter((row) => row.answered_count === 0).length;
-  const guidedUnlocked = progression.data?.guided_state === "UNLOCKED";
+  const guidedAvailable = Boolean(progression.data?.guided_available);
+  const strictCompleted = progression.data?.strict_completed ?? 0;
   const vaultReady = (vault.data ?? []).some((item) =>
     ["project", "skill", "internship"].includes((item.category || "").toLowerCase()),
   );
@@ -112,11 +113,14 @@ export function useStartInterviewController({
 
   // Reset per-track UI state with the render-time adjustment pattern.
   const [resetKey, setResetKey] = useState<string | null>(null);
+  const [modeInitKey, setModeInitKey] = useState<string | null>(null);
   const currentResetKey = track ? `${track.id}:${String(initialDefenseMode)}` : null;
   if (resetKey !== currentResetKey) {
     setResetKey(currentResetKey);
     setOlderOpen(false);
     setFinishId(null);
+    setMode("strict");
+    setModeInitKey(null);
     // Render-time adjustment pattern: the lock must be released in the same
     // commit as the state resets above. Moving this to an effect would leave a
     // window where the UI looks ready but requests are still blocked.
@@ -124,6 +128,12 @@ export function useStartInterviewController({
     startLock.current = false;
     setStarting(false);
     setDefenseMode(initialDefenseMode);
+  }
+
+  // Pre-select Guided once the backend says it is available for this track/user.
+  if (track && progression.isSuccess && !progression.isFetching && modeInitKey !== track.id) {
+    setModeInitKey(track.id);
+    setMode(progression.data?.guided_available ? "guided" : "strict");
   }
 
   // Apply one-shot defaults once the vault/weakness data is available.
@@ -335,7 +345,8 @@ export function useStartInterviewController({
     finish,
     requestBusy,
     isBriefAuthoring,
-    guidedUnlocked,
+    guidedAvailable,
+    strictCompleted,
     openSessions,
     openSessionsLoading: openSession.isLoading,
     navigateToSession: (id: string) => navigate(`/tracks/${track?.id}/interview/${id}`),
