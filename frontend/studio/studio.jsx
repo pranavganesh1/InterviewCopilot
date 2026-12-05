@@ -75,26 +75,34 @@ function Studio() {
   const title = (value) => <h1 tabIndex="-1" ref={heading}>{value}</h1>;
   const active = session && !session.done;
   return <div className="studio" data-night={night}>
-    <header><a className="brand" href="#home"><b aria-hidden="true">iC</b> InterviewCopilot</a>
+    <header><a className="brand" href="#home">Interview<span>Copilot</span></a>
       <nav aria-label="Studio"><a aria-current={page !== "dive" ? "page" : undefined} href="#home">Practice studio</a><a aria-current={page === "dive" ? "page" : undefined} href="#dive">Deep Dive</a></nav>
       <button className="theme" onClick={() => setNight(!night)} aria-label={night ? "Use light theme" : "Use dark theme"}>{night ? "☀" : "◐"}</button></header>
     <main>
-      {page === "home" && <><small>PLACEMENT PRACTICE</small>{title("Practice studio")}
-        <div className="hero"><div><small>YOUR NEXT QUESTION</small><h2>{active ? session.question : goals[goal][0]}</h2>
-        {scenario === "Loading" ? <p role="status">Loading your practice session…</p> : scenario === "Missing model" ? <p role="status">Practice needs a model connection. Select Normal in Preview controls to try the connected experience.</p> :
-        <button className="primary" onClick={() => active ? go("practice") : start()}>{active ? "Resume practice" : "Start practice"} <span>→</span></button>}</div>
-        <div className="art" aria-hidden="true"><div className="card back"></div><div className="card front"><div>IC / FIELD NOTES</div><strong>Q.</strong><i></i><i></i></div></div></div>
-        <section><h2>What do you want to practise?</h2><div className="choices">{Object.keys(goals).map(g => <button key={g} aria-pressed={g === goal} onClick={() => setGoal(g)}>{g === goal && "✓ "}{g}</button>)}</div>{active && <p>Your new goal applies after the current question.</p>}</section>
-        <a className="row" href="#dive"><div><small>DEEP DIVE</small><h3>Campus Search</h3><p>{chat.turns.length ? "Return to your project conversation." : "Talk through a decision from your project."}</p></div><span aria-hidden="true">↗</span></a>
+      {page === "home" && <>
+        <div className="mast">{title("Practice studio")}</div>
+        <div className="desk">
+          <section className="index" aria-label="Practice focus">
+            <h2>Practice focus</h2>
+            <div className="choices">{Object.keys(goals).map(g => <button key={g} aria-pressed={g === goal} onClick={() => setGoal(g)}>{g}<span aria-hidden="true">{g === goal ? "●" : "○"}</span></button>)}</div>
+            {active && <p>Your new focus applies after this question.</p>}
+          </section>
+          <section className="question"><small>{active ? "In progress" : "Opening question"} / {active ? session.goal : goal}</small>
+            <h2>{active ? session.question : goals[goal][0]}</h2>
+            {scenario === "Loading" ? <p role="status">Loading your practice session…</p> : scenario === "Missing model" ? <p role="status">Practice needs a model connection. Select Normal in Preview controls to try the connected experience.</p> :
+              <button className="primary" onClick={() => active ? go("practice") : start()}>{active ? "Resume practice" : "Start practice"} <span aria-hidden="true">→</span></button>}
+          </section>
+        </div>
+        <a className="row" href="#dive"><div><small>Project conversation</small><h3>Campus Search</h3></div><p>{chat.turns.length ? <><strong>{chat.turns.at(-1)[0]}</strong> {chat.turns.at(-1)[1]}</> : "Start a project conversation"}</p><span aria-hidden="true">↗</span></a>
         {session?.done && <a className="row" href="#feedback">Review your last answer <span>→</span></a>}</>}
-      {page === "dive" && <><small>DEEP DIVE / PROJECT</small>{title("Campus Search")}
+      {page === "dive" && <><small>Project conversation</small>{title("Campus Search")}
         <div className="thread" role="log" aria-label="Project conversation" ref={log}>{chat.turns.length ? chat.turns.map(([who, msg], i) => <div key={i} className={who === "You" ? "mine" : "theirs"}><small>{who}</small><p>{msg}</p></div>) : <div><h2>Where should we start?</h2><button onClick={() => setDraft("I want to explain my design decision.")}>My design decision</button></div>}</div>
         <div role="status">{chat.status === "sending" && "Chanakya is replying…"}{chat.status === "failed" && <>Your answer is saved. The reply failed. <button onClick={() => {setScenario("Normal"); setChat({...chat, status:"sending"});}}>Retry reply</button></>}</div>
         <form className="composer" onSubmit={send}><input aria-label="Message Chanakya" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Message Chanakya…"/><button className="primary" disabled={!draft.trim() || chat.status !== "saved"}>Send</button></form></>}
-      {page === "practice" && <><small>INTERVIEW / {session?.goal ?? goal}</small>{title("Your practice room")}
-        {active ? <section className="sheet"><small>PRACTICE QUESTION</small><h2>{session.question}</h2><label htmlFor="answer">Your answer</label><textarea id="answer" value={session.draft} onChange={e => setSession({...session, draft:e.target.value})} placeholder="Talk through what you did and why…"/><div className="actions"><button className="primary" disabled={!session.draft.trim()} onClick={() => {setSession({...session,done:true}); go("feedback");}}>Finish and review →</button><a href="#home">Save for later</a></div></section> : <button className="primary" onClick={() => start()}>Start a question</button>}</>}
-      {page === "feedback" && <><small>INTERVIEW / REVIEW</small>{title("Practice feedback")}
-        {scenario === "Feedback pending" ? <section role="status"><h2>Your feedback is being prepared.</h2><button onClick={() => setScenario("Normal")}>Show ready state</button></section> : session?.done ? <section className="sheet"><small>SAMPLE COACHING NOTE</small><h2>Make the outcome concrete.</h2><p>Try closing with one observable result. What improved for the people using your work?</p><label>Your submitted answer</label><blockquote>{session.draft}</blockquote><button className="primary" onClick={() => start(true)}>Practise a follow-up →</button></section> : <section><h2>Finish a question to review your answer.</h2><button onClick={() => start()}>Start practice</button></section>}</>}
+      {page === "practice" && <><small>{session?.goal ?? goal}</small>{title("Practice room")}
+        {active ? <section className="sheet"><h2>{session.question}</h2><label htmlFor="answer">Your answer</label><textarea id="answer" value={session.draft} onChange={e => setSession({...session, draft:e.target.value})} placeholder="Talk through what you did and why…"/><div className="actions"><button className="primary" disabled={!session.draft.trim()} onClick={() => {setSession({...session,done:true}); go("feedback");}}>Finish and review →</button><a href="#home">Save for later</a></div></section> : <button className="primary" onClick={() => start()}>Start a question</button>}</>}
+      {page === "feedback" && <>{title("Practice feedback")}
+        {scenario === "Feedback pending" ? <section role="status"><h2>Your feedback is being prepared.</h2><button onClick={() => setScenario("Normal")}>Show ready state</button></section> : session?.done ? <section className="sheet"><small>Sample coaching note</small><h2>Make the outcome concrete.</h2><p>Try closing with one observable result. What improved for the people using your work?</p><label>Your submitted answer</label><blockquote>{session.draft}</blockquote><button className="primary" onClick={() => start(true)}>Practise a follow-up →</button></section> : <section><h2>Finish a question to review your answer.</h2><button onClick={() => start()}>Start practice</button></section>}</>}
     </main><footer><details><summary>Preview controls</summary><label>Sample state <select value={scenario} onChange={e => changeScenario(e.target.value)}>{["Normal","Fresh chat","Loading","Missing model","Reply failed","Feedback pending"].map(s => <option key={s}>{s}</option>)}</select></label><p>Local prototype with scripted replies. Use sample answers.</p></details></footer>
   </div>;
 }
