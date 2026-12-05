@@ -21,7 +21,7 @@ from app.onboarding.deep_dive._store import (
 )
 from app.onboarding.deep_dive._turn import FACET_QUESTION_TEMPLATES, GENERAL_QUESTIONS
 from app.onboarding.deep_dive.contracts import DeepDiveRun
-from app.services.conversation_store import set_conversation_mode, start_new_conversation
+from app.services.conversation_store import activate_conversation, start_new_conversation
 from app.services.vault_service import list_items
 
 
@@ -80,6 +80,13 @@ async def status(db: AsyncSession, mongo_db, user) -> DeepDiveStatus:
 async def start(db: AsyncSession, mongo_db, user) -> DeepDiveStart:
     require_deep_dive()
     uid = str(user.id)
+    active = await get_active(mongo_db, uid)
+    if active and await activate_conversation(mongo_db, uid, active.conversation_id):
+        return DeepDiveStart(
+            run_id=active.run_id,
+            conversation_id=active.conversation_id,
+            first_message=_first_question(active),
+        )
     await supersede_active(mongo_db, uid)
     rows = await list_items(db, user.id)
     planned, general = build_plan(
@@ -112,7 +119,6 @@ async def start(db: AsyncSession, mongo_db, user) -> DeepDiveStart:
         welcome=first,
     )
     run.conversation_id = opened["conversation_id"]
-    await set_conversation_mode(mongo_db, uid, "deep_dive")
     await save(mongo_db, run)
     return DeepDiveStart(
         run_id=run.run_id,

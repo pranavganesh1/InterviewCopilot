@@ -246,7 +246,7 @@ export function useOnboardingMutations(deps: Args) {
         signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
       }),
     onSuccess: () => {
-      setShowStartersOverride(true);
+      setShowStartersOverride(false);
       setFailedMessage(null);
       qc.invalidateQueries({ queryKey: ["onboarding-state"] });
     },

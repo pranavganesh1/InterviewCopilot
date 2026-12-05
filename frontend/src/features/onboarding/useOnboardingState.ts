@@ -40,7 +40,6 @@ export function useOnboardingState() {
   const prevMsgCountRef = useRef(0);
   const [historyAnchor, setHistoryAnchor] = useState<number | null>(null);
   const [showNewPill, setShowNewPill] = useState(false);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [mobilePane, setMobilePane] = useState<"chat" | "profile">("chat");
   const [vaultChips, setVaultChips] = useState<{ id: string; title: string }[]>([]);
@@ -209,6 +208,7 @@ export function useOnboardingState() {
       countdownTimerRef.current = null;
     }
     setNudge(null);
+    setShowStartersOverride(false);
     bumpActivity();
     forceScrollRef.current = true;
     stickToBottomRef.current = true;
@@ -254,23 +254,6 @@ export function useOnboardingState() {
     } finally {
       setStartCreating(false);
     }
-  };
-
-  const insertEmoji = (emoji: string) => {
-    const el = textareaRef.current;
-    if (!el) {
-      setInput((prev) => prev + emoji);
-      return;
-    }
-    const start = el.selectionStart ?? input.length;
-    const end = el.selectionEnd ?? input.length;
-    const next = input.slice(0, start) + emoji + input.slice(end);
-    setInput(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const pos = start + emoji.length;
-      el.setSelectionRange(pos, pos);
-    });
   };
 
   const retryCoach = () => {
@@ -370,8 +353,6 @@ export function useOnboardingState() {
     setHistoryAnchor,
     showNewPill,
     setShowNewPill,
-    emojiOpen,
-    setEmojiOpen,
     keyboardInset,
     setKeyboardInset,
     mobilePane,
@@ -427,7 +408,6 @@ export function useOnboardingState() {
     send,
     dismissStartOffer,
     confirmStartOffer,
-    insertEmoji,
     retryCoach,
     vaultItems,
     missing,

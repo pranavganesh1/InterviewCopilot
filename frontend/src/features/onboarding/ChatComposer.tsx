@@ -1,5 +1,4 @@
 import ConversationStarters from "../../components/ConversationStarters";
-import EmojiPicker from "../../components/EmojiPicker";
 import type { useOnboardingState } from "./useOnboardingState";
 
 type Ctx = ReturnType<typeof useOnboardingState>;
@@ -23,11 +22,7 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
     vaultItems,
     suggestedReplies,
     finished,
-    setShowStartersOverride,
     phase,
-    emojiOpen,
-    setEmojiOpen,
-    insertEmoji,
     input,
   } = ctx;
 
@@ -114,15 +109,6 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
         </div>
       )}
       <div className="mb-2 flex flex-wrap gap-2">
-        {!finished && (
-          <button
-            type="button"
-            className="rounded-md px-2 py-1 text-[11px] font-medium text-ink-soft hover:bg-page hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            onClick={() => setShowStartersOverride(true)}
-          >
-            Change topic
-          </button>
-        )}
         {!finished && phase !== "profile" && (
           <button
             type="button"
@@ -143,24 +129,6 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
         )}
       </div>
       <div className="flex items-end gap-2">
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            data-testid="emoji-picker-button"
-            aria-label="Insert emoji"
-            aria-expanded={emojiOpen}
-            disabled={busy}
-            onClick={() => setEmojiOpen((v) => !v)}
-            className="min-h-11 min-w-11 rounded-xl border border-line bg-page/40 text-base leading-none hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
-          >
-            😊
-          </button>
-          <EmojiPicker
-            open={emojiOpen}
-            onClose={() => setEmojiOpen(false)}
-            onPick={insertEmoji}
-          />
-        </div>
         <textarea
           ref={textareaRef}
           rows={1}

@@ -12,7 +12,10 @@ export function DeepDivePrompt() {
   const start = useMutation({
     mutationFn: startDeepDive,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["deep-dive-status"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deep-dive-status"] }),
+        queryClient.invalidateQueries({ queryKey: ["onboarding-state"] }),
+      ]);
       navigate("/onboarding");
     },
   });
@@ -40,8 +43,9 @@ export function DeepDivePrompt() {
           data-testid="deep-dive-start"
           className="rounded-md bg-stone-900 px-3 py-1.5 text-sm text-white dark:text-page"
           onClick={() => start.mutate()}
+          disabled={start.isPending}
         >
-          {continuing ? "Continue" : "Start"}
+          {start.isPending ? "Opening…" : continuing ? "Continue" : "Start"}
         </button>
         <button
           type="button"
@@ -52,6 +56,11 @@ export function DeepDivePrompt() {
           Not now
         </button>
       </div>
+      {start.isError && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          Couldn’t open Deep Dive. Try again.
+        </p>
+      )}
     </section>
   );
 }

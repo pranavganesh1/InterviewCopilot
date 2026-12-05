@@ -1,5 +1,6 @@
 """Deep-dive status, start, skip, and the resume-upload trigger."""
 
+import json
 import uuid
 
 import httpx
@@ -67,6 +68,35 @@ async def test_start_creates_conversation_and_first_question(clean_users_table):
     assert body["run_id"]
     assert body["conversation_id"]
     assert "Robot" in body["first_message"]
+
+
+async def test_continue_restores_deep_dive_and_keeps_streamed_reply(clean_users_table):
+    from app.main import create_app
+
+    _uid, token = await _user_with_project()
+    async with _client(create_app()) as client:
+        client.cookies.set("ic_access", token)
+        started = (await client.post("/api/v1/onboarding/deep-dive/start")).json()
+        turn = await client.post(
+            "/api/v1/onboarding/chat/stream",
+            json={"message": "okay", "message_id": str(uuid.uuid4())},
+        )
+        assert turn.status_code == 200
+        final = next(
+            block for block in turn.text.split("\n\n") if block.startswith("event: final\n")
+        )
+        reply = json.loads(final.split("data: ", 1)[1])["reply"]
+        assert "Robot" in reply
+        fresh = await client.post("/api/v1/onboarding/conversations")
+        assert fresh.status_code == 200
+        assert fresh.json()["conversation_mode"] != "deep_dive"
+
+        continued = (await client.post("/api/v1/onboarding/deep-dive/start")).json()
+        assert continued["run_id"] == started["run_id"]
+        assert continued["conversation_id"] == started["conversation_id"]
+        state = (await client.get("/api/v1/onboarding/state")).json()
+        assert state["conversation_mode"] == "deep_dive"
+        assert state["messages"][-1]["content"] == reply
 
 
 async def test_skip_hides_prompt(clean_users_table):

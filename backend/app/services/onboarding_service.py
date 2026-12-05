@@ -36,7 +36,6 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.gateway.llm import LLMGatewayError
 from app.limits import check_chat_rate_limit, rate_limit_error
-from app.llm_access import LlmNotConfigured
 from app.models.user import User
 from app.services import conversation_store
 from app.services.preparation_goals import (
@@ -239,11 +238,19 @@ async def chat(
         if not (last and last.get("role") == "user" and str(last.get("content") or "") == message):
             await conversation_store.append_message(mongo_db, uid, "user", message)
             history = await conversation_store.get_messages(mongo_db, uid, limit=24)
-        if (conversation_mode or "").strip() == "deep_dive":
+        active_mode = (
+            conversation_mode or ""
+        ).strip() or await conversation_store.get_conversation_mode(mongo_db, uid)
+        if active_mode == "deep_dive":
             from app.onboarding.deep_dive import get_active, handle_message
 
             active_run = await get_active(mongo_db, uid)
-            if active_run is not None:
+            active_conversation = await conversation_store.get_active_conversation_meta(
+                mongo_db, uid
+            )
+            if active_run is not None and active_run.conversation_id == active_conversation.get(
+                "conversation_id"
+            ):
                 payload = await handle_message(
                     db=db,
                     mongo_db=mongo_db,
@@ -252,6 +259,9 @@ async def chat(
                     run=active_run,
                     request_id=request_id,
                 )
+                reply = str(payload.get("reply") or "").strip()
+                if reply:
+                    await conversation_store.append_message(mongo_db, uid, "assistant", reply)
                 if mid:
                     await conversation_store.save_idempotent_chat_reply(mongo_db, uid, mid, payload)
                 return payload
@@ -828,9 +838,6 @@ async def save_goals(
             request_id=request_id,
             already_finished=already_finished,
         )
-    except LlmNotConfigured:
-        # The goals are saved; the user still has to be told no model is configured.
-        raise
     except Exception as exc:
         if not isinstance(exc, LLMGatewayError):
             log.error(

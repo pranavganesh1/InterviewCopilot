@@ -40,6 +40,7 @@ def _snapshot_active(doc: dict | None, *, archived_at: str) -> dict | None:
         "id": str(doc.get("active_conversation_id") or uuid.uuid4()),
         "title": _title_from_messages(messages, doc.get("active_title")),
         "reason": str(doc.get("active_reason") or "prior"),
+        "conversation_mode": _stored_mode(doc, reason_field="active_reason"),
         "messages": messages,
         "created_at": doc.get("active_created_at") or doc.get("created_at") or archived_at,
         "updated_at": doc.get("updated_at") or archived_at,
@@ -126,10 +127,21 @@ async def set_preparation_preferences(
     return prefs
 
 
-async def get_conversation_mode(mongo_db: AsyncIOMotorDatabase, user_id: str) -> str | None:
-    doc = await mongo_db[CONVERSATIONS].find_one({"user_id": user_id}, {"conversation_mode": 1})
-    mode = (doc or {}).get("conversation_mode")
+def _stored_mode(doc: dict, *, reason_field: str = "reason") -> str | None:
+    reason = doc.get(reason_field)
+    if reason == "deep_dive":
+        return "deep_dive"
+    mode = doc.get("conversation_mode")
+    if mode == "deep_dive" and reason:
+        return None
     return str(mode) if mode else None
+
+
+async def get_conversation_mode(mongo_db: AsyncIOMotorDatabase, user_id: str) -> str | None:
+    doc = await mongo_db[CONVERSATIONS].find_one(
+        {"user_id": user_id}, {"conversation_mode": 1, "active_reason": 1}
+    )
+    return _stored_mode(doc or {}, reason_field="active_reason")
 
 
 async def set_conversation_mode(
@@ -468,6 +480,7 @@ async def start_new_conversation(
         "active_conversation_id": new_id,
         "active_title": (title or "New chat").strip()[:120],
         "active_reason": (reason or "new_chat").strip()[:64],
+        "conversation_mode": None,
         "active_created_at": now,
         "archived_conversations": archived,
         "updated_at": now,
@@ -539,6 +552,7 @@ async def activate_conversation(
                 "active_conversation_id": cid,
                 "active_title": _title_from_messages(restored_messages, target.get("title")),
                 "active_reason": str(target.get("reason") or "restored"),
+                "conversation_mode": _stored_mode(target),
                 "active_created_at": target.get("created_at") or now,
                 "archived_conversations": archived,
                 "updated_at": now,
@@ -629,6 +643,7 @@ async def delete_conversation(
                 "active_conversation_id": new_active_id,
                 "active_title": _title_from_messages(restored, promoted.get("title")),
                 "active_reason": str(promoted.get("reason") or "restored"),
+                "conversation_mode": _stored_mode(promoted),
                 "active_created_at": promoted.get("created_at") or now,
                 "archived_conversations": archived,
                 "updated_at": now,
@@ -642,6 +657,7 @@ async def delete_conversation(
                 "active_conversation_id": new_active_id,
                 "active_title": "New chat",
                 "active_reason": "after_delete",
+                "conversation_mode": None,
                 "active_created_at": now,
                 "archived_conversations": [],
                 "updated_at": now,

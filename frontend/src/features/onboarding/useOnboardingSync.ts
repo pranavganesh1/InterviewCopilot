@@ -38,8 +38,15 @@ export function useOnboardingSync(args: Args) {
 
   // Recover stuck history: user messages with no coach reply (e.g. prior 503/empty).
   // Inline banner only — no toast on every visit.
+  // Finish detecting a conversation switch before interpreting its history.
+  const activeConversationId = state.data?.conversation_id ?? null;
+  const conversationChanged = Boolean(
+    activeConversationId && conversationKey !== activeConversationId,
+  );
+
   if (
     !orphanRecoveredRef.current &&
+    !conversationChanged &&
     !state.isLoading &&
     !chat.isPending &&
     state.data?.messages?.length
@@ -63,13 +70,13 @@ export function useOnboardingSync(args: Args) {
   }
 
   // Switching conversations must reload the correct message list without mixing threads.
-  const activeConversationId = state.data?.conversation_id ?? null;
-  if (activeConversationId && conversationKey !== activeConversationId) {
+  if (conversationChanged && activeConversationId) {
     setConversationKey(activeConversationId);
     setHistoryAnchor(null);
     setPendingUser(null);
     setFailedMessage(null);
     setEmptyFallback(null);
     setStickToBottom(true);
+    orphanRecoveredRef.current = false;
   }
 }

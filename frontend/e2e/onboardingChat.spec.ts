@@ -138,6 +138,51 @@ test("chat panel keeps a fixed scroll region and friendly coach chrome", async (
   await expect(page.getByTestId("onboarding-chat-input")).toBeVisible();
 });
 
+test("conversation starters appear once before the first candidate reply", async ({
+  page,
+}) => {
+  let state = {
+    ...BASE_STATE,
+    show_starters: true,
+    messages: [BASE_STATE.messages[0]],
+  };
+  await page.route("**/api/v1/onboarding/state", (route) =>
+    route.fulfill({ json: state }),
+  );
+  await page.route("**/api/v1/config/public", (route) =>
+    route.fulfill({ json: { streaming: false } }),
+  );
+  await page.route("**/api/v1/onboarding/chat", async (route) => {
+    const body = route.request().postDataJSON() as { message: string };
+    state = {
+      ...state,
+      messages: [
+        ...state.messages,
+        { role: "user", content: body.message },
+        { role: "assistant", content: "Tell me more about that." },
+      ],
+    };
+    await route.fulfill({
+      json: {
+        reply: "Tell me more about that.",
+        items_created: [],
+        items_updated: [],
+      },
+    });
+  });
+
+  await page.goto("/onboarding");
+  await expect(page.getByText("Start AI Interview")).toBeVisible();
+  await page.getByTestId("onboarding-chat-input").fill("I built a finance app.");
+  await page.getByTestId("onboarding-chat-send").click();
+
+  await expect(page.getByText("Tell me more about that.")).toBeVisible();
+  await expect(page.getByText("Start AI Interview")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("onboarding-chat-input")).toBeVisible();
+  await expect(page.getByText("Start AI Interview")).toHaveCount(0);
+});
+
 test("chat failure shows friendly retry and preserves typed message", async ({
   page,
 }) => {
@@ -403,25 +448,6 @@ test("Enter sends, Shift+Enter newlines, send disabled when empty/loading, texta
   await expect(page.getByTestId("onboarding-messages")).toContainText(
     "Got your note",
   );
-});
-
-test("emoji picker inserts at cursor and closes on Escape", async ({ page }) => {
-  await page.route("**/api/v1/onboarding/state", (route) =>
-    route.fulfill({ json: BASE_STATE }),
-  );
-  await page.goto("/onboarding");
-  const input = page.getByTestId("onboarding-chat-input");
-  await input.fill("Hi ");
-  await page.getByTestId("emoji-picker-button").click();
-  await expect(page.getByTestId("emoji-picker")).toBeVisible();
-  await page.getByRole("option", { name: "Insert 🚀" }).click();
-  await expect(input).toHaveValue("Hi 🚀");
-  await expect(page.getByTestId("emoji-picker")).toHaveCount(0);
-
-  await page.getByTestId("emoji-picker-button").click();
-  await expect(page.getByTestId("emoji-picker")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("emoji-picker")).toHaveCount(0);
 });
 
 test("reduced motion skips bubble animation; history loads at bottom; no horizontal overflow at 375", async ({

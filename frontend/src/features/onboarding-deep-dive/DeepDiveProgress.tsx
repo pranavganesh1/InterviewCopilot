@@ -17,7 +17,9 @@ export function DeepDiveProgress({ status }: { status: DeepDiveStatus }) {
       className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 px-4 py-2"
     >
       <p className="text-sm font-medium text-ink">
-        Project {index} of {run.progress.total}: {run.current_item_title}
+        {run.current_item_title?.startsWith("Question ")
+          ? `${run.current_item_title} (${index} of ${run.progress.total})`
+          : `Project ${index} of ${run.progress.total}: ${run.current_item_title}`}
       </p>
       <div className="flex gap-2">
         <button

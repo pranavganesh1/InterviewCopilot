@@ -61,11 +61,15 @@ export function useOnboardingDerived(args: Args) {
   const starters = state.data?.conversation_starters?.length
     ? state.data.conversation_starters
     : DEFAULT_STARTERS;
+  const hasCandidateReplied = (state.data?.messages ?? []).some(
+    (message) => message.role === "user",
+  );
   const canShowStarters =
     !finished &&
+    !hasCandidateReplied &&
     (state.data?.show_starters === true ||
       state.data?.has_resume_welcome === true ||
-      (vaultItems.length > 0 && (state.data?.messages?.length ?? 0) > 0));
+      vaultItems.length > 0);
   const startersVisible = canShowStarters && showStartersOverride;
 
   // getSuggestedReplies is pure; depending on the state snapshot itself keeps
