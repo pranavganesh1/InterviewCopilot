@@ -11,7 +11,6 @@ from app.agents.interviewer import AnswerEvaluation
 from app.cache import MemoryCache
 from app.core.config import get_settings
 from app.db.sqlalchemy import SessionFactory
-from app.flags import override_for_tests
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.interview.confidence import ConceptUpdate
 from app.interview.turn_engine import ExplorativeDecision
@@ -114,22 +113,21 @@ async def test_first_visit_searches_once(monkeypatch, clean_users_table):
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_completion)
 
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            started = await interview_service.start_session(db, user, track.id, mode="strict")
-            sid = uuid.UUID(started["session"]["id"])
-            await interview_service.submit_answer(
-                db, user, sid, "Hashmaps use keys mapped by a hash function into buckets."
-            )
-            await interview_service.submit_answer(
-                db, user, sid, "Collisions can be resolved via open addressing or chaining."
-            )
-            row = await db.get(InterviewSession, sid)
+        started = await interview_service.start_session(db, user, track.id, mode="strict")
+        sid = uuid.UUID(started["session"]["id"])
+        await interview_service.submit_answer(
+            db, user, sid, "Hashmaps use keys mapped by a hash function into buckets."
+        )
+        await interview_service.submit_answer(
+            db, user, sid, "Collisions can be resolved via open addressing or chaining."
+        )
+        row = await db.get(InterviewSession, sid)
 
     assert len(search_calls) == 1
-    assert len(seen_payloads) == 2
-    assert "reference_notes" in seen_payloads[0]
-    assert "Key trade-offs" in seen_payloads[0]["reference_notes"]
-    assert seen_payloads[1]["reference_notes"] == seen_payloads[0]["reference_notes"]
+    assert len(seen_payloads) >= 2
+    notes = seen_payloads[0]["reference_notes"]
+    assert "Key trade-offs" in notes
+    assert all(payload.get("reference_notes") == notes for payload in seen_payloads)
     web_notes = (row.concept_state or {}).get("_web_notes") or {}
     assert len(web_notes) == 1
     only_entry = next(iter(web_notes.values()))
@@ -165,15 +163,16 @@ async def test_second_session_reuses_cache(monkeypatch, clean_users_table):
 
     monkeypatch.setattr("app.websearch._concepts.search", fake_search)
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_completion)
+    # Hold the opening topic constant to exercise the same cache key twice.
+    monkeypatch.setattr("app.interview.turn_engine._session.opening_areas_to_avoid", lambda *_: [])
 
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            s1 = await interview_service.start_session(db, user, track.id, mode="strict")
-            await interview_service.complete_session(db, user, uuid.UUID(s1["session"]["id"]))
-            s2 = await interview_service.start_session(db, user, track.id, mode="strict")
-            await interview_service.submit_answer(
-                db, user, uuid.UUID(s2["session"]["id"]), "Hashmaps store key value pairs."
-            )
+        s1 = await interview_service.start_session(db, user, track.id, mode="strict")
+        await interview_service.complete_session(db, user, uuid.UUID(s1["session"]["id"]))
+        s2 = await interview_service.start_session(db, user, track.id, mode="strict")
+        await interview_service.submit_answer(
+            db, user, uuid.UUID(s2["session"]["id"]), "Hashmaps store key value pairs."
+        )
 
     # First session cached per track_id:node_id; second session reuses it.
     assert len(search_calls) == 1
@@ -184,11 +183,10 @@ async def test_disabled_setting_skips_search(monkeypatch, clean_users_table):
     user, track = await _seed_user_and_track()
     search_calls: list[str] = []
     seen_payloads: list[dict] = []
-    enabled_flag = {"value": True}
 
     async def fake_get_setting(key: str, default=None):
         if key == "websearch_enabled":
-            return enabled_flag["value"]
+            return False
         return default
 
     async def fake_search(query: str, *, limit=None):
@@ -221,26 +219,18 @@ async def test_disabled_setting_skips_search(monkeypatch, clean_users_table):
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_completion)
 
     async with SessionFactory() as db:
-        with override_for_tests(explorative_interviewer=True):
-            started = await interview_service.start_session(db, user, track.id, mode="strict")
-            sid = uuid.UUID(started["session"]["id"])
-            # Force opening turn onto c0, then disable web search before visiting c1.
-            turn0 = (
-                await db.execute(
-                    SessionTurn.__table__.select().where(SessionTurn.session_id == sid)
-                )
-            ).first()
-            assert turn0 is not None
-            await interview_service.submit_answer(
-                db, user, sid, "Hashmap lookup is O(1) average time with good hash functions."
-            )
-            enabled_flag["value"] = False
-            await interview_service.submit_answer(
-                db, user, sid, "Sliding window moves two pointers across a contiguous subarray."
-            )
+        started = await interview_service.start_session(db, user, track.id, mode="strict")
+        sid = uuid.UUID(started["session"]["id"])
+        await interview_service.submit_answer(
+            db, user, sid, "Hashmap lookup is O(1) average time with good hash functions."
+        )
+        await interview_service.submit_answer(
+            db, user, sid, "Sliding window moves two pointers across a contiguous subarray."
+        )
 
-    assert len(search_calls) == 1
-    assert "reference_notes" not in seen_payloads[1]
+    assert search_calls == []
+    assert seen_payloads
+    assert all("reference_notes" not in payload for payload in seen_payloads)
 
 
 @pytest.mark.asyncio

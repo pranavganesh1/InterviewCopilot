@@ -63,6 +63,8 @@ def build_payload(
             "relevant_experience": relevant_experience,
             "prior_questions": trimmed_prior,
         }
+        if reference_notes:
+            payload["reference_notes"] = reference_notes
         blob = str(payload)
         if "bar_depth" in blob:
             raise RuntimeError("payload leaked bar_depth")
