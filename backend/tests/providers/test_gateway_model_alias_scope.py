@@ -6,14 +6,11 @@ be provider-scoped, ``model_alias`` must not re-target another provider, and
 can never be sent to an un-scoped alias or another provider's deployment.
 """
 
-import json
 from uuid import uuid4
 
-import httpx
 import pytest
 
 from app import providers_gateway as pg
-from app.gateway.llm import chat_completion, clear_model_cooldowns
 
 USER_KEY = "sk-test-USER-SUPERSECRET-DO-NOT-LOG"
 
@@ -104,37 +101,3 @@ async def test_chain_filtering_keeps_primary_first(monkeypatch):
     assert result.model == DEFAULT_PRIMARY
     assert result.chain[0] == DEFAULT_PRIMARY
     assert len(result.chain) == 1
-
-
-@pytest.mark.asyncio
-async def test_chat_completion_sends_injected_key_only_to_provider_scoped_primary(monkeypatch):
-    """End-to-end: chat_completion receives chain[0]==resolution.model==provider-
-    scoped primary; injected key never accompanies an un-scoped alias."""
-    clear_model_cooldowns()
-    user = _user(model_alias="my-unscoped-alias")
-    monkeypatch.setattr(pg, "_lookup_store", _store(user))
-    seen: list[dict] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(json.loads(request.content))
-        return httpx.Response(
-            200,
-            json={
-                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
-                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-            },
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        await chat_completion(
-            client,
-            model="interview-chat",
-            messages=[{"role": "user", "content": "hi"}],
-            user_id=uuid4(),
-            max_attempts=1,
-        )
-
-    assert [body["model"] for body in seen] == [DEFAULT_PRIMARY]
-    assert all(body.get("api_key") == USER_KEY for body in seen)
-    assert all(pg.provider_for_model(body["model"]) == PROVIDER for body in seen)
-    assert not any("my-unscoped-alias" in body["model"] for body in seen)

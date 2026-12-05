@@ -66,6 +66,7 @@ def _compose(
     if shutil.which("docker") is None:
         pytest.skip("docker compose is required to validate the compose files")
     env = os.environ.copy()
+    env["COMPOSE_DISABLE_ENV_FILE"] = "1"
     for key in _DUMMY_ENV:
         env.pop(key, None)
     env.update({key: value for key, value in _DUMMY_ENV.items() if key not in omit})
