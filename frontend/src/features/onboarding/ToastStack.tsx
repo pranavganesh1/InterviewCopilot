@@ -31,9 +31,14 @@ export default function ToastStack({
           className="coach-toast pointer-events-auto flex items-start gap-2 rounded-2xl border border-line/80 bg-surface/90 px-3 py-2.5 text-sm shadow-card backdrop-blur-md"
           onMouseEnter={() => {
             const timer = toastTimers.current.get(t.id);
-            if (timer) window.clearTimeout(timer);
+            if (timer) {
+              window.clearTimeout(timer);
+              toastTimers.current.delete(t.id);
+            }
           }}
           onMouseLeave={() => {
+            const prev = toastTimers.current.get(t.id);
+            if (prev) window.clearTimeout(prev);
             const timer = window.setTimeout(() => onDismiss(t.id), t.ms);
             toastTimers.current.set(t.id, timer);
           }}
