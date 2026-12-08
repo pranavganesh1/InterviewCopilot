@@ -43,6 +43,7 @@ class _TTLCache:
 
     def set(self, key: tuple, value: dict) -> None:
         self._entries[key] = (time.monotonic() + self._ttl, value)
+        self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
 
