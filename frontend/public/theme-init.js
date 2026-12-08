@@ -6,7 +6,7 @@
   var pref = "system";
   try {
     pref = localStorage.getItem("ic-theme") || "system";
-  } catch (e) {
+  } catch {
     // Storage blocked; fall back to the OS preference.
   }
   var dark =
