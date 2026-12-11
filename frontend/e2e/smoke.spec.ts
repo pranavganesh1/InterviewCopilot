@@ -10,6 +10,16 @@ const USER = {
   picture_url: null,
 };
 
+test("Google sign-in starts through the frontend origin", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/v1/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/v1/auth/google/url", route => route.fulfill({ body: "OAuth entry" }));
+  await page.goto("/");
+  const origin = new URL(page.url()).origin;
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(origin + "/api/v1/auth/google/url");
+});
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({ json: USER }),
