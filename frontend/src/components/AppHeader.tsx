@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { requestLeave } from "../lib/leaveGuard";
@@ -6,6 +6,16 @@ import ThemeToggle from "./ThemeToggle";
 import UserAvatar from "./UserAvatar";
 
 type LeaveEvent = { preventDefault: () => void; currentTarget: HTMLElement };
+
+const NAV = [
+  { href: "/", label: "Overview", end: true },
+  { href: "/tracks", label: "Tracks" },
+  { href: "/onboarding", label: "Onboarding" },
+  { href: "/prepare", label: "Prepare" },
+  { href: "/progress", label: "Progress" },
+  { href: "/readiness", label: "Career Readiness" },
+  { href: "/concept-studio", label: "Concept Studio", soon: true },
+] as const;
 
 function guardHref(href: string, event: LeaveEvent, after?: () => void) {
   if (requestLeave({ kind: "href", href, focus: event.currentTarget })) {
@@ -15,14 +25,39 @@ function guardHref(href: string, event: LeaveEvent, after?: () => void) {
   after?.();
 }
 
-function itemClass(active: boolean) {
-  return `items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] text-[#111111] transition-colors duration-200 sm:px-2.5 ${
-    active ? "bg-[#FEF9C3] font-medium" : "hover:bg-[#FEFCE8]"
+function here(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function desktopClass(active: boolean) {
+  return `relative z-10 flex h-full items-center gap-1.5 px-2.5 text-[14px] transition-colors duration-200 min-[1440px]:px-3 min-[1440px]:text-[15px] ${
+    active ? "font-medium text-[#166534]" : "text-[#111111] hover:text-[#166534]"
+  }`;
+}
+
+function mobileClass(active: boolean) {
+  return `block border-l-2 px-3 py-2 text-[15px] transition-colors duration-200 ${
+    active ? "border-[#166534] font-medium text-[#166534]" : "border-transparent text-[#111111] hover:text-[#166534]"
   }`;
 }
 
 function ComingSoon() {
-  return <span className="text-[10px] font-medium leading-none text-[#3f3f46]">Coming Soon</span>;
+  return (
+    <span className="rounded-sm bg-[#FEF9C3] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#111111]">
+      Coming Soon
+    </span>
+  );
+}
+
+function BrandMark() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden>
+      <rect width="32" height="32" rx="8" fill="#166534" />
+      <path d="M8 12.5h16M8 17h11" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M8 21.5h7" fill="none" stroke="#FACC15" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function Menu({
@@ -44,16 +79,12 @@ function Menu({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={onToggle}
-        className="inline-flex items-center rounded-md px-2.5 py-1.5 text-[13px] text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+        className="px-2 text-[14px] text-[#111111] transition-colors duration-200 hover:text-[#166534]"
       >
         {label}
       </button>
       {open && (
-        <div
-          id={panelId}
-          role="menu"
-          className="absolute left-0 z-40 mt-2 w-52 border border-[#E5E7EB] bg-white py-1"
-        >
+        <div id={panelId} role="menu" className="absolute right-0 z-40 mt-2 w-52 border border-[#E5E7EB] bg-white py-1">
           {children}
         </div>
       )}
@@ -78,7 +109,7 @@ function MenuLink({
       to={href}
       data-testid={testId}
       onClick={(event) => guardHref(href, event, onDone)}
-      className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+      className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#F0FDF4] hover:text-[#166534]"
     >
       {children}
     </Link>
@@ -92,7 +123,37 @@ export default function AppHeader() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const profileOpen = openMenu === "profile";
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const indicator = indicatorRef.current;
+    if (!nav || !indicator) return;
+
+    const place = () => {
+      const active = nav.querySelector<HTMLElement>("[aria-current='page'] [data-nav-label]");
+      if (!active) {
+        indicator.style.opacity = "0";
+        return;
+      }
+      const navBox = nav.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      indicator.style.opacity = "1";
+      indicator.style.left = `${box.left - navBox.left}px`;
+      indicator.style.width = `${box.width}px`;
+    };
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!openMenu && !mobileOpen) return;
@@ -123,80 +184,59 @@ export default function AppHeader() {
     setMobileOpen(false);
   };
   const toggle = (name: string) => setOpenMenu((current) => (current === name ? null : name));
-  const onTracks = pathname === "/tracks" || pathname.startsWith("/tracks/");
   const onHistory = pathname === "/profile" && hash === "#history";
-  const here = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <header ref={barRef} className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white text-[#111111]">
-      <div className="flex h-16 w-full min-w-0 items-center gap-1 px-2 sm:px-4">
-        <Link
-          to="/"
-          onClick={(event) => guardHref("/", event, close)}
-          className="mr-1 flex shrink-0 items-center gap-1.5 sm:mr-3 sm:gap-2"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden>
-            <path d="M9 4.5 5.2 19.5" fill="none" stroke="#166534" strokeWidth="2.4" strokeLinecap="round" />
-            <path d="M17 4.5 13.2 19.5" fill="none" stroke="#65A30D" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
-          <span className="text-[13px] font-semibold tracking-tight text-[#111111] sm:text-[15px]">InterviewCopilot</span>
-        </Link>
-
-        <nav className="flex min-w-0 items-center" aria-label="Primary">
-          <NavLink
+      <div className="flex h-[68px] items-center xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-stretch">
+        <div className="flex min-w-0 items-center gap-3 self-center pl-3 sm:gap-4 sm:pl-6">
+          <Link
             to="/"
-            end
             onClick={(event) => guardHref("/", event, close)}
-            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
+            aria-label="InterviewCopilot"
+            className="flex shrink-0 items-center gap-2.5"
           >
-            Overview
-          </NavLink>
-          <NavLink
-            to="/tracks"
-            onClick={(event) => guardHref("/tracks", event, close)}
-            className={`${itemClass(onTracks)} hidden lg:inline-flex`}
-          >
-            Tracks
-          </NavLink>
+            <BrandMark />
+            <span className="hidden text-[15px] font-semibold tracking-tight text-[#111111] sm:inline">InterviewCopilot</span>
+          </Link>
+          <span className="hidden h-6 w-px bg-[#E5E7EB] xl:block" aria-hidden />
           <NavLink
             to="/onboarding"
             onClick={(event) => guardHref("/onboarding", event, close)}
-            className={({ isActive }) => `inline-flex ${itemClass(isActive)} ${mobileOpen ? "max-lg:hidden" : ""}`}
+            className={({ isActive }) =>
+              `text-[14px] transition-colors duration-200 xl:hidden ${mobileOpen ? "max-xl:hidden" : ""} ${
+                isActive ? "font-medium text-[#166534]" : "text-[#111111] hover:text-[#166534]"
+              }`
+            }
           >
             Onboarding
           </NavLink>
-          <NavLink
-            to="/concept-studio"
-            data-testid="nav-concept-studio-header"
-            onClick={(event) => guardHref("/concept-studio", event, close)}
-            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
-          >
-            <span>Concept Studio</span>
-            <ComingSoon />
-          </NavLink>
-          <NavLink
-            to="/prepare"
-            onClick={(event) => guardHref("/prepare", event, close)}
-            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
-          >
-            Prepare
-          </NavLink>
-          <NavLink
-            to="/progress"
-            onClick={(event) => guardHref("/progress", event, close)}
-            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
-          >
-            Progress
-          </NavLink>
-          <NavLink
-            to="/readiness"
-            onClick={(event) => guardHref("/readiness", event, close)}
-            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
-          >
-            Career Readiness
-          </NavLink>
+        </div>
+
+        <nav ref={navRef} className="relative hidden h-full items-stretch xl:flex" aria-label="Primary">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.href}
+              to={item.href}
+              end={"end" in item ? item.end : undefined}
+              data-testid={item.href === "/concept-studio" ? "nav-concept-studio-header" : undefined}
+              onClick={(event) => guardHref(item.href, event, close)}
+              className={({ isActive }) => desktopClass(isActive)}
+            >
+              <span data-nav-label>{item.label}</span>
+              {"soon" in item ? <ComingSoon /> : null}
+            </NavLink>
+          ))}
+          <span
+            ref={indicatorRef}
+            className="nav-indicator pointer-events-none absolute bottom-0 h-0.5 bg-[#166534] opacity-0"
+            aria-hidden
+          />
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2 self-center pr-3 sm:gap-3 sm:pr-6 xl:ml-0 xl:justify-self-end">
           {user.is_admin && (
-            <span className="hidden lg:inline-flex">
+            <span className="hidden xl:inline-flex">
               <Menu label="Admin" open={openMenu === "admin"} onToggle={() => toggle("admin")}>
                 <MenuLink href="/admin" onDone={close}>
                   Overview
@@ -216,13 +256,11 @@ export default function AppHeader() {
               </Menu>
             </span>
           )}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-1">
           <ThemeToggle className="hidden text-[#111111] sm:grid" />
+          <span className="hidden h-5 w-px bg-[#E5E7EB] sm:block" aria-hidden />
           <button
             type="button"
-            className="rounded-md px-2.5 py-1.5 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8] lg:hidden"
+            className="px-2 text-[14px] text-[#111111] transition-colors duration-200 hover:text-[#166534] xl:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             onClick={() => {
@@ -243,7 +281,7 @@ export default function AppHeader() {
                 setMobileOpen(false);
                 toggle("profile");
               }}
-              className="flex items-center gap-0.5 rounded-md p-1 transition-colors duration-200 hover:bg-[#FEFCE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+              className="flex items-center gap-1 rounded-md p-1 transition-colors duration-200 hover:bg-[#F0FDF4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
             >
               <UserAvatar name={user.name} email={user.email} pictureUrl={user.picture_url} />
               <svg
@@ -274,7 +312,7 @@ export default function AppHeader() {
                 <a
                   role="menuitem"
                   href="mailto:support@interviewcopilot.local"
-                  className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+                  className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#F0FDF4] hover:text-[#166534]"
                   onClick={close}
                 >
                   Help & Support
@@ -293,7 +331,7 @@ export default function AppHeader() {
                     if (requestLeave({ kind: "action", run, focus: event.currentTarget })) return;
                     await run();
                   }}
-                  className="block w-full px-3 py-2 text-left text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+                  className="block w-full px-3 py-2 text-left text-sm text-[#111111] transition-colors duration-200 hover:bg-[#F0FDF4]"
                 >
                   Sign out
                 </button>
@@ -304,76 +342,34 @@ export default function AppHeader() {
       </div>
 
       {mobileOpen && (
-        <nav className="border-t border-[#E5E7EB] bg-white px-2 py-2 lg:hidden" aria-label="Mobile">
-          <Link
-            to="/"
-            onClick={(event) => guardHref("/", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Overview
-          </Link>
-          <Link
-            to="/tracks"
-            onClick={(event) => guardHref("/tracks", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/tracks") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Tracks
-          </Link>
-          <Link
-            to="/onboarding"
-            onClick={(event) => guardHref("/onboarding", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/onboarding") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Onboarding
-          </Link>
-          <Link
-            to="/concept-studio"
-            data-testid="nav-concept-studio"
-            onClick={(event) => guardHref("/concept-studio", event, close)}
-            className={`flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/concept-studio") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            <span>Concept Studio</span>
-            <ComingSoon />
-          </Link>
-          <Link
-            to="/prepare"
-            onClick={(event) => guardHref("/prepare", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/prepare") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Prepare
-          </Link>
-          <Link
-            to="/progress"
-            onClick={(event) => guardHref("/progress", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/progress") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Progress
-          </Link>
-          <Link
-            to="/readiness"
-            onClick={(event) => guardHref("/readiness", event, close)}
-            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
-              here("/readiness") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
-            }`}
-          >
-            Career Readiness
-          </Link>
+        <nav className="border-t border-[#E5E7EB] bg-white px-3 py-2 xl:hidden" aria-label="Mobile">
+          {NAV.map((item) =>
+            item.href === "/concept-studio" ? (
+              <Link
+                key={item.href}
+                to={item.href}
+                data-testid="nav-concept-studio"
+                onClick={(event) => guardHref(item.href, event, close)}
+                className={`flex items-center justify-between ${mobileClass(here(pathname, item.href))}`}
+              >
+                <span>Concept Studio</span>
+                <ComingSoon />
+              </Link>
+            ) : (
+              <Link
+                key={item.href}
+                to={item.href}
+                onClick={(event) => guardHref(item.href, event, close)}
+                className={mobileClass(here(pathname, item.href))}
+              >
+                {item.label}
+              </Link>
+            ),
+          )}
           <Link
             to="/profile"
             onClick={(event) => guardHref("/profile", event, close)}
-            className="block rounded-md px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+            className={mobileClass(false)}
           >
             Settings
           </Link>

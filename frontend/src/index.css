@@ -571,6 +571,10 @@ h1,
   background: rgb(17 17 17 / 0.4);
 }
 
+.nav-indicator {
+  transition: left 200ms ease, width 200ms ease, opacity 200ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .coach-avatar-thinking,
   .coach-typing-dot,
@@ -596,7 +600,8 @@ h1,
     stroke-dashoffset: var(--ring-end);
   }
 
-  .prepare-step-fill {
+.prepare-step-fill,
+  .nav-indicator {
     transition: none;
   }
 
