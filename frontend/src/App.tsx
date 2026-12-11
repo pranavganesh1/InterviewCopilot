@@ -2,11 +2,13 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth } from "./context/AuthContext";
 import AppHeader from "./components/AppHeader";
-import DashboardSidebar from "./components/DashboardSidebar";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import DashboardPage from "./pages/DashboardPage";
 import OnboardingPage from "./pages/OnboardingPage";
+import PreparePage from "./pages/PreparePage";
+import ProgressPage from "./pages/ProgressPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
+import TracksPage from "./pages/TracksPage";
 import SignInPage from "./pages/SignInPage";
 
 // Lazy-load heavier routes (Monaco editor in InterviewPage, reports, admin, readiness)
@@ -15,6 +17,7 @@ const InterviewPage = lazy(() => import("./pages/InterviewPage"));
 const ReportPage = lazy(() => import("./pages/ReportPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const ReadinessPage = lazy(() => import("./pages/ReadinessPage"));
+const ConceptStudioPage = lazy(() => import("./pages/ConceptStudioPage"));
 const AdminOverviewPage = lazy(() => import("./pages/AdminOverviewPage"));
 const SessionInsightPage = lazy(
   () => import("./features/admin-insights/SessionInsightPage"),
@@ -91,16 +94,21 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-dvh overflow-x-clip bg-page text-ink">
-      <DashboardSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-5 sm:py-6 lg:px-6">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-page text-ink">
+      <AppHeader />
+      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 sm:px-6">
           <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={guarded(<DashboardPage />)} />
+              <Route path="/tracks" element={guarded(<TracksPage />)} />
+              <Route path="/prepare" element={guarded(<PreparePage />)} />
+              <Route path="/progress" element={guarded(<ProgressPage />)} />
               <Route path="/profile" element={guarded(<ProfilePage />)} />
               <Route path="/readiness" element={guarded(<ReadinessPage />)} />
+              <Route
+                path="/concept-studio"
+                element={guarded(<ConceptStudioPage />)}
+              />
               <Route
                 path="/admin"
                 element={
@@ -186,8 +194,7 @@ export default function App() {
               />
             </Routes>
           </Suspense>
-        </main>
-      </div>
+      </main>
     </div>
   );
 }

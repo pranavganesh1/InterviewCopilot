@@ -32,6 +32,7 @@ const CAREER = {
       topic: "SQL",
       why: "Weak coverage",
       evidence: "none",
+      evidence_basis: { kind: "demonstrated_weakness", source: "interview_turns" },
       practice: "Write JOIN queries",
       track_subject: "Backend",
     },
@@ -44,6 +45,7 @@ const CAREER = {
       activity: "Practice joins",
       priority: "high",
       track_subject: "Backend",
+      evidence_basis: { kind: "demonstrated_weakness", source: "interview_turns" },
     },
   ],
   next_actions: [
@@ -170,18 +172,21 @@ test("dashboard shows competency categories, roadmap, projects, and history", as
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
-  await expect(page.getByTestId("competency-overview")).toBeVisible();
-  await expect(page.getByTestId("competency-claims")).toContainText("Docker");
-  await expect(page.getByTestId("competency-not-assessed")).toContainText("Caching");
+  await page.goto("/prepare");
   await expect(page.getByTestId("dashboard-roadmap")).toContainText("SQL joins");
   await expect(page.getByTestId("dashboard-roadmap")).toContainText("Not started");
-  await expect(page.getByTestId("project-prep-panel")).toContainText(
-    "Music Database Management System",
-  );
   await expect(page.getByTestId("career-preparation-loop")).toContainText(
     "Start SQL practice",
   );
+  await page.getByRole("tab", { name: "Project Defence" }).click();
+  await expect(page.getByTestId("project-prep-panel")).toContainText(
+    "Music Database Management System",
+  );
+  await page.goto("/readiness");
+  await expect(page.getByTestId("competency-overview")).toBeVisible();
+  await expect(page.getByTestId("competency-claims")).toContainText("Docker");
+  await expect(page.getByTestId("competency-not-assessed")).toContainText("Caching");
+  await page.goto("/progress");
   await expect(page.getByTestId("dashboard-interview-history")).toContainText("Backend");
   await expect(page.getByTestId("dashboard-interview-history")).toContainText("strict");
   await expect(
@@ -216,9 +221,21 @@ test("dashboard empty history and career error states", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Retry" }).first()).toBeVisible();
 });
 
+test("dashboard formats structured evidence when using the career roadmap", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/onboarding/review", (route) =>
+    route.fulfill({ json: { summary: "", item_statuses: [], roadmap: [], next_action: null } }),
+  );
+  await page.goto("/prepare");
+  const roadmap = page.getByTestId("dashboard-roadmap");
+  await roadmap.getByText("Evidence").click();
+  await expect(roadmap).toContainText("demonstrated weakness · interview turns");
+});
+
 test("dashboard is usable on mobile width", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/");
+  await page.goto("/readiness");
   await expect(page.getByTestId("competency-overview")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(overflow).toBeLessThanOrEqual(376);

@@ -41,7 +41,7 @@ export default function CareerStats({
         <div
           role="alert"
           data-testid="career-intelligence-error"
-          className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
         >
           <p className="font-semibold">Couldn’t load career readiness</p>
           <p className="mt-1">{errorMessage}</p>
@@ -55,7 +55,7 @@ export default function CareerStats({
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <article className="rounded-lg border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Career Readiness
         </p>
@@ -78,7 +78,7 @@ export default function CareerStats({
         </div>
       </article>
 
-      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <article className="rounded-lg border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Interviews Completed
         </p>
@@ -94,7 +94,7 @@ export default function CareerStats({
         </p>
       </article>
 
-      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <article className="rounded-lg border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Overall Performance
         </p>
@@ -125,7 +125,7 @@ export default function CareerStats({
         </p>
       </article>
 
-      <article className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <article className="rounded-lg border border-line bg-surface p-4 shadow-card">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
           Target Role Readiness
         </p>

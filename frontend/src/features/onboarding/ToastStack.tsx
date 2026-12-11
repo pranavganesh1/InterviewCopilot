@@ -28,7 +28,7 @@ export default function ToastStack({
           role={t.kind === "error" ? "alert" : "status"}
           aria-live={t.kind === "error" ? "assertive" : "polite"}
           data-testid={`toast-${t.kind}`}
-          className="coach-toast pointer-events-auto flex items-start gap-2 rounded-2xl border border-line/80 bg-surface/90 px-3 py-2.5 text-sm shadow-card backdrop-blur-md"
+          className="coach-toast pointer-events-auto flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm shadow-card"
           onMouseEnter={() => {
             const timer = toastTimers.current.get(t.id);
             if (timer) {

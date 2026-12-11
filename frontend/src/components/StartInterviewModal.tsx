@@ -43,7 +43,7 @@ export default function StartInterviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-stone-900/40 dark:bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-stone-900/40 p-0 dark:bg-black/60 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !requestBusy) close();
       }}

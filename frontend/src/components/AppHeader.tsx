@@ -1,25 +1,112 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { requestLeave } from "../lib/leaveGuard";
 import ThemeToggle from "./ThemeToggle";
 import UserAvatar from "./UserAvatar";
 
+type LeaveEvent = { preventDefault: () => void; currentTarget: HTMLElement };
+
+function guardHref(href: string, event: LeaveEvent, after?: () => void) {
+  if (requestLeave({ kind: "href", href, focus: event.currentTarget })) {
+    event.preventDefault();
+    return;
+  }
+  after?.();
+}
+
+function itemClass(active: boolean) {
+  return `items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] text-[#111111] transition-colors duration-200 sm:px-2.5 ${
+    active ? "bg-[#FEF9C3] font-medium" : "hover:bg-[#FEFCE8]"
+  }`;
+}
+
+function ComingSoon() {
+  return <span className="text-[10px] font-medium leading-none text-[#3f3f46]">Coming Soon</span>;
+}
+
+function Menu({
+  label,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const panelId = useId();
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className="inline-flex items-center rounded-md px-2.5 py-1.5 text-[13px] text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+      >
+        {label}
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          role="menu"
+          className="absolute left-0 z-40 mt-2 w-52 border border-[#E5E7EB] bg-white py-1"
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuLink({
+  href,
+  children,
+  testId,
+  onDone,
+}: {
+  href: string;
+  children: ReactNode;
+  testId?: string;
+  onDone: () => void;
+}) {
+  return (
+    <Link
+      role="menuitem"
+      to={href}
+      data-testid={testId}
+      onClick={(event) => guardHref(href, event, onDone)}
+      className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+    >
+      {children}
+    </Link>
+  );
+}
+
 export default function AppHeader() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [menuPath, setMenuPath] = useState<string | null>(null);
-  const open = menuPath === pathname;
-  const menuRef = useRef<HTMLDivElement>(null);
+  const { pathname, hash } = useLocation();
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
+  const profileOpen = openMenu === "profile";
 
   useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuPath(null);
+    if (!openMenu && !mobileOpen) return;
+    const onDoc = (event: MouseEvent) => {
+      if (!barRef.current?.contains(event.target as Node)) {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuPath(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -27,201 +114,186 @@ export default function AppHeader() {
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [openMenu, mobileOpen]);
 
   if (!user) return null;
 
-  const tabClass = ({ isActive }: { isActive: boolean }) =>
-    `relative px-3 py-2 text-sm font-semibold transition sm:px-4 ${
-      isActive
-        ? "text-accent-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
-        : "text-ink-soft hover:text-ink"
-    }`;
+  const close = () => {
+    setOpenMenu(null);
+    setMobileOpen(false);
+  };
+  const toggle = (name: string) => setOpenMenu((current) => (current === name ? null : name));
+  const onTracks = pathname === "/tracks" || pathname.startsWith("/tracks/");
+  const onHistory = pathname === "/profile" && hash === "#history";
+  const here = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <header className="sticky top-0 z-30 overflow-x-clip border-b border-line bg-surface/95 backdrop-blur">
-      <div className="flex w-full min-w-0 items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-5">
-        <nav className="flex min-w-0 items-center gap-0.5 text-sm sm:gap-1" aria-label="Primary">
+    <header ref={barRef} className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white text-[#111111]">
+      <div className="flex h-16 w-full min-w-0 items-center gap-1 px-2 sm:px-4">
+        <Link
+          to="/"
+          onClick={(event) => guardHref("/", event, close)}
+          className="mr-1 flex shrink-0 items-center gap-1.5 sm:mr-3 sm:gap-2"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden>
+            <path d="M9 4.5 5.2 19.5" fill="none" stroke="#166534" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M17 4.5 13.2 19.5" fill="none" stroke="#65A30D" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+          <span className="text-[13px] font-semibold tracking-tight text-[#111111] sm:text-[15px]">InterviewCopilot</span>
+        </Link>
+
+        <nav className="flex min-w-0 items-center" aria-label="Primary">
           <NavLink
             to="/"
             end
-            onClick={(event) => {
-              if (requestLeave({ kind: "href", href: "/", focus: event.currentTarget })) {
-                event.preventDefault();
-              }
-            }}
-            className={tabClass}
+            onClick={(event) => guardHref("/", event, close)}
+            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
           >
-            InterviewCopilot
+            Overview
           </NavLink>
-          <a
-            href="/#tracks"
-            onClick={(event) => {
-              if (requestLeave({ kind: "href", href: "/#tracks", focus: event.currentTarget })) {
-                event.preventDefault();
-              }
-            }}
-            className={tabClass({ isActive: false })}
+          <NavLink
+            to="/tracks"
+            onClick={(event) => guardHref("/tracks", event, close)}
+            className={`${itemClass(onTracks)} hidden lg:inline-flex`}
           >
             Tracks
-          </a>
+          </NavLink>
           <NavLink
             to="/onboarding"
-            onClick={(event) => {
-              if (requestLeave({ kind: "href", href: "/onboarding", focus: event.currentTarget })) {
-                event.preventDefault();
-              }
-            }}
-            className={tabClass}
+            onClick={(event) => guardHref("/onboarding", event, close)}
+            className={({ isActive }) => `inline-flex ${itemClass(isActive)} ${mobileOpen ? "max-lg:hidden" : ""}`}
           >
             Onboarding
           </NavLink>
+          <NavLink
+            to="/concept-studio"
+            data-testid="nav-concept-studio-header"
+            onClick={(event) => guardHref("/concept-studio", event, close)}
+            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
+          >
+            <span>Concept Studio</span>
+            <ComingSoon />
+          </NavLink>
+          <NavLink
+            to="/prepare"
+            onClick={(event) => guardHref("/prepare", event, close)}
+            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
+          >
+            Prepare
+          </NavLink>
+          <NavLink
+            to="/progress"
+            onClick={(event) => guardHref("/progress", event, close)}
+            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
+          >
+            Progress
+          </NavLink>
+          <NavLink
+            to="/readiness"
+            onClick={(event) => guardHref("/readiness", event, close)}
+            className={({ isActive }) => `${itemClass(isActive)} hidden lg:inline-flex`}
+          >
+            Career Readiness
+          </NavLink>
           {user.is_admin && (
-            <NavLink
-              to="/admin"
-              onClick={(event) => {
-                if (requestLeave({ kind: "href", href: "/admin", focus: event.currentTarget })) {
-                  event.preventDefault();
-                }
-              }}
-              className={tabClass}
-            >
-              Admin
-            </NavLink>
-          )}
-          {user.is_admin && (
-            <NavLink
-              to="/admin/quality"
-              onClick={(event) => {
-                if (
-                  requestLeave({
-                    kind: "href",
-                    href: "/admin/quality",
-                    focus: event.currentTarget,
-                  })
-                ) {
-                  event.preventDefault();
-                }
-              }}
-              className={tabClass}
-            >
-              Quality
-            </NavLink>
+            <span className="hidden lg:inline-flex">
+              <Menu label="Admin" open={openMenu === "admin"} onToggle={() => toggle("admin")}>
+                <MenuLink href="/admin" onDone={close}>
+                  Overview
+                </MenuLink>
+                <MenuLink href="/admin/providers" onDone={close}>
+                  Providers
+                </MenuLink>
+                <MenuLink href="/admin/users" onDone={close}>
+                  Users
+                </MenuLink>
+                <MenuLink href="/admin/quality" onDone={close}>
+                  Quality
+                </MenuLink>
+                <MenuLink href="/admin/incidents" onDone={close}>
+                  Incidents
+                </MenuLink>
+              </Menu>
+            </span>
           )}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <ThemeToggle className="hidden sm:grid" />
-          <div className="relative" ref={menuRef}>
+        <div className="ml-auto flex items-center gap-1">
+          <ThemeToggle className="hidden text-[#111111] sm:grid" />
+          <button
+            type="button"
+            className="rounded-md px-2.5 py-1.5 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8] lg:hidden"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            onClick={() => {
+              setOpenMenu(null);
+              setMobileOpen((value) => !value);
+            }}
+          >
+            {mobileOpen ? "Close" : "Menu"}
+          </button>
+          <div className="relative">
             <button
               type="button"
               data-testid="nav-profile"
-              aria-expanded={open}
+              aria-expanded={profileOpen}
               aria-haspopup="menu"
-              onClick={() => setMenuPath(open ? null : pathname)}
-              className="flex items-center gap-1 rounded-full p-0.5 ring-2 ring-transparent transition hover:ring-line focus-visible:outline-none focus-visible:ring-accent"
+              aria-label="Account menu"
+              onClick={() => {
+                setMobileOpen(false);
+                toggle("profile");
+              }}
+              className="flex items-center gap-0.5 rounded-md p-1 transition-colors duration-200 hover:bg-[#FEFCE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
             >
-              <UserAvatar
-                name={user.name}
-                email={user.email}
-                pictureUrl={user.picture_url}
-              />
+              <UserAvatar name={user.name} email={user.email} pictureUrl={user.picture_url} />
               <svg
-                viewBox="0 0 20 20"
-                className="hidden h-4 w-4 text-ink-faint sm:block"
-                fill="currentColor"
+                viewBox="0 0 12 12"
+                className={`h-3 w-3 text-[#111111] transition-transform duration-200 ${profileOpen ? "rotate-180" : ""}`}
+                aria-hidden
               >
-                <path
-                  fillRule="evenodd"
-                  d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 10.94l3.71-3.71a.75.75 0 1 1 1.06 1.06l-4.24 4.25a.75.75 0 0 1-1.06 0L5.21 8.29a.75.75 0 0 1 .02-1.08Z"
-                  clipRule="evenodd"
-                />
+                <path d="M2.2 4.2 6 8l3.8-3.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               </svg>
             </button>
-
-            {open && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-surface py-1.5 shadow-card"
-              >
-                <Link
-                  role="menuitem"
-                  to="/profile"
-                  onClick={(event) => {
-                    if (requestLeave({ kind: "href", href: "/profile", focus: event.currentTarget })) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setMenuPath(null);
-                  }}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-ink hover:bg-page"
-                >
+            {profileOpen && (
+              <div role="menu" className="absolute right-0 z-40 mt-2 w-56 border border-[#E5E7EB] bg-white py-1">
+                <MenuLink href="/onboarding" onDone={close}>
+                  Profile Vault
+                </MenuLink>
+                <MenuLink href="/profile" onDone={close}>
                   My Profile
-                </Link>
-                <Link
-                  role="menuitem"
-                  to="/readiness"
-                  onClick={(event) => {
-                    if (requestLeave({ kind: "href", href: "/readiness", focus: event.currentTarget })) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setMenuPath(null);
-                  }}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-ink hover:bg-page"
-                  data-testid="nav-readiness"
-                >
-                  Resume readiness
-                </Link>
-                <Link
-                  role="menuitem"
-                  to="/profile#history"
-                  onClick={(event) => {
-                    if (
-                      requestLeave({
-                        kind: "href",
-                        href: "/profile#history",
-                        focus: event.currentTarget,
-                      })
-                    ) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setMenuPath(null);
-                  }}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-ink hover:bg-page"
-                >
+                </MenuLink>
+                <MenuLink href="/readiness" testId="nav-readiness" onDone={close}>
+                  Career Readiness
+                </MenuLink>
+                <MenuLink href="/progress" onDone={close}>
                   Assessment History
-                </Link>
-                <Link
-                  role="menuitem"
-                  to="/profile"
-                  onClick={(event) => {
-                    if (requestLeave({ kind: "href", href: "/profile", focus: event.currentTarget })) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setMenuPath(null);
-                  }}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-ink hover:bg-page"
-                >
+                </MenuLink>
+                <MenuLink href="/profile" onDone={close}>
                   Settings
-                </Link>
+                </MenuLink>
+                <a
+                  role="menuitem"
+                  href="mailto:support@interviewcopilot.local"
+                  className="block px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+                  onClick={close}
+                >
+                  Help & Support
+                </a>
                 <ThemeToggle variant="menuitem" className="sm:hidden" />
-                <div className="my-1 border-t border-line" />
+                <div className="my-1 border-t border-[#E5E7EB]" />
                 <button
                   role="menuitem"
                   type="button"
                   onClick={async (event) => {
                     const run = async () => {
-                      setMenuPath(null);
+                      close();
                       await signOut();
                       navigate("/");
                     };
                     if (requestLeave({ kind: "action", run, focus: event.currentTarget })) return;
                     await run();
                   }}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50"
+                  className="block w-full px-3 py-2 text-left text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
                 >
                   Sign out
                 </button>
@@ -230,6 +302,94 @@ export default function AppHeader() {
           </div>
         </div>
       </div>
+
+      {mobileOpen && (
+        <nav className="border-t border-[#E5E7EB] bg-white px-2 py-2 lg:hidden" aria-label="Mobile">
+          <Link
+            to="/"
+            onClick={(event) => guardHref("/", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Overview
+          </Link>
+          <Link
+            to="/tracks"
+            onClick={(event) => guardHref("/tracks", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/tracks") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Tracks
+          </Link>
+          <Link
+            to="/onboarding"
+            onClick={(event) => guardHref("/onboarding", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/onboarding") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Onboarding
+          </Link>
+          <Link
+            to="/concept-studio"
+            data-testid="nav-concept-studio"
+            onClick={(event) => guardHref("/concept-studio", event, close)}
+            className={`flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/concept-studio") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            <span>Concept Studio</span>
+            <ComingSoon />
+          </Link>
+          <Link
+            to="/prepare"
+            onClick={(event) => guardHref("/prepare", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/prepare") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Prepare
+          </Link>
+          <Link
+            to="/progress"
+            onClick={(event) => guardHref("/progress", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/progress") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Progress
+          </Link>
+          <Link
+            to="/readiness"
+            onClick={(event) => guardHref("/readiness", event, close)}
+            className={`block rounded-md px-3 py-2 text-sm transition-colors duration-200 ${
+              here("/readiness") ? "bg-[#FEF9C3] font-medium text-[#111111]" : "text-[#111111] hover:bg-[#FEFCE8]"
+            }`}
+          >
+            Career Readiness
+          </Link>
+          <Link
+            to="/profile"
+            onClick={(event) => guardHref("/profile", event, close)}
+            className="block rounded-md px-3 py-2 text-sm text-[#111111] transition-colors duration-200 hover:bg-[#FEFCE8]"
+          >
+            Settings
+          </Link>
+          {user.is_admin && (
+            <>
+              <MenuLink href="/admin" onDone={close}>
+                Admin
+              </MenuLink>
+              <MenuLink href="/admin/quality" onDone={close}>
+                Quality
+              </MenuLink>
+            </>
+          )}
+        </nav>
+      )}
+      <span className="sr-only" data-active-history={onHistory ? "yes" : "no"} />
     </header>
   );
 }

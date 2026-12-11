@@ -188,8 +188,10 @@ test("preparation review refresh replaces payload and surfaces 429", async ({ pa
     await route.fulfill({ json: reviewV2 });
   });
 
-  await page.goto("/");
-  await expect(page.getByText("Your personalized preparation plan")).toBeVisible();
+  await page.goto("/prepare");
+  await expect(page.getByRole("heading", { name: "Prepare", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Profile Validation" }).click();
+  await page.getByTestId("preparation-summary").getByText("Profile summary").click();
   await expect(page.getByText("Plan v1")).toBeVisible();
 
   await page.getByTestId("preparation-review-refresh").click();

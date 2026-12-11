@@ -144,7 +144,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
 
   return (
     <section
-      className="space-y-3 rounded-2xl border border-line bg-surface p-4"
+      className="space-y-3 rounded-lg border border-line bg-surface p-4"
       data-testid="resume-vault-manager"
     >
       <div>

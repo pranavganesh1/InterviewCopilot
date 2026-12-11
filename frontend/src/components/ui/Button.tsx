@@ -6,8 +6,8 @@ type Size = "sm" | "md" | "lg";
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-accent text-white hover:bg-accent-strong disabled:bg-accent/40",
   secondary:
-    "border border-line bg-surface text-ink hover:bg-page disabled:opacity-50",
-  ghost: "text-ink-soft hover:bg-page hover:text-ink disabled:opacity-50",
+    "border border-accent bg-surface text-accent-ink hover:bg-accent-soft disabled:opacity-50",
+  ghost: "text-ink hover:bg-accent-soft hover:text-ink disabled:opacity-50",
 };
 
 const SIZES: Record<Size, string> = {

@@ -40,7 +40,7 @@ export function EducationPanel({
             return (
               <li key={item.id} className="relative">
                 <span className="absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-surface" />
-                <div className="rounded-2xl border border-line/80 bg-surface p-3 transition hover:-translate-y-0.5 hover:shadow-card">
+                <div className="rounded-lg border border-line bg-surface p-3">
                   <p className="text-sm font-semibold text-ink">{degree}</p>
                   {institution && (
                     <p className="text-xs text-ink-soft">{institution}</p>

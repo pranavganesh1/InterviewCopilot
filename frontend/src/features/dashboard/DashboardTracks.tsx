@@ -2,7 +2,6 @@ import { useAuth } from "../../context/AuthContext";
 import SectionHeader from "../../components/ui/SectionHeader";
 import NewTrackForm from "./NewTrackForm";
 import TrackCard from "./TrackCard";
-import DashboardSidebarSection from "./DashboardSidebarSection";
 import { TYPE_LABELS } from "./helpers";
 import { useDashboard } from "./DashboardContext";
 import type { SortKey } from "./helpers";
@@ -15,13 +14,13 @@ export default function DashboardTracks() {
     <>
       <div id="tracks" className="flex flex-wrap items-start justify-between gap-3 scroll-mt-24">
         <SectionHeader
-          title="Preparation tracks"
-          subtitle="Each track has its own interviews, feedback, and progression."
+          title="Tracks"
+          subtitle="Create a track, then start an interview."
         />
         <button
           type="button"
           onClick={() => a.setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-accent-strong"
+          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-strong"
         >
           {a.showForm ? (
             "Cancel"
@@ -87,8 +86,7 @@ export default function DashboardTracks() {
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-4">
+      <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-faint">
@@ -184,9 +182,6 @@ export default function DashboardTracks() {
               />
             ))}
           </div>
-        </div>
-
-        <DashboardSidebarSection />
       </div>
     </>
   );

@@ -34,7 +34,7 @@ export default function InterviewHeader({
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-accent-fg">
+            <p className="text-xs text-ink-faint">
               {mode} interview
             </p>
             {personaName && (

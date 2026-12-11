@@ -16,6 +16,13 @@ export type DashboardRoadmapStep = {
 
 export type ChartPoint = { label: string; overall: number | null; technical: number | null };
 
+function briefCopy(text: string) {
+  if (/interview|feedback|weakness|report/i.test(text)) {
+    return "Recommended from interview feedback.";
+  }
+  return text.length > 90 ? `${text.slice(0, 87)}…` : text;
+}
+
 interface Props {
   strengthItems: string[];
   improveItems: string[];
@@ -25,6 +32,8 @@ interface Props {
   assessmentsLoading: boolean;
   roadmapSteps: DashboardRoadmapStep[];
   reviewBusy: boolean;
+  showChart?: boolean;
+  showStrengths?: boolean;
   onStartStep: (step: DashboardRoadmapStep) => void;
 }
 
@@ -37,11 +46,14 @@ export default function CareerAnalysis({
   assessmentsLoading,
   roadmapSteps,
   reviewBusy,
+  showChart = true,
+  showStrengths = true,
   onStartStep,
 }: Props) {
   return (
-    <div className="grid gap-4 xl:grid-cols-3">
-      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card xl:col-span-1">
+    <div className={`grid gap-4 ${showChart && showStrengths ? "xl:grid-cols-3" : ""}`}>
+      {showStrengths && (
+      <article className="rounded-lg border border-line bg-surface p-5 shadow-card xl:col-span-1">
         <h3 className="text-sm font-semibold text-ink">Strength &amp; Weakness Analysis</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <div>
@@ -91,8 +103,10 @@ export default function CareerAnalysis({
           </div>
         )}
       </article>
+      )}
 
-      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+      {showChart && (
+      <article className="rounded-lg border border-line bg-surface p-5 shadow-card">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-ink">Progress Overview</h3>
           <span className="text-[11px] text-ink-faint">Last {Math.max(chartPoints.length, 1)} interviews</span>
@@ -108,8 +122,9 @@ export default function CareerAnalysis({
           />
         </div>
       </article>
+      )}
 
-      <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <article className="rounded-lg border border-line bg-surface p-5 shadow-card">
         <h3 className="text-sm font-semibold text-ink">Preparation Roadmap</h3>
         {roadmapSteps.length === 0 ? (
           <p className="mt-3 text-sm text-ink-faint">
@@ -128,7 +143,9 @@ export default function CareerAnalysis({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-ink">{step.title}</p>
+                      <p className="text-sm font-semibold text-ink">
+                      {String(step.title || "Step").replace(/^revisit:\s*/i, "")}
+                    </p>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           /high/i.test(priority)
@@ -157,17 +174,15 @@ export default function CareerAnalysis({
                       )}
                     </div>
                     {step.why && (
-                      <p className="mt-0.5 text-xs text-ink-soft line-clamp-2">{step.why}</p>
-                    )}
-                    {step.subject && (
-                      <p className="mt-0.5 text-[11px] text-ink-faint">
-                        Track focus: {step.subject}
-                      </p>
+                      <p className="mt-0.5 text-xs text-ink-soft">{briefCopy(step.why)}</p>
                     )}
                     {evidence && (
-                      <p className="mt-0.5 text-[11px] text-ink-faint line-clamp-2">
-                        {evidence}
-                      </p>
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-[11px] font-medium text-ink-faint">
+                          Evidence
+                        </summary>
+                        <p className="mt-1 text-[11px] text-ink-faint">{evidence}</p>
+                      </details>
                     )}
                     {step.subject && completion !== "completed" && (
                       <button

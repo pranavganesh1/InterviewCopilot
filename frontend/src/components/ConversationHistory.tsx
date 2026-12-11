@@ -132,7 +132,7 @@ export default function ConversationHistory({
 
       {open && (
         <div
-          className="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-line bg-surface p-2 shadow-card"
+          className="absolute right-0 z-30 mt-2 w-80 rounded-lg border border-line bg-surface p-2 shadow-card"
           data-testid="conversation-history-panel"
           role="dialog"
           aria-label="Conversation history"
@@ -228,7 +228,7 @@ export default function ConversationHistory({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="conversation-delete-title"
-            className="w-full max-w-sm rounded-2xl border border-line bg-surface p-4 shadow-card"
+            className="w-full max-w-sm rounded-lg border border-line bg-surface p-4 shadow-card"
             onClick={(e) => e.stopPropagation()}
           >
             <h3

@@ -20,6 +20,7 @@ interface Props {
   onNextAction: (action: NextAction) => void;
   onDefend: () => void;
   onPracticeWeak: () => void;
+  showCompetency?: boolean;
 }
 
 export default function CareerNextSteps({
@@ -31,10 +32,11 @@ export default function CareerNextSteps({
   onNextAction,
   onDefend,
   onPracticeWeak,
+  showCompetency = true,
 }: Props) {
   return (
     <>
-      {career && <CompetencyOverview data={career} compact />}
+      {showCompetency && career && <CompetencyOverview data={career} compact />}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ProjectPrepPanel
@@ -44,7 +46,7 @@ export default function CareerNextSteps({
           onDefend={onDefend}
         />
 
-        <article className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <article className="rounded-lg border border-line bg-surface p-5 shadow-card">
           <h3 className="text-sm font-semibold text-ink">Continuous preparation</h3>
           <p className="mt-1 text-xs text-ink-soft">
             Interview → Assessment → Evidence → Career Intelligence → Practice → Reassessment
@@ -92,7 +94,7 @@ export default function CareerNextSteps({
                   to="/readiness"
                   className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
                 >
-                  Open full readiness
+                  Open Career Readiness
                 </Link>
               </div>
             </div>

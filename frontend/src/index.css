@@ -4,55 +4,66 @@
    inline script in index.html and kept in sync by src/lib/theme.ts. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Editorial design system — the single source of truth for color, shadow.
-   Radius + type scales are enforced by usage: rounded-md (controls),
-   rounded-lg (cards/panels), rounded-full (pills); text-xs/sm/base/xl/3xl. */
+/* White page, black text. Green is the action color; yellow is the highlight. */
 @theme {
-  --color-page: #f8f9fe;
+  --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-serif: "Inter", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --color-page: #ffffff;
   --color-surface: #ffffff;
-  --color-ink: #1e1b2e;
-  --color-ink-soft: #5b5670;
-  --color-ink-faint: #9ca3af;
-  --color-line: #e8eaf5;
-  --color-accent: #6366f1;
-  --color-accent-strong: #4f46e5;
-  --color-accent-soft: #eef2ff;
-  /* Accent as *text*: same hue as accent/accent-strong in light, lifted for
-     contrast in dark (bg-accent / bg-accent-strong stay saturated so white
-     button labels keep their contrast). */
-  --color-accent-fg: #6366f1;
-  --color-accent-ink: #4f46e5;
-  --shadow-card: 0 1px 3px 0 rgb(30 27 46 / 0.06), 0 1px 2px -1px rgb(30 27 46 / 0.04);
+  --color-ink: #111111;
+  --color-ink-soft: #3f3f46;
+  --color-ink-faint: #6b7280;
+  --color-line: #e5e7eb;
+  --color-accent: #166534;
+  --color-accent-strong: #14532d;
+  --color-accent-soft: #fefce8;
+  --color-accent-fg: #166534;
+  --color-accent-ink: #14532d;
+  --color-highlight: #facc15;
+  --color-mint: #f0fdf4;
+  --color-lime: #65a30d;
+  --shadow-card: 0 1px 2px 0 rgb(20 20 20 / 0.06);
 }
 
 body {
   @apply bg-page text-ink antialiased;
+  font-family: var(--font-sans);
+}
+
+h1,
+.font-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 /* ---------------------------------------------------------------------------
-   Dark theme. The semantic tokens above flip to an indigo-night palette, and
-   the Tailwind neutral (stone) and status palettes used across the app are
-   remapped so existing utilities stay readable without per-element dark:
+   Dark theme keeps the same green and yellow, on a deep green field.
+   Tailwind stone and status palettes stay remapped so existing utilities
+   remain readable without per-element dark: classes.
    classes: tints (50-300) become low-luminance washes of the hue over the
    dark surface; text shades (600-950) mirror to their light counterparts.
    400/500 are mid-tones that already read on both backgrounds.
    ------------------------------------------------------------------------ */
 .dark {
   color-scheme: dark;
-  --ic-dark-surface: #1b1a28;
+  --ic-dark-surface: #142016;
 
-  --color-page: #12111c;
-  --color-surface: #1b1a28;
-  --color-ink: #ecebf5;
-  --color-ink-soft: #b5b1c9;
-  --color-ink-faint: #8f8ba6;
-  --color-line: #2f2d43;
-  --color-accent: #6366f1;
-  --color-accent-strong: #4f46e5;
-  --color-accent-soft: #26254a;
-  --color-accent-fg: #a5b4fc;
-  --color-accent-ink: #c7d2fe;
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.35);
+  --color-page: #0e1811;
+  --color-surface: #142016;
+  --color-ink: #f4f7f2;
+  --color-ink-soft: #c5d4c8;
+  --color-ink-faint: #8aa892;
+  --color-line: #2a4030;
+  --color-accent: #166534;
+  --color-accent-strong: #15803d;
+  --color-accent-soft: #3f3a14;
+  --color-accent-fg: #86efac;
+  --color-accent-ink: #d9f99d;
+  --color-highlight: #facc15;
+  --color-mint: #14281c;
+  --color-lime: #a3e635;
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.35);
 
   --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 14%, var(--ic-dark-surface));
   --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 22%, var(--ic-dark-surface));
@@ -117,19 +128,19 @@ body {
   --color-orange-800: oklch(90.1% 0.076 70.697);
   --color-orange-900: oklch(95.4% 0.038 75.164);
   --color-orange-950: oklch(98% 0.016 73.684);
-  --color-stone-50: #222133;
-  --color-stone-100: #282739;
-  --color-stone-200: #34324a;
-  --color-stone-300: #46445e;
-  --color-stone-400: #7a7692;
-  --color-stone-500: #9c98b2;
-  --color-stone-600: #b1adc5;
-  --color-stone-700: #c7c4d7;
-  --color-stone-800: #dad8e6;
-  --color-stone-900: #e8e7f0;
-  --color-stone-950: #f4f3f9;
+  --color-stone-50: #1a261c;
+  --color-stone-100: #203026;
+  --color-stone-200: #2c4032;
+  --color-stone-300: #3d5646;
+  --color-stone-400: #7d9a86;
+  --color-stone-500: #9cb5a4;
+  --color-stone-600: #b7cfc0;
+  --color-stone-700: #d0e2d6;
+  --color-stone-800: #e3f0e7;
+  --color-stone-900: #f0f7f2;
+  --color-stone-950: #f7fbf8;
 
-  scrollbar-color: #45435c transparent;
+  scrollbar-color: #3d5646 transparent;
 }
 
 /* Opt-out for elements that are intentionally the same in both themes:
@@ -416,6 +427,150 @@ body {
   animation: coach-toast-in 180ms ease-out both;
 }
 
+@keyframes prepare-draw {
+  from {
+    stroke-dashoffset: 140;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes prepare-march {
+  from {
+    background-position: 0 0;
+    stroke-dashoffset: 0;
+  }
+  to {
+    background-position: 0 12px;
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes prepare-check {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes prepare-line {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes prepare-panel {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.prepare-draw {
+  stroke-dasharray: 8 6;
+  animation: prepare-march 2s linear infinite;
+}
+
+.prepare-check {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 0;
+  animation: prepare-check 0.6s ease-out 0.2s both;
+}
+
+.prepare-line {
+  transform-origin: top;
+  animation: prepare-line 0.7s ease-out both;
+}
+
+.prepare-march-line {
+  width: 2px;
+  background-image: linear-gradient(to bottom, #166534 0 6px, transparent 6px 12px);
+  background-size: 2px 12px;
+  animation: prepare-march 2s linear infinite;
+}
+
+@keyframes prepare-travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.prepare-traveler {
+  offset-path: path("M24 80 C 62 74, 86 60, 118 64 S 168 82, 236 46");
+  offset-rotate: 0deg;
+  animation: prepare-travel 2s linear infinite;
+}
+
+.prepare-step-fill {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 500ms ease;
+}
+
+.prepare-step-fill[data-filled="true"] {
+  transform: scaleX(1);
+}
+
+@keyframes prepare-bar {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.prepare-bar {
+  animation: prepare-bar 2s ease-in-out infinite;
+}
+
+.progress-ring {
+  stroke-dashoffset: var(--ring-end);
+  animation: progress-ring 700ms ease-out;
+}
+
+@keyframes progress-ring {
+  from {
+    stroke-dashoffset: var(--ring-c);
+  }
+  to {
+    stroke-dashoffset: var(--ring-end);
+  }
+}
+
+.prepare-panel {
+  animation: prepare-panel 180ms ease-out;
+}
+
+.prepare-drawer {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: min(32rem, calc(100% - 2rem));
+  margin: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  padding: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.prepare-drawer::backdrop {
+  background: rgb(17 17 17 / 0.4);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .coach-avatar-thinking,
   .coach-typing-dot,
@@ -424,8 +579,29 @@ body {
   .coach-vault-chip,
   .profile-item-fade,
   .coach-status-pulse,
-  .coach-toast {
+  .coach-toast,
+  .prepare-draw,
+  .prepare-check,
+  .prepare-line,
+  .prepare-panel,
+  .prepare-march-line,
+  .prepare-step-fill,
+  .prepare-traveler,
+  .prepare-bar,
+  .progress-ring {
     animation: none;
+  }
+
+  .progress-ring {
+    stroke-dashoffset: var(--ring-end);
+  }
+
+  .prepare-step-fill {
+    transition: none;
+  }
+
+  .prepare-traveler {
+    display: none;
   }
 
   .profile-ring-progress {

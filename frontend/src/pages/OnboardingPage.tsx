@@ -27,15 +27,6 @@ export default function OnboardingPage() {
       style={ctx.keyboardInset ? { paddingBottom: ctx.keyboardInset } : undefined}
     >
       <div
-        className="pointer-events-none absolute -left-20 top-4 h-64 w-64 rounded-full bg-accent/10 blur-3xl"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -right-16 bottom-8 h-72 w-72 rounded-full bg-accent-soft blur-3xl"
-        aria-hidden
-      />
-
-      <div
         className="relative z-10 mb-2.5 shrink-0 space-y-1.5"
         data-testid="resume-upload-bar"
       >
@@ -80,7 +71,7 @@ export default function OnboardingPage() {
         <section
           data-testid="onboarding-chat-panel"
           aria-label="Coach chat"
-          className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border border-line/70 bg-surface shadow-card ${ctx.mobilePane === "chat" ? "flex" : "hidden lg:flex"
+          className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface ${ctx.mobilePane === "chat" ? "flex" : "hidden lg:flex"
             }`}
         >
           {ctx.state.data?.conversation_mode === "deep_dive" && ctx.deepDive.data ? (

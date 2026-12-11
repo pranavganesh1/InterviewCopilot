@@ -55,7 +55,7 @@ export function VaultSidebar({
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line/70 bg-surface shadow-card"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface"
       data-testid="profile-panel"
     >
       <VaultHeader

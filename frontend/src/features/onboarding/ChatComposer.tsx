@@ -32,7 +32,7 @@ export default function ChatComposer({ ctx }: { ctx: Ctx }) {
       className="shrink-0 border-t border-line/70 bg-surface/90 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
     >
       {nudge && !busy && (
-        <div data-testid="idle-nudge" className="mb-2 rounded-2xl border border-accent/20 bg-accent-soft/60 px-3 py-2">
+        <div data-testid="idle-nudge" className="mb-2 rounded-lg border border-accent/20 bg-accent-soft/60 px-3 py-2">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs text-ink">{nudge.text}</p>
             <button

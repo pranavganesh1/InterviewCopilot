@@ -5,6 +5,13 @@ import type {
   ProjectIntelligence,
 } from "./interview";
 
+export interface CareerEvidenceBasis {
+  kind: string;
+  source?: string;
+  project?: string;
+  needs_clarification?: string[];
+}
+
 export interface CareerIntelligence {
   disclaimer: string;
   career_readiness: {
@@ -42,7 +49,7 @@ export interface CareerIntelligence {
     evidence: string;
     practice: string;
     expected_outcome?: string;
-    evidence_basis?: string;
+    evidence_basis?: CareerEvidenceBasis | string;
     track_subject?: string;
     priority?: string;
   }[];
@@ -53,7 +60,7 @@ export interface CareerIntelligence {
     activity?: string;
     expected_outcome?: string;
     priority?: string;
-    evidence_basis?: string;
+    evidence_basis?: CareerEvidenceBasis | string;
     track_subject?: string;
     supporting_evidence?: string;
   }[];

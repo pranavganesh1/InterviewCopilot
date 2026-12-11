@@ -82,7 +82,7 @@ test("Finish Onboarding posts complete then lands on Tracks", async ({
   await page.getByTestId("finish-onboarding").click();
   await expect(page).toHaveURL("/");
   expect(completeCalls).toBe(1);
-  await expect(page.getByRole("heading", { name: "Tracks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Hello,/ })).toBeVisible();
 });
 
 test("completed onboarding shows Go to Tracks, not Finish", async ({

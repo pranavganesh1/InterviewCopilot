@@ -59,7 +59,7 @@ test("track type cards change the fields and submit the existing payload", async
     await route.fulfill({ json: [] });
   });
 
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "New track" }).click();
   const topic = page.getByRole("radio", { name: /Practice a subject/ });
   const role = page.getByRole("radio", { name: /Prepare for a job role/ });
@@ -109,7 +109,7 @@ test("track type cards change the fields and submit the existing payload", async
 test("arrow keys move between track types and Space or Enter selects", async ({ page }) => {
   await mockShell(page);
   await page.route("**/api/v1/tracks", (route) => route.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "New track" }).click();
   const topic = page.getByRole("radio", { name: /Practice a subject/ });
   const role = page.getByRole("radio", { name: /Prepare for a job role/ });
@@ -137,7 +137,7 @@ test("a failed create stays in the form with the typed values", async ({ page })
     }
     await route.fulfill({ json: [] });
   });
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "New track" }).click();
   await page.getByLabel("Subject").fill("Thermodynamics");
   await page.getByLabel("Subject").blur();
@@ -151,7 +151,7 @@ test("the new track form has no horizontal overflow at 375px", async ({ page }) 
   await page.setViewportSize({ width: 375, height: 800 });
   await mockShell(page);
   await page.route("**/api/v1/tracks", (route) => route.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "New track" }).click();
   await page.getByRole("radio", { name: /Paste a job description/ }).click();
   const overflow = await page.evaluate(
