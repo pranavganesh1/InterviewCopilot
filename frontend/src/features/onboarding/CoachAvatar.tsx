@@ -15,22 +15,22 @@ export default function CoachAvatar({
         : "M10 16c1.3.8 2.7.8 4 0";
   return (
     <div
-      className={`${dim} shrink-0 overflow-hidden rounded-full bg-gradient-to-b from-violet-100 to-accent-soft shadow-sm ring-2 ring-surface ${mood === "thinking" ? "coach-avatar-thinking" : ""
+      className={`${dim} shrink-0 overflow-hidden rounded-full bg-accent-soft ring-1 ring-line ${mood === "thinking" ? "coach-avatar-thinking" : ""
         }`}
       aria-hidden
     >
       <svg viewBox="0 0 24 24" className="h-full w-full">
-        <circle cx="12" cy="12" r="11" fill="#e9e0f7" />
-        <circle cx="12" cy="12" r="9.2" fill="#f3effa" />
-        <circle cx="9" cy={eyeY} r="1.15" fill="#3b2a66" />
-        <circle cx="15" cy={eyeY} r="1.15" fill="#3b2a66" />
+        <circle cx="12" cy="12" r="11" fill="#f6e7a0" />
+        <circle cx="12" cy="12" r="9.2" fill="#fffdf4" />
+        <circle cx="9" cy={eyeY} r="1.15" fill="#141414" />
+        <circle cx="15" cy={eyeY} r="1.15" fill="#141414" />
         <circle cx="9.35" cy={eyeY - 0.35} r="0.35" fill="#fff" />
         <circle cx="15.35" cy={eyeY - 0.35} r="0.35" fill="#fff" />
-        <path d={mouth} fill="none" stroke="#7c5cbf" strokeWidth="1.2" strokeLinecap="round" />
+        <path d={mouth} fill="none" stroke="#1b6b32" strokeWidth="1.2" strokeLinecap="round" />
         {mood === "happy" && (
           <>
-            <circle cx="7.2" cy="13.2" r="1.1" fill="#c4b5e8" opacity="0.55" />
-            <circle cx="16.8" cy="13.2" r="1.1" fill="#c4b5e8" opacity="0.55" />
+            <circle cx="7.2" cy="13.2" r="1.1" fill="#8fd39a" opacity="0.8" />
+            <circle cx="16.8" cy="13.2" r="1.1" fill="#8fd39a" opacity="0.8" />
           </>
         )}
       </svg>

@@ -16,11 +16,9 @@ export default function SignInPage() {
   return (
     <div className="grid min-h-screen place-items-center bg-page">
       <Card className="w-full max-w-sm p-8 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">
-          Interview<span className="text-accent-fg">Copilot</span>
-        </h1>
+        <h1 className="font-serif text-3xl text-ink">InterviewCopilot</h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Know your story. Face your interview. Close your gaps.
+          Sign in to practice, review feedback, and continue a track.
         </p>
         {authError && (
           <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">

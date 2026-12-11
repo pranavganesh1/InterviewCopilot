@@ -109,6 +109,10 @@ test.beforeEach(async ({ page }) => {
             topic: "Indexing",
             why: "Weak coverage in the last interview.",
             evidence: "last_coverage=none",
+            evidence_basis: {
+              kind: "demonstrated_weakness",
+              source: "interview_turns",
+            },
             practice: "Explain B-tree indexes with an example.",
             track_subject: "Systems",
           },
@@ -327,6 +331,9 @@ test("career intelligence shows distinct competency categories", async ({ page }
   );
   await expect(page.getByTestId("project-prep-panel")).toContainText("Campus nav");
   await expect(page.getByTestId("career-preparation-loop")).toBeVisible();
+  await expect(page.getByTestId("career-recommendations")).toContainText(
+    "Evidence basis: demonstrated weakness · interview turns",
+  );
 });
 
 test("empty state", async ({ page }) => {
@@ -346,4 +353,28 @@ test("empty state", async ({ page }) => {
   await page.goto("/readiness");
   await expect(page.getByTestId("readiness-empty")).toBeVisible();
   await expect(page.getByRole("link", { name: /Add projects/i })).toBeVisible();
+});
+
+test("automatic readiness check runs once", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/v1/vault/readiness", (route) => {
+    calls += 1;
+    return route.fulfill({ json: READY });
+  });
+  await page.goto("/readiness");
+  await expect(page.getByTestId("readiness-summary")).toBeVisible();
+  await expect.poll(() => calls).toBe(1);
+});
+
+test("readiness rate limit stays in the page error state", async ({ page }) => {
+  await page.route("**/api/v1/vault/readiness", (route) =>
+    route.fulfill({
+      status: 429,
+      json: { detail: "Please wait a moment before running another readiness check." },
+    }),
+  );
+  await page.goto("/readiness");
+  await expect(page.getByTestId("route-error-boundary")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByText("Please wait a moment before running another readiness check.")).toBeVisible();
 });

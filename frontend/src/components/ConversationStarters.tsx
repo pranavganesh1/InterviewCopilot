@@ -117,7 +117,7 @@ export default function ConversationStarters({
               disabled={pending}
               data-testid={`starter-${starter.id}`}
               onClick={() => onSelectStarter(starter.id)}
-              className={`group flex min-h-[4.75rem] items-start gap-3 rounded-2xl border px-3.5 py-3.5 text-left transition ${
+              className={`group flex min-h-[4.75rem] items-start gap-3 rounded-lg border px-3.5 py-3.5 text-left transition ${
                 active
                   ? "border-accent bg-accent-soft shadow-sm"
                   : "border-line bg-surface hover:border-accent/45 hover:bg-accent-soft/50"
@@ -146,7 +146,7 @@ export default function ConversationStarters({
       </div>
 
       {skillGroups.length > 0 && (
-        <div className="rounded-2xl border border-line bg-accent-soft/30 p-3">
+        <div className="rounded-lg border border-line bg-accent-soft/30 p-3">
           <p className="text-xs font-semibold text-ink">Skills from your profile</p>
           <div className="mt-2 space-y-2">
             {skillGroups.map((group) => (
@@ -174,7 +174,7 @@ export default function ConversationStarters({
       )}
 
       {projectList.length > 0 && (
-        <div className="rounded-2xl border border-line bg-accent-soft/30 p-3">
+        <div className="rounded-lg border border-line bg-accent-soft/30 p-3">
           <p className="text-xs font-semibold text-ink">Projects to explore</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {projectList.map((project) => (

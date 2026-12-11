@@ -56,7 +56,7 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
       className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 sm:py-6"
     >
       {messages.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-line bg-accent-soft/40 px-5 py-10 text-center">
+        <div className="rounded-lg border border-dashed border-line bg-accent-soft/40 px-5 py-10 text-center">
           <div className="mx-auto mb-3 flex justify-center">
             <CoachAvatar mood="happy" size="lg" />
           </div>
@@ -104,7 +104,7 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
             )}
             <div className="min-w-0">
               <div
-                className={`min-w-0 break-words rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm [overflow-wrap:anywhere] ${m.role === "user"
+                className={`min-w-0 break-words rounded-lg px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap shadow-sm [overflow-wrap:anywhere] ${m.role === "user"
                   ? "rounded-br-md bg-accent text-white"
                   : m.role === "pending"
                     ? "rounded-bl-md border border-line bg-accent-soft/60 text-ink-soft"
@@ -163,7 +163,7 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
       )}
 
       {(phase === "goals" || phase === "ready" || showGoalMenu) && !finished && (
-        <div className="rounded-2xl border border-line/80 bg-surface/90 p-3">
+        <div className="rounded-lg border border-line/80 bg-surface/90 p-3">
           <GoalDiscovery
             options={state.data?.goal_interest_options ?? []}
             preferences={prefs}
@@ -199,7 +199,7 @@ export default function ChatMessages({ ctx }: { ctx: Ctx }) {
         <div
           data-testid="onboarding-chat-error"
           role="alert"
-          className="ml-10 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
+          className="ml-10 max-w-md rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
         >
           <p>{errorBanner || (coachError ? coachErrorCopy(coachError).text : "")}</p>
           {isLlmNotConfigured(coachError) && (

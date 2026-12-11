@@ -57,7 +57,7 @@ export function ProjectsPanel({
             <article
               key={item.id}
               data-testid={`vault-project-card-${item.id}`}
-              className="rounded-2xl border border-line/80 bg-surface p-3 transition hover:-translate-y-0.5 hover:shadow-card"
+              className="rounded-lg border border-line bg-surface p-3"
             >
               <div className="flex items-start gap-2">
                 <button

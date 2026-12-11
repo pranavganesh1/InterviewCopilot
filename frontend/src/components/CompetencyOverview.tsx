@@ -88,7 +88,7 @@ export default function CompetencyOverview({ data, compact = false }: Props) {
       : data.not_yet_assessed ?? []
   )
     .slice(0, limit)
-    .map((topic) => ({ label: topic, hint: "Not assessed yet" }));
+    .map((topic) => ({ label: topic, hint: "Not assessed." }));
 
   const claims = (
     gaps?.claimed_skills_without_interview?.length
@@ -98,12 +98,12 @@ export default function CompetencyOverview({ data, compact = false }: Props) {
     .slice(0, limit)
     .map((topic) => ({
       label: topic,
-      hint: "Claim — not yet demonstrated",
+      hint: "Not assessed.",
     }));
 
   return (
     <section
-      className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card"
+      className="space-y-4 rounded-lg border border-line bg-surface p-5 shadow-card"
       data-testid="competency-overview"
       aria-labelledby="competency-overview-heading"
     >

@@ -196,7 +196,7 @@ export function ResumePanel({
       <ResumeVaultManager onRequestUpload={() => resumeInputRef.current?.click()} />
       <Link
         to="/readiness"
-        className="block rounded-2xl border border-accent/30 bg-gradient-to-br from-accent-soft to-surface p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-card"
+        className="block rounded-lg border border-line bg-surface p-3.5 transition hover:border-ink/20"
         data-testid="readiness-onboarding-card"
       >
         <h2 className="text-sm font-semibold text-accent-ink">

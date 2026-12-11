@@ -58,7 +58,7 @@ export default class RouteErrorBoundary extends Component<Props, State> {
         role="alert"
         data-testid="route-error-boundary"
       >
-        <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center shadow-card">
+        <div className="w-full max-w-md rounded-lg border border-line bg-surface p-6 text-center shadow-card">
           <h1 className="text-lg font-semibold text-ink">Something went wrong</h1>
           <p className="mt-2 text-sm text-ink-soft">
             An unexpected error occurred while rendering this view. The rest of

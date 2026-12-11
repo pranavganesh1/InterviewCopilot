@@ -39,7 +39,7 @@ export function ExperiencePanel({
           return (
             <article
               key={item.id}
-              className="rounded-2xl border border-line/80 bg-surface p-3 transition hover:-translate-y-0.5 hover:shadow-card"
+              className="rounded-lg border border-line bg-surface p-3"
             >
               <p className="text-sm font-semibold text-ink">{role}</p>
               {org && <p className="text-xs text-ink-soft">{org}</p>}

@@ -14,18 +14,6 @@ const STATUS_LABELS: Record<string, string> = {
   not_assessed: "Not assessed",
 };
 
-const COMPLETION_STYLES: Record<string, string> = {
-  completed: "bg-emerald-50 text-emerald-800",
-  in_progress: "bg-sky-50 text-sky-800",
-  not_started: "bg-stone-100 text-stone-600",
-};
-
-const COMPLETION_LABELS: Record<string, string> = {
-  completed: "Completed",
-  in_progress: "In progress",
-  not_started: "Not started",
-};
-
 type Props = {
   review: ProfileReview | null | undefined;
   userName?: string | null;
@@ -53,7 +41,6 @@ export default function PreparationReviewPanel({
   onSaveSummary,
   onSetItemStatus,
   onNextAction,
-  onStartRecommended,
   onBrowseTracks,
 }: Props) {
   const [editing, setEditing] = useState(false);
@@ -84,17 +71,15 @@ export default function PreparationReviewPanel({
 
   return (
     <section className="space-y-4" data-testid="preparation-review">
-      <div className="overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-r from-accent-soft via-[#ece9fe] to-surface dark:via-accent-soft p-5 shadow-card sm:p-6">
+      <div className="border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-accent-fg">
-              Welcome back{userName ? `, ${userName.split(" ")[0]}` : ""}
+            <p className="text-xs text-ink-faint">
+              {targetLabel || (userName ? userName.split(" ")[0] : "Preparation")}
             </p>
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-ink sm:text-2xl">
-              Your Personalized Preparation Plan
-            </h2>
+            <h2 className="mt-1 text-2xl font-semibold text-ink">Preparation plan</h2>
             <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-              Based on your vault and goals — not guessed proficiency scores.
+              Scores appear only after an interview.
             </p>
             {refreshError && (
               <p
@@ -109,14 +94,12 @@ export default function PreparationReviewPanel({
               <p className="mt-2 text-xs text-ink-faint" data-testid="profile-completeness">
                 Profile signals: {confirmedCount} confirmed
                 {clarify.length > 0 ? ` · ${clarify.length} need clarification` : ""}
-                {notAssessed.length > 0
-                  ? ` · ${notAssessed.length} not yet interview-assessed`
-                  : ""}
+                {notAssessed.length > 0 ? ` · ${notAssessed.length} not assessed` : ""}
               </p>
             )}
           </div>
           <div className="flex w-full flex-col gap-2 sm:max-w-xs lg:w-72">
-            <div className="rounded-xl border border-surface/80 bg-surface/90 p-3 shadow-sm backdrop-blur">
+            <div className="rounded-lg border border-line bg-surface p-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
                 Target Role
               </p>
@@ -302,60 +285,6 @@ export default function PreparationReviewPanel({
           </div>
         </div>
       </div>
-
-      {(review.roadmap?.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-stone-200 bg-surface p-4">
-          <h3 className="text-sm font-semibold text-stone-800">
-            Preparation roadmap
-          </h3>
-          <p className="mt-0.5 text-xs text-stone-500">
-            Recommended from your selected goals and profile — start any step.
-          </p>
-          <ol className="mt-4 grid gap-3 md:grid-cols-2">
-            {review.roadmap!.map((step, index) => (
-              <li
-                key={step.id}
-                className="rounded-lg border border-stone-100 bg-stone-50/60 p-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-stone-400">
-                    Stage {step.stage ?? index + 1}
-                  </p>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      COMPLETION_STYLES[step.completion ?? "not_started"]
-                    }`}
-                  >
-                    {COMPLETION_LABELS[step.completion ?? "not_started"]}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-sm font-semibold text-stone-800">
-                  {step.title}
-                </p>
-                <p className="mt-1 text-xs text-stone-600">{step.why}</p>
-                {step.topics?.length > 0 && (
-                  <p className="mt-2 text-xs text-stone-500">
-                    <span className="font-medium text-stone-700">Topics: </span>
-                    {step.topics.join(", ")}
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-stone-500">
-                  <span className="font-medium text-stone-700">You&apos;ll practise: </span>
-                  {step.practise}
-                </p>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => onStartRecommended(step)}
-                  className="mt-3 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-accent-ink ring-1 ring-accent/30 hover:bg-accent-soft disabled:opacity-40"
-                >
-                  {step.action_label}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
     </section>
   );
 }

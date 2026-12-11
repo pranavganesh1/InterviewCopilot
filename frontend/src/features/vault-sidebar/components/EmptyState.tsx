@@ -1,6 +1,6 @@
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-accent-soft/30 px-4 py-8 text-center">
+    <div className="flex flex-col items-center rounded-lg border border-dashed border-line bg-accent-soft/30 px-4 py-8 text-center">
       <svg viewBox="0 0 48 48" className="mb-3 h-12 w-12 text-accent-fg/50" aria-hidden>
         <rect x="8" y="12" width="32" height="24" rx="4" fill="currentColor" opacity="0.15" />
         <path

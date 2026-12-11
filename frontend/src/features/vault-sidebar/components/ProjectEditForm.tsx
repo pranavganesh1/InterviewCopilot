@@ -37,7 +37,7 @@ export function ProjectEditForm({
 
   return (
     <form
-      className="space-y-2 rounded-2xl border border-accent/30 bg-surface p-3"
+      className="space-y-2 rounded-lg border border-accent/30 bg-surface p-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim() || busy) return;

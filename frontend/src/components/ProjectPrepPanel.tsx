@@ -36,7 +36,7 @@ export default function ProjectPrepPanel({
 
   return (
     <section
-      className="space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-card"
+      className="space-y-3 rounded-lg border border-line bg-surface p-5 shadow-card"
       data-testid="project-prep-panel"
       aria-labelledby="project-prep-heading"
     >

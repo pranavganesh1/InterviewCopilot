@@ -108,6 +108,7 @@ test("menu opens and closes, delete updates counts, and undo restores", async ({
   await page.goto("/");
   const progress = page.getByRole("heading", { name: "Interview Progress" }).locator("..");
   await expect(progress.getByText("Assessments").locator("..")).toContainText("1");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "Track options" }).click();
   await expect(page.getByRole("menuitem", { name: "Open track" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Delete track" })).toBeVisible();

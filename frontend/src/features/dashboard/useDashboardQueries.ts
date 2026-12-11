@@ -5,6 +5,7 @@ import {
   ApiError,
   api,
   type AssessmentSummary,
+  type CareerEvidenceBasis,
   type CareerIntelligence,
   type OpenSessionRow,
   type ProfileReview,
@@ -21,6 +22,15 @@ interface Filters {
   search: string;
   topicFilter: string;
   sortKey: "newest" | "oldest" | "highest_score";
+}
+
+function formatEvidenceBasis(basis: CareerEvidenceBasis | string | undefined): string {
+  if (!basis) return "";
+  if (typeof basis === "string") return basis;
+  return [basis.kind, basis.source, basis.project]
+    .filter((part): part is string => typeof part === "string" && Boolean(part))
+    .map((part) => part.replaceAll("_", " "))
+    .join(" · ");
 }
 
 export function useDashboardQueries({
@@ -218,7 +228,8 @@ export function useDashboardQueries({
           priority: step.priority,
           // Career roadmap has no completion flag — do not invent one.
           completion: undefined as RoadmapCompletion | undefined,
-          evidence: step.supporting_evidence || step.evidence_basis || "",
+          evidence:
+            step.supporting_evidence || formatEvidenceBasis(step.evidence_basis),
         }));
   const primaryNext: NextAction | null =
     review?.next_action ||
@@ -273,6 +284,7 @@ export function useDashboardQueries({
     progressLabel,
     progressUnavailableNote,
     recent,
+    visibleAssessments,
     avgScore,
     interviewsTaken,
     interviewsThisWeek,

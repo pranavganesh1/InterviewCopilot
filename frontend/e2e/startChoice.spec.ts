@@ -142,7 +142,7 @@ test("finish asks for confirmation, then calls the finish endpoint", async ({ pa
     route.fulfill({ status: 404, json: { detail: "not ready" } }),
   );
 
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "Backend Engineer Intern" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Finish and get feedback" }).click();

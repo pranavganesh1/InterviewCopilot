@@ -357,53 +357,51 @@ export default function ProfilePage() {
             )}
 
             <div id="history">
-              <h3 className="mb-2 text-sm font-semibold text-stone-800">
-                Assessment history
-              </h3>
-              <div className="space-y-2">
-                {history.map((a) => {
-                  const topics = [
-                    ...(a.strengths ?? []).slice(0, 3),
-                    ...(a.improvement_areas ?? []).slice(0, 2),
-                  ];
-                  return (
-                  <div
-                    key={a.report_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-surface px-4 py-3"
-                    data-testid="assessment-history-row"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-stone-900">
-                        {a.track_subject}
-                      </p>
-                      <p className="mt-0.5 text-xs text-stone-500">
-                        {new Date(a.created_at).toLocaleString()} ·{" "}
-                        {a.session_mode} · {a.questions_attempted}/{a.max_turns}{" "}
-                        questions · {a.coverage_status}
-                        {a.overall_score != null
-                          ? ` · ${a.overall_score}%`
-                          : ""}
-                      </p>
-                      {topics.length > 0 && (
-                        <p className="mt-1 text-xs text-stone-500">
-                          Topics: {topics.join(", ")}
-                        </p>
-                      )}
-                      {a.summary_overview && (
-                        <p className="mt-1 line-clamp-2 text-xs text-stone-600">
-                          {a.summary_overview}
-                        </p>
-                      )}
-                    </div>
-                    <Link
-                      to={`/tracks/${a.track_id}/report/${a.session_id}`}
-                      className="shrink-0 rounded-md bg-accent px-3 py-2 text-xs font-semibold text-white hover:bg-accent-strong"
-                    >
-                      View Full Feedback
-                    </Link>
-                  </div>
-                  );
-                })}
+              <h3 className="mb-2 text-sm font-semibold text-ink">Assessment history</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[36rem] text-left text-sm">
+                  <thead className="text-xs text-ink-faint">
+                    <tr className="border-b border-line">
+                      <th className="py-2 pr-3 font-medium">Topic</th>
+                      <th className="py-2 pr-3 font-medium">Date</th>
+                      <th className="py-2 pr-3 font-medium">Mode</th>
+                      <th className="py-2 pr-3 font-medium">Score</th>
+                      <th className="py-2 pr-3 font-medium">Questions</th>
+                      <th className="py-2 pr-3 font-medium">Coverage</th>
+                      <th className="py-2 font-medium">Report</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((a) => (
+                      <tr
+                        key={a.report_id}
+                        data-testid="assessment-history-row"
+                        className="border-b border-line last:border-0"
+                      >
+                        <td className="py-2 pr-3 font-medium text-ink">{a.track_subject}</td>
+                        <td className="py-2 pr-3 text-ink-soft">
+                          {new Date(a.created_at).toLocaleDateString()}
+                        </td>
+                        <td className="py-2 pr-3 text-ink-soft">{a.session_mode}</td>
+                        <td className="py-2 pr-3 text-ink">
+                          {a.overall_score == null ? "—" : `${a.overall_score}%`}
+                        </td>
+                        <td className="py-2 pr-3 text-ink-soft">
+                          {a.questions_attempted}/{a.max_turns}
+                        </td>
+                        <td className="py-2 pr-3 text-ink-soft">{a.coverage_status}</td>
+                        <td className="py-2">
+                          <Link
+                            to={`/tracks/${a.track_id}/report/${a.session_id}`}
+                            className="text-xs font-semibold text-accent-fg hover:underline"
+                          >
+                            View report
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </>

@@ -19,7 +19,7 @@ export default function StartOfferDialog({ offer, creating, onDismiss, onConfirm
         if (e.target === e.currentTarget) onDismiss();
       }}
     >
-      <div className="start-modal-panel w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <div className="start-modal-panel w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-card">
         <h2 id="start-interview-title" className="text-lg font-semibold text-ink">
           Let&apos;s start your interview
         </h2>

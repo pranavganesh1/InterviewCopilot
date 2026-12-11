@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { CareerIntelligence } from "../lib/api";
+import type { CareerEvidenceBasis, CareerIntelligence } from "../lib/api";
 import CompetencyOverview from "./CompetencyOverview";
 import ProjectPrepPanel from "./ProjectPrepPanel";
 
@@ -20,6 +20,15 @@ const LEVEL_CLASS: Record<string, string> = {
   needs_focused_practice: "bg-rose-50 text-rose-900",
   strong_evidence: "bg-emerald-50 text-emerald-900",
 };
+
+function formatEvidenceBasis(basis: CareerEvidenceBasis | string | undefined): string | null {
+  if (!basis) return null;
+  if (typeof basis === "string") return basis;
+  return [basis.kind, basis.source, basis.project]
+    .filter((part): part is string => typeof part === "string" && Boolean(part))
+    .map((part) => part.replaceAll("_", " "))
+    .join(" · ");
+}
 
 type Props = {
   data?: CareerIntelligence | null;
@@ -212,21 +221,29 @@ export default function CareerIntelligencePanel({
                 </p>
               ) : (
                 <ul className="mt-2 space-y-2" data-testid="career-recommendations">
-                  {data.recommendations!.slice(0, 5).map((rec) => (
-                    <li key={rec.topic} className="rounded-md border border-line bg-page/60 p-3">
-                      <p className="text-sm font-semibold text-ink">{rec.topic}</p>
-                      <p className="mt-1 text-xs text-ink-soft">{rec.why}</p>
-                      <p className="mt-1 text-xs text-ink">Practice: {rec.practice}</p>
-                      {rec.track_subject && (
-                        <p className="mt-1 text-[11px] text-ink-soft">
-                          Track: {rec.track_subject}
+                  {data.recommendations!.slice(0, 5).map((rec) => {
+                    const basisLabel = formatEvidenceBasis(rec.evidence_basis);
+                    return (
+                      <li key={rec.topic} className="rounded-md border border-line bg-page/60 p-3">
+                        <p className="text-sm font-semibold text-ink">{rec.topic}</p>
+                        <p className="mt-1 text-xs text-ink-soft">{rec.why}</p>
+                        <p className="mt-1 text-xs text-ink">Practice: {rec.practice}</p>
+                        {rec.track_subject && (
+                          <p className="mt-1 text-[11px] text-ink-soft">
+                            Track: {rec.track_subject}
+                          </p>
+                        )}
+                        <p className="mt-1 text-[11px] text-ink-faint">
+                          Evidence: {rec.evidence}
                         </p>
-                      )}
-                      <p className="mt-1 text-[11px] text-ink-faint">
-                        Evidence: {rec.evidence_basis || rec.evidence}
-                      </p>
-                    </li>
-                  ))}
+                        {basisLabel && (
+                          <p className="mt-1 text-[11px] text-ink-faint">
+                            Evidence basis: {basisLabel}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -244,9 +261,12 @@ export default function CareerIntelligencePanel({
                       <span className="font-semibold">{step.topic}</span>
                       <span className="text-ink-soft"> — {step.reason}</span>
                       <p className="text-xs text-ink-soft">{step.activity}</p>
-                      {(step.track_subject || step.supporting_evidence) && (
+                      {(step.track_subject || step.supporting_evidence || step.evidence_basis) && (
                         <p className="text-[11px] text-ink-faint">
-                          {[step.track_subject, step.supporting_evidence || step.evidence_basis]
+                          {[
+                            step.track_subject,
+                            step.supporting_evidence || formatEvidenceBasis(step.evidence_basis),
+                          ]
                             .filter(Boolean)
                             .join(" · ")}
                         </p>

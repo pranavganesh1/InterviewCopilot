@@ -10,7 +10,7 @@ export default function MobilePaneSwitcher({ mobilePane, profilePercent, onSelec
       role="tablist"
       aria-label="Onboarding views"
       data-testid="mobile-pane-switcher"
-      className="relative z-10 mb-2.5 flex shrink-0 gap-1 rounded-2xl border border-line/80 bg-surface/90 p-1 backdrop-blur-md lg:hidden"
+      className="relative z-10 mb-2.5 flex shrink-0 gap-1 rounded-lg border border-line bg-surface p-1 lg:hidden"
     >
       <button
         type="button"

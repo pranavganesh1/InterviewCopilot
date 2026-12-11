@@ -150,9 +150,13 @@ export default function ReadinessPage() {
     retry: false,
   });
 
+  const readinessStarted = useRef(false);
   useEffect(() => {
+    // React StrictMode replays mount effects in development. This mutation is
+    // an action with a per-user rate limit, so keep the mount trigger one-shot.
+    if (readinessStarted.current) return;
+    readinessStarted.current = true;
     readiness.mutate(false);
-    // Intentionally once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -177,12 +181,9 @@ export default function ReadinessPage() {
     <div className="space-y-5" data-testid="readiness-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-accent-fg">
-            Preparation
-          </p>
-          <h1 className="text-xl font-semibold tracking-tight">Career readiness</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Career Readiness</h1>
           <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-            Interview evidence, resume claims to prepare, and a prioritized practice roadmap.
+            Preparedness for your target role, from interview evidence.
           </p>
         </div>
         <button
