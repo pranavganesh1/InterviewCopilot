@@ -236,7 +236,7 @@ async def chat(
         # Retries after a gateway failure must not duplicate the trailing user turn.
         last = history[-1] if history else None
         if not (last and last.get("role") == "user" and str(last.get("content") or "") == message):
-            await conversation_store.append_message(mongo_db, uid, "user", message)
+            await conversation_store.append_message(mongo_db, uid, "user", message, message_id=mid)
             history = await conversation_store.get_messages(mongo_db, uid, limit=24)
         active_mode = (
             conversation_mode or ""
@@ -261,7 +261,9 @@ async def chat(
                 )
                 reply = str(payload.get("reply") or "").strip()
                 if reply:
-                    await conversation_store.append_message(mongo_db, uid, "assistant", reply)
+                    await conversation_store.append_message(
+                        mongo_db, uid, "assistant", reply, message_id=mid
+                    )
                 if mid:
                     await conversation_store.save_idempotent_chat_reply(mongo_db, uid, mid, payload)
                 return payload
@@ -604,7 +606,9 @@ async def chat(
             vault_summary=summary,
             coach_context=coach_ctx,
         )
-        await conversation_store.append_message(mongo_db, uid, "assistant", turn["reply"])
+        await conversation_store.append_message(
+            mongo_db, uid, "assistant", turn["reply"], message_id=mid
+        )
 
         asked = list(coach_ctx.get("asked_questions") or [])
         fp = turn.get("_question_fingerprint") or ""

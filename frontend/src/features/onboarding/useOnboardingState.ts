@@ -261,9 +261,12 @@ export function useOnboardingState() {
     const orphan =
       pendingUser?.status === "failed" ? pendingUser.content.trim() : "";
     if (chat.error || orphan) {
-      const message = (failedMessage ?? orphan ?? input).trim();
+      const message = (failedMessage || orphan || input).trim();
       if (!message) return;
-      const reuseId = autoRetryRef.current?.messageId;
+      const lastTurn = state.data?.messages.at(-1);
+      const savedId = lastTurn?.role === "user" && lastTurn.content === message
+        ? lastTurn.message_id : undefined;
+      const reuseId = chat.variables?.message === message ? chat.variables.messageId : savedId;
       send(message, { force: true, messageId: reuseId });
       return;
     }

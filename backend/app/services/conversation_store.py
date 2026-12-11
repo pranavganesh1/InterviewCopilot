@@ -79,14 +79,22 @@ async def ensure_active_conversation_id(mongo_db: AsyncIOMotorDatabase, user_id:
 
 
 async def append_message(
-    mongo_db: AsyncIOMotorDatabase, user_id: str, role: str, content: str
+    mongo_db: AsyncIOMotorDatabase,
+    user_id: str,
+    role: str,
+    content: str,
+    *,
+    message_id: str | None = None,
 ) -> None:
     now = _now_iso()
+    record = {"role": role, "content": content, "created_at": now}
+    if message_id:
+        record["message_id"] = message_id
     await ensure_active_conversation_id(mongo_db, user_id)
     await mongo_db[CONVERSATIONS].update_one(
         {"user_id": user_id},
         {
-            "$push": {"messages": {"role": role, "content": content, "created_at": now}},
+            "$push": {"messages": record},
             "$set": {"updated_at": now},
             "$setOnInsert": {"created_at": now},
         },
