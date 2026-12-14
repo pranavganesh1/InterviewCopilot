@@ -70,6 +70,43 @@ def overall_score_from_content(content: dict | None) -> int | None:
     return int(round(total / len(items)))
 
 
+def _apply_length_policy(content: dict, session, answered: list) -> dict:
+    """v1 coverage comes from scheduled evidence, not from hitting 15 questions.
+
+    Sessions with no length policy are unchanged.
+    """
+    from app.interview.length_policy import coverage_status, policy_from_plan, tally
+
+    policy = policy_from_plan(getattr(session, "question_plan", None))
+    if not policy:
+        return content
+    status = coverage_status(policy, answered)
+    counts = tally(policy, answered)
+    unassessed = list(content.get("unassessed_topics") or [])
+    for name in counts["not_scheduled"]:
+        label = f"{name} (not scheduled)"
+        if label not in unassessed:
+            unassessed.append(label)
+    for name in counts["scheduled_unassessed"]:
+        label = f"{name} (not assessed this session)"
+        if label not in unassessed:
+            unassessed.append(label)
+    content = dict(content)
+    content["coverage_status"] = status
+    content["length_policy_version"] = policy.get("version")
+    content["stop_reason"] = policy.get("stop_reason")
+    content["question_ceiling"] = int(policy.get("n_max") or 0)
+    content["unassessed_topics"] = unassessed
+    content["summary_overview"] = (
+        f"Evaluated {len(answered)} submitted answers "
+        f"(ceiling {content['question_ceiling']}). "
+        f"{counts['competencies_with_sufficient_evidence']} of "
+        f"{counts['competencies_scheduled']} scheduled competencies have sufficient evidence. "
+        f"Coverage is {status.lower()}."
+    )
+    return content
+
+
 async def process_session_feedback(db: AsyncSession, session_id) -> dict:
     """Run feedback for a completed session and persist the report.
 
@@ -213,6 +250,7 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
         log.info("feedback_needs_key", session_id=str(session.id))
 
     content = enrich_assessments_with_turns(content, answered)
+    content = _apply_length_policy(content, session, answered)
     label = practice_label_for(brief_content if isinstance(brief_content, dict) else {})
     if label:
         content["practice_label"] = label
@@ -425,7 +463,8 @@ async def list_assessments_for_user(db: AsyncSession, user_id) -> dict:
                 "coverage_status": content.get("coverage_status") or "PARTIAL",
                 "overall_score": score,
                 "questions_attempted": attempted,
-                "max_turns": get_settings().interview_max_turns,
+                "max_turns": content.get("question_ceiling") or get_settings().interview_max_turns,
+                "length_policy_version": content.get("length_policy_version"),
                 "status": "completed",
                 "track_archived": archived,
                 "summary_overview": content.get("summary_overview") or "",
@@ -487,7 +526,8 @@ def _report_dict(report: FeedbackReport) -> dict:
         "overall_score": score,
         "performance_level": performance_level_from_score(score),
         "questions_attempted": len(content.get("question_assessments") or []),
-        "max_turns": get_settings().interview_max_turns,
+        "max_turns": content.get("question_ceiling") or get_settings().interview_max_turns,
+        "length_policy_version": content.get("length_policy_version"),
         # Decided here so clients only render it: ready | pending | needs_key.
         "status": report.status,
         "created_at": report.created_at.isoformat(),

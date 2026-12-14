@@ -613,3 +613,103 @@ h1,
     transition: none;
   }
 }
+
+@keyframes signin-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes signin-rail {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes signin-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.signin-enter {
+  animation: signin-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.signin-stage {
+  animation: signin-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.signin-stage:nth-child(1) {
+  animation-delay: 0.08s;
+}
+.signin-stage:nth-child(2) {
+  animation-delay: 0.28s;
+}
+.signin-stage:nth-child(3) {
+  animation-delay: 0.48s;
+}
+.signin-stage:nth-child(4) {
+  animation-delay: 0.68s;
+}
+
+.signin-rail {
+  transform-origin: top center;
+  animation: signin-rail 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.signin-bar {
+  transform-origin: left center;
+  animation: signin-bar 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.signin-bar-1 {
+  animation-delay: 0.45s;
+}
+.signin-bar-2 {
+  animation-delay: 0.58s;
+}
+.signin-bar-3 {
+  animation-delay: 0.71s;
+}
+
+.signin-google {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.signin-google:hover {
+  border-color: #166534;
+  background-color: #f0fdf4;
+  transform: translateY(-1px);
+}
+
+.signin-google:active {
+  transform: translateY(0) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signin-enter,
+  .signin-stage,
+  .signin-rail,
+  .signin-bar {
+    animation: none;
+  }
+
+  .signin-google {
+    transition: none;
+  }
+}

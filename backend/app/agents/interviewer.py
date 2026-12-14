@@ -644,7 +644,12 @@ def apply_local_policy(decision: TurnDecision, payload: dict) -> TurnDecision:
 
     if remaining_slots is not None and int(remaining_slots) <= 0:
         return _apply_closing(decision)
-    if minutes_left is not None and minutes_left <= 5 and payload.get("last_answer"):
+    wrap_buffer = payload.get("wrap_buffer_minutes")
+    try:
+        wrap_limit = float(wrap_buffer) if wrap_buffer is not None else 5.0
+    except (TypeError, ValueError):
+        wrap_limit = 5.0
+    if minutes_left is not None and minutes_left <= wrap_limit and payload.get("last_answer"):
         # Time governor: stop assessment questions; closing only.
         return _apply_closing(decision)
 
@@ -756,7 +761,10 @@ def apply_local_policy(decision: TurnDecision, payload: dict) -> TurnDecision:
             decision = decision.model_copy(update={"next_question": repaired})
 
     # A planned slot is still waiting. Keep going instead of ending early.
-    if decision.decision == "complete" and _plan_still_open(payload, remaining_slots):
+    # v1 stops from evidence in the service; an unused slot must not force more
+    # questions once the scheduled set is no longer open.
+    v1_closed = payload.get("length_policy_version") == "v1" and not payload.get("scheduled_open")
+    if decision.decision == "complete" and _plan_still_open(payload, remaining_slots) and not v1_closed:
         decision = decision.model_copy(
             update={
                 "decision": "next_area",

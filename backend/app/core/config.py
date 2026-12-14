@@ -102,6 +102,14 @@ class Settings(BaseSettings):
     rate_limit_trusted_proxies: str = ""
     rate_limit_overrides: str = ""
     interview_max_turns: int = 15
+    # Uncalibrated length heuristics for v1 sessions. The table in
+    # interview.length_policy never exceeds interview_max_turns.
+    # Confidence cutoff is logged for replay and does not choose the stop.
+    interview_length_confidence_note: float = 0.70
+    interview_wrap_ratio: float = 0.10
+    interview_wrap_floor_minutes: float = 2
+    interview_wrap_ceiling_minutes: float = 8
+    interview_session_coach_budget: int = 4
     # Answers shorter than this (after strip) skip the LLM and score as none.
     eval_min_answer_chars: int = 12
     # Background catch-up for completed sessions missing a report (0 = disabled).

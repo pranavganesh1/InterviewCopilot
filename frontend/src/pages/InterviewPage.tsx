@@ -51,6 +51,7 @@ export default function InterviewPage() {
         progressNum={c.progressNum}
         maxTurns={c.maxTurns}
         answeredCount={c.answeredCount}
+        lengthPolicyVersion={sess.length_policy_version}
         statusLabel={c.statusLabel}
         minutesLeft={c.minutesLeft}
         interviewDone={c.interviewDone}

@@ -674,7 +674,10 @@ function TrendChart({ rows, emptyMessage }: { rows: AssessmentSummary[]; emptyMe
             <p>{formatDate(active.created_at)}</p>
             <p>Score: {Math.round(active.overall_score!)}%</p>
             <p>
-              Questions: {active.questions_attempted}/{active.max_turns}
+              Questions:{" "}
+              {active.length_policy_version === "v1"
+                ? `${active.questions_attempted} answered`
+                : `${active.questions_attempted}/${active.max_turns}`}
             </p>
             <p>Coverage: {interviewCoverage(active.coverage_status)}</p>
             <p>Mode: {active.session_mode}</p>

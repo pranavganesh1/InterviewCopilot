@@ -83,7 +83,9 @@ export default function InterviewHistory({
                     )}
                   </td>
                   <td className="py-2 pr-3 text-ink-soft">
-                    {a.questions_attempted}/{a.max_turns}
+                    {a.length_policy_version === "v1"
+                      ? `${a.questions_attempted} answered`
+                      : `${a.questions_attempted}/${a.max_turns}`}
                   </td>
                   <td className="py-2 pr-3 text-ink-soft">{a.coverage_status || "—"}</td>
                   <td className="py-2">

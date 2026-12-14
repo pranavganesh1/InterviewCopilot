@@ -183,6 +183,9 @@ export interface ReportContent {
   session_mode: string;
   summary_overview: string;
   coverage_status: string;
+  length_policy_version?: string | null;
+  stop_reason?: string | null;
+  question_ceiling?: number | null;
   practice_label?: string;
   persona_id?: string;
   persona_name?: string;

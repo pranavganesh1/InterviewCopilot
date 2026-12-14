@@ -440,14 +440,14 @@ async def start_session(
                     from app.interview.turn_engine import start_explorative
 
                     decision = await start_explorative(
-                        db,
-                        chosen,
-                        brief_content,
+                            db,
+                            chosen,
+                            brief_content,
                         user=user,
-                        mongo_db=mongo_db,
+                            mongo_db=mongo_db,
                         persona_id=persona_id,
                         defense_mode=defense_mode,
-                    )
+                        )
                 except Exception:
                     chosen.status = "aborted"
                     chosen.completed_at = datetime.now(UTC)
@@ -607,9 +607,22 @@ async def start_session(
                 plan_brief["question_areas"] = merged[:12]
     t_plan = time.monotonic()
     # Deterministic plan only at start — avoids a full LLM plan call before Q1.
+    from app.interview.length_policy import make_policy
+
+    settings = get_settings()
+    length_policy = make_policy(
+        plan_brief,
+        duration_minutes,
+        hard_ceiling=settings.interview_max_turns,
+        wrap_ratio=settings.interview_wrap_ratio,
+        wrap_floor=settings.interview_wrap_floor_minutes,
+        wrap_ceiling=settings.interview_wrap_ceiling_minutes,
+        coach_budget=settings.interview_session_coach_budget,
+        confidence_note=settings.interview_length_confidence_note,
+    )
     plan = await question_plan.build_question_plan(
         plan_brief,
-        get_settings().interview_max_turns,
+        int(length_policy["n_max"]),
         allow_llm=False,
         duration_minutes=duration_minutes,
         user_id=coerce_user_id(getattr(user, "id", None)),
@@ -668,6 +681,7 @@ async def start_session(
         domain_profile=start_profile,
         candidate_context=prep_context,
         selected_projects=selected_projects,
+        length_policy=length_policy,
     )
     session = InterviewSession(
         id=session_id,
@@ -707,7 +721,7 @@ async def start_session(
             weak_names=weak_names,
             persona_id=persona_id,
             defense_mode=defense_mode,
-        )
+            )
         turn = await _append_turn(db, session, decision)
         log.info(
             "interview_start_timing",
@@ -878,8 +892,8 @@ async def submit_answer(
         ):
             return await _replay_answered_turn(db, session, prior)
     # Open question, or a legacy row whose answer was saved without an evaluation.
-    last_turn.answer = answer
-    last_turn.answered_at = datetime.now(UTC)
+        last_turn.answer = answer
+        last_turn.answered_at = datetime.now(UTC)
     last_turn.assisted = bool(
         last_turn.assisted
         or last_turn.move == "coach"
@@ -900,8 +914,8 @@ async def submit_answer(
 
     async def _attempt(_ctx):
         return await _decide(
-            db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
-        )
+        db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
+    )
 
     try:
         decision = (
@@ -1047,11 +1061,27 @@ async def submit_answer(
         )
 
     turns_so_far = await _count_turns_for_cap(db, session.id)
-    if (
+    from app.interview.length_policy import choose_stop, policy_from_plan, tally
+
+    length_policy = policy_from_plan(getattr(session, "question_plan", None))
+    stop_reason = None
+    if length_policy:
+        pool_empty = decision.decision == "complete" and "?" not in (decision.next_question or "")
+        stop_reason = choose_stop(
+            minutes_left=_minutes_remaining(session),
+            policy=length_policy,
+            turns=answered_snapshot,
+            pool_empty=pool_empty,
+        )
+    elif (
         decision.decision == "complete"
         or time_up
         or turns_so_far >= get_settings().interview_max_turns
     ):
+        stop_reason = "legacy"
+    if stop_reason:
+        if length_policy and stop_reason != "legacy":
+            _remember_length_stop(session, stop_reason, tally(length_policy, answered_snapshot))
         await _finish(db, session, nc=nc)
         _emit_turn()
         closing = (decision.next_question or "").strip() if decision.decision == "complete" else ""
@@ -1062,6 +1092,7 @@ async def submit_answer(
             "evaluation": decision.evaluation.model_dump(),
             "closing_message": closing or CLOSING_MESSAGE,
             "adaptive_outcome": adaptive_outcome,
+            "stop_reason": None if stop_reason == "legacy" else stop_reason,
         }
 
     # Avoid creating a second open question if one somehow already exists.
@@ -1099,11 +1130,12 @@ def _open_session_payload(session: InterviewSession, turns: list[SessionTurn]) -
         "mode": session.mode,
         "status": session.status,
         "question_index": question_index,
-        "max_turns": get_settings().interview_max_turns,
+        "max_turns": _question_ceiling(session),
         "answered_count": answered,
         "created_at": _as_utc(created).isoformat() if created is not None else None,
         "duration_minutes": int(getattr(session, "duration_minutes", None) or 60),
         "minutes_remaining": remaining,
+        **_length_fields(session),
     }
 
 
@@ -1143,7 +1175,6 @@ async def list_open_sessions_for_user(
     if limit is not None:
         stmt = stmt.limit(max(1, min(int(limit), 100)))
     rows = (await db.execute(stmt)).all()
-    max_turns = get_settings().interview_max_turns
     items: list[dict] = []
     for session, track in rows:
         if _session_timed_out(session):
@@ -1159,11 +1190,12 @@ async def list_open_sessions_for_user(
                 "mode": session.mode,
                 "status": session.status,
                 "question_index": question_index,
-                "max_turns": max_turns,
+                "max_turns": _question_ceiling(session),
                 "answered_count": answered,
                 "created_at": _as_utc(created).isoformat() if created is not None else None,
                 "duration_minutes": int(getattr(session, "duration_minutes", None) or 60),
                 "minutes_remaining": round(max(0.0, _minutes_remaining(session)), 1),
+                **_length_fields(session),
             }
         )
     return items
@@ -1522,6 +1554,58 @@ def _session_timed_out(session: InterviewSession) -> bool:
     return _minutes_remaining(session) <= 0
 
 
+def _remember_length_stop(session: InterviewSession, reason: str, counts: dict) -> None:
+    """Store the v1 stop on the existing plan JSON. No migration."""
+    plan = getattr(session, "question_plan", None)
+    if not isinstance(plan, list) or not plan or not isinstance(plan[0], dict):
+        return
+    first = dict(plan[0])
+    opts = dict(first.get("_session_opts") or {})
+    policy = dict(opts.get("length_policy") or {})
+    policy["stop_reason"] = reason
+    policy["tally"] = {
+        "competencies_scheduled": counts.get("competencies_scheduled"),
+        "competencies_with_coverage": counts.get("competencies_with_coverage"),
+        "competencies_with_sufficient_evidence": counts.get(
+            "competencies_with_sufficient_evidence"
+        ),
+        "scheduled_unassessed": counts.get("scheduled_unassessed") or [],
+        "not_scheduled": counts.get("not_scheduled") or [],
+    }
+    opts["length_policy"] = policy
+    first["_session_opts"] = opts
+    session.question_plan = [first, *plan[1:]]
+    flag_modified(session, "question_plan")
+
+
+def _length_fields(session: InterviewSession) -> dict:
+    from app.interview.length_policy import policy_from_plan
+
+    policy = policy_from_plan(getattr(session, "question_plan", None))
+    if not policy:
+        return {}
+    tally = policy.get("tally") if isinstance(policy.get("tally"), dict) else {}
+    return {
+        "length_policy_version": policy.get("version"),
+        "question_ceiling": int(policy.get("n_max") or 0),
+        "stop_reason": policy.get("stop_reason"),
+        "competencies_scheduled": tally.get("competencies_scheduled"),
+        "competencies_with_coverage": tally.get("competencies_with_coverage"),
+        "competencies_with_sufficient_evidence": tally.get(
+            "competencies_with_sufficient_evidence"
+        ),
+    }
+
+
+def _question_ceiling(session: InterviewSession) -> int:
+    from app.interview.length_policy import policy_from_plan
+
+    policy = policy_from_plan(getattr(session, "question_plan", None))
+    if policy:
+        return int(policy.get("n_max") or get_settings().interview_max_turns)
+    return get_settings().interview_max_turns
+
+
 async def _dispatch_feedback(session: InterviewSession, nc=None) -> None:
     """Publish a feedback job for a session that is already committed completed.
 
@@ -1550,13 +1634,14 @@ def _session_dict(
         "track_id": str(s.track_id),
         "mode": s.mode,
         "status": s.status,
-        "max_turns": get_settings().interview_max_turns,
+        "max_turns": _question_ceiling(s),
         "duration_minutes": s.duration_minutes,
         "created_at": _as_utc(s.created_at).isoformat() if s.created_at else None,
         "persona_id": persona.id,
         "persona_name": persona.name,
         "defense_mode": bool(opts.get("defense_mode")),
         "use_resume": bool(opts.get("use_resume") or opts.get("include_vault_topics")),
+        **_length_fields(s),
     }
     if practice_label:
         body["practice_label"] = practice_label
