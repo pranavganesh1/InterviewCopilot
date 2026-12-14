@@ -7,6 +7,7 @@ interface Props {
   progressNum: number;
   maxTurns: number;
   answeredCount: number;
+  lengthPolicyVersion?: string | null;
   statusLabel: string;
   minutesLeft: number | null;
   interviewDone: boolean;
@@ -23,6 +24,7 @@ export default function InterviewHeader({
   progressNum,
   maxTurns,
   answeredCount,
+  lengthPolicyVersion,
   statusLabel,
   minutesLeft,
   interviewDone,
@@ -68,11 +70,13 @@ export default function InterviewHeader({
             aria-label={`Question progress ${progressNum} of ${maxTurns}`}
           >
             <p className="text-[10px] font-medium uppercase tracking-wide text-ink-soft">
-              Progress
+              {lengthPolicyVersion === "v1" ? "Answered" : "Progress"}
             </p>
             <p className="text-base font-semibold tabular-nums text-ink sm:text-lg">
-              {progressNum}
-              <span className="text-sm font-medium text-ink-faint">/{maxTurns}</span>
+              {lengthPolicyVersion === "v1" ? answeredCount : progressNum}
+              <span className="text-sm font-medium text-ink-faint">
+                {lengthPolicyVersion === "v1" ? ` up to ${maxTurns}` : `/${maxTurns}`}
+              </span>
             </p>
             <p className="text-[11px] font-medium text-ink-soft">{statusLabel}</p>
             {minutesLeft != null && (

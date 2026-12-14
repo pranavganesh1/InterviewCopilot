@@ -237,7 +237,9 @@ export default function ReportPage() {
           </p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-stone-900">
             {attempted}
-            <span className="text-sm font-medium text-stone-400">/{maxTurns}</span>
+            <span className="text-sm font-medium text-stone-400">
+              {c.length_policy_version === "v1" ? ` up to ${maxTurns}` : `/${maxTurns}`}
+            </span>
           </p>
         </div>
         <div className="rounded-lg border border-stone-200 bg-surface p-4 text-center">

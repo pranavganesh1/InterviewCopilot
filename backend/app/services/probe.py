@@ -184,6 +184,9 @@ def session_opts_from_plan(plan: list | None) -> dict:
                 "selected_projects": (
                     [str(t) for t in selected if t][:6] if isinstance(selected, list) else []
                 ),
+                "length_policy": opts.get("length_policy")
+                if isinstance(opts.get("length_policy"), dict)
+                else None,
             }
     return {
         "use_resume": False,
@@ -195,6 +198,7 @@ def session_opts_from_plan(plan: list | None) -> dict:
         "domain_profile": None,
         "candidate_context": None,
         "selected_projects": [],
+        "length_policy": None,
     }
 
 
@@ -218,6 +222,7 @@ def attach_session_opts(
     domain_profile: dict | None = None,
     candidate_context: dict | None = None,
     selected_projects: list[str] | None = None,
+    length_policy: dict | None = None,
 ) -> list[dict]:
     if not plan:
         return plan
@@ -278,6 +283,7 @@ def attach_session_opts(
         "domain_profile": compact_profile,
         "selected_projects": selected,
         "candidate_context": compact_ctx,
+        "length_policy": length_policy if isinstance(length_policy, dict) else None,
     }
     return [first, *plan[1:]]
 

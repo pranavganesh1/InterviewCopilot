@@ -69,6 +69,12 @@ export interface SessionInfo {
   mode: string;
   status: string;
   max_turns?: number;
+  length_policy_version?: string | null;
+  question_ceiling?: number | null;
+  competencies_scheduled?: number | null;
+  competencies_with_coverage?: number | null;
+  competencies_with_sufficient_evidence?: number | null;
+  stop_reason?: string | null;
   duration_minutes: number;
   created_at: string;
   practice_label?: string;

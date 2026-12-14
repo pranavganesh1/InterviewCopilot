@@ -9,6 +9,7 @@ export interface AssessmentSummary {
   overall_score: number | null;
   questions_attempted: number;
   max_turns: number;
+  length_policy_version?: string | null;
   status: string;
   track_archived?: boolean;
   summary_overview: string;

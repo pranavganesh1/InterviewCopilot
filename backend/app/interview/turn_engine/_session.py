@@ -273,6 +273,21 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
         db, session.user_id, session.track_id, exclude_session_id=session.id
     )
     prior_questions = [row["question"] for row in history if row.get("question")][-40:]
+    from app.interview.length_policy import evidence_met, policy_from_plan
+
+    policy = policy_from_plan(session.question_plan)
+    non_coach = sum(
+        1
+        for turn in turns
+        if turn.move != "coach" and str(turn.answer or "").strip()
+    )
+    session_coaches = sum(1 for turn in turns if turn.move == "coach")
+    if policy:
+        remaining_turns = max(0, int(policy.get("n_max") or 1) - non_coach)
+        scheduled_open = not evidence_met(policy, turns)
+    else:
+        remaining_turns = 5
+        scheduled_open = True
     result = await run_explorative_turn(
         session=session,
         graph=graph,
@@ -284,7 +299,13 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
             "current_id": current,
             "time_left_ratio": ratio,
             "consecutive_same": consecutive,
-            "remaining_turns": 5,
+            "remaining_turns": remaining_turns,
+            "minutes_remaining": remaining if policy else None,
+            "wrap_buffer_minutes": policy.get("wrap_buffer_minutes") if policy else None,
+            "length_policy_version": policy.get("version") if policy else None,
+            "scheduled_open": scheduled_open,
+            "session_coach_count": session_coaches,
+            "session_coach_budget": policy.get("session_coach_budget") if policy else None,
             "mode": session.mode,
             "track_id": str(session.track_id),
             "assisted": bool(turns and turns[-1].assisted),

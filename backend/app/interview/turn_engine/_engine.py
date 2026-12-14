@@ -313,6 +313,8 @@ async def run_explorative_turn(
             last_depth=last_depth,
             last_vague=last_vague,
             coach_count=int(meta.get("coach_count") or 0),
+            session_coach_count=int(meta.get("session_coach_count") or 0),
+            session_coach_budget=meta.get("session_coach_budget"),
         )
         graph, node, added = await resolve_target(
             graph,
@@ -396,6 +398,10 @@ async def run_explorative_turn(
             "turns_in_current_area": int(meta.get("turns_in_area") or 0),
             "questions_remaining": int(meta.get("remaining_turns") or 5),
             "current_area": node.area,
+            "length_policy_version": meta.get("length_policy_version"),
+            "scheduled_open": meta.get("scheduled_open", True),
+            "minutes_remaining": meta.get("minutes_remaining"),
+            "wrap_buffer_minutes": meta.get("wrap_buffer_minutes"),
         }
         before = decision.next_question
         if move != "coach":

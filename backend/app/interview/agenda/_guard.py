@@ -56,14 +56,17 @@ def guard_move(
     last_vague: bool = False,
     coach_count: int = 0,
     max_coach: int = 2,
+    session_coach_count: int = 0,
+    session_coach_budget: int | None = None,
 ) -> tuple[str, str | None, str | None]:
     if mode == "strict" and move == "coach":
         return "deepen", target_id or current_id, "coach_not_in_strict"
+    session_open = session_coach_budget is None or session_coach_count < session_coach_budget
     answered_weakly = (last_depth is not None and last_depth <= 1) or last_vague
-    if mode == "guided" and answered_weakly and coach_count < max_coach:
+    if mode == "guided" and answered_weakly and coach_count < max_coach and session_open:
         return "coach", current_id, "guided_coach"
     uncovered = uncovered_bar(graph, states)
-    if mode == "guided" and move == "coach" and coach_count >= max_coach:
+    if mode == "guided" and move == "coach" and (coach_count >= max_coach or not session_open):
         picked = _pick_next_concept(graph, states, uncovered, current_id)
         return "neighbour", picked or target_id, "max_coach"
     if move == "wrap" and uncovered and time_left_ratio >= 0.2:
