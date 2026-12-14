@@ -1,33 +1,20 @@
-import { useMemo, useState } from "react";
-import ComputerScene from "../assets/computer/ComputerScene";
-import ProcessFloor from "../assets/process-floor/ProcessFloor";
+import { useCallback, useMemo, useState } from "react";
 import { markStudied } from "../catalog/progress";
 import { lessonById } from "../registry";
-import {
-  PAGING_EXAMPLE_VA,
-  PAGING_OFFSET_BITS,
-  PAGING_TABLE,
-  translateAddress,
-} from "../simulations/paging";
+import LearningWorkspace, { type WorkspaceContext } from "../story/LearningWorkspace";
+import { sceneForLesson } from "../story/scenes";
 import type { CutawaySpec } from "./cutaway";
-import { lerpCamera, type Camera } from "./clock";
-import JourneyPlayer, { journeyControlClass } from "./JourneyPlayer";
 import type { JourneyStep } from "./journey";
 
-const NEUTRAL = translateAddress({
-  virtualAddress: PAGING_EXAMPLE_VA,
-  offsetBits: PAGING_OFFSET_BITS,
-  pageTable: PAGING_TABLE,
-});
-
-/** Premium journey shell around existing cutaway / process-floor lessons. */
 export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
   const record = lessonById(spec.id);
-  const [choice, setChoice] = useState<Record<string, string>>(() =>
-    Object.fromEntries(spec.choices.map((item) => [item.id, item.defaultId])),
-  );
   const [picked, setPicked] = useState<number | null>(null);
 
+  const objectives = [
+      `How ${record?.title ?? "this concept"} works inside a real system`,
+      "What changes when you adjust the control",
+      "One failure mode to watch for",
+    ];
   const steps: JourneyStep[] = useMemo(
     () =>
       spec.steps.map((step, index) => ({
@@ -38,97 +25,54 @@ export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
         body: step.body,
         look: step.caption,
         formula: null,
+        objectives: index === 0 ? objectives : undefined,
       })),
-    [spec.steps, record?.module],
+    [spec.steps, record?.module, record?.title],
+  );
+
+  const buildScene = useCallback(
+    (ctx: { step: number; progress: number; choice: Record<string, string> }) =>
+      sceneForLesson(spec.id, { step: ctx.step, progress: ctx.progress, choice: ctx.choice }),
+    [spec.id],
   );
 
   if (!record) return null;
 
   return (
-    <JourneyPlayer
+    <LearningWorkspace
       record={record}
       objective={`See how ${record.title.toLowerCase()} works inside a real system.`}
       steps={steps}
       testPrefix="lesson"
       startPlaying={false}
-      renderStage={(ctx) => {
-        const step = spec.steps[ctx.step];
-        const previous: Camera = ctx.step === 0 ? spec.steps[0].camera : spec.steps[ctx.step - 1].camera;
-        const camera = lerpCamera(previous, step.camera, ctx.progress);
-        const open = ctx.step === 0 ? 0 : ctx.step === 1 ? ctx.progress : 1;
-        const token = ctx.step < 2 ? 0 : Math.min(1, ctx.progress);
-        const view = spec.present(choice, ctx.step);
+      choices={spec.choices}
+      objectives={objectives}
+      buildScene={buildScene}
+      renderAside={(ctx: WorkspaceContext) => {
+        const view = spec.present(ctx.choice, ctx.step);
         return (
-          <div className="h-full w-full">
-            {view.floor ? (
-              <ProcessFloor camera={camera} progress={ctx.progress} floor={view.floor} />
-            ) : (
-              <ComputerScene
-                camera={camera}
-                open={open}
-                token={token}
-                showSplit={false}
-                result={{ ...NEUTRAL, frame: null, fault: false }}
-                overlay={view.overlay}
-                screen={view.screen}
-              />
-            )}
-          </div>
-        );
-      }}
-      renderAside={(ctx) => {
-        const view = spec.present(choice, ctx.step);
-        return (
-          <section className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-            <h2 className="text-lg font-semibold text-[#166534]">Interactive simulation</h2>
-            <div className="mt-3 space-y-3">
-              {spec.choices.map((item) => (
-                <div key={item.id} className="space-y-2">
-                  <h3 className="text-sm font-semibold text-[#111111]">{item.label}</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {item.options.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        data-testid={`lesson-choice-${item.id}-${option.id}`}
-                        onClick={() => setChoice((current) => ({ ...current, [item.id]: option.id }))}
-                        className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
-                          choice[item.id] === option.id
-                            ? "border-[#166534] bg-[#F0FDF4] text-[#111111]"
-                            : "border-[#E5E7EB] bg-white text-[#111111]"
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <dl className="mt-4 space-y-2 text-sm text-[#111111]">
+          <section className="rounded-lg border border-[#E5E7EB] bg-[#FAFAF8] p-3">
+            <h3 className="text-sm font-semibold text-[#166534]">Live readouts</h3>
+            <dl className="mt-2 space-y-1 text-sm">
               {view.readouts.map((item) => (
-                <div
-                  key={item.label}
-                  className="flex justify-between gap-3 rounded-md border border-[#E5E7EB] px-3 py-2"
-                  data-testid={`lesson-readout-${item.label}`}
-                >
+                <div key={item.label} className="flex justify-between gap-2" data-testid={`lesson-readout-${item.label}`}>
                   <dt className="text-[#78716c]">{item.label}</dt>
                   <dd className="font-semibold">{item.value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 text-sm leading-6 text-[#111111]" data-testid="lesson-note">
+            <p className="mt-2 text-sm leading-6" data-testid="lesson-note">
               {view.note}
             </p>
           </section>
         );
       }}
-      takeaways={(ctx) => {
-        const view = spec.present(choice, ctx.step);
+      takeaways={(ctx: WorkspaceContext) => {
+        const view = spec.present(ctx.choice, ctx.step);
         return (
-          <section className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-            <h2 className="text-lg font-semibold text-[#111111]">Key takeaways</h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-[#111111]">
+          <section>
+            <h3 className="text-sm font-semibold">Key takeaways</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6">
               <li>{view.overlay.headline}</li>
               <li>{view.overlay.detail}</li>
               <li>{view.note}</li>
@@ -137,9 +81,9 @@ export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
         );
       }}
       renderCheckpoint={() => (
-        <section className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#FEFCE8] p-5" data-testid="lesson-checkpoint">
-          <h3 className="text-base font-semibold text-[#111111]">Checkpoint</h3>
-          <p className="text-base leading-7 text-[#111111]">{spec.checkpoint.prompt}</p>
+        <section className="space-y-3 rounded-lg border border-[#E5E7EB] bg-[#FEFCE8] p-3" data-testid="lesson-checkpoint">
+          <h3 className="text-sm font-semibold">Checkpoint</h3>
+          <p className="text-sm leading-6">{spec.checkpoint.prompt}</p>
           <div className="flex flex-col gap-2">
             {spec.checkpoint.options.map((option, index) => (
               <button
@@ -157,16 +101,12 @@ export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
               </button>
             ))}
           </div>
-          {picked != null && (
-            <p className="text-sm leading-6 text-[#111111]" data-testid="lesson-checkpoint-result">
+          {picked != null ? (
+            <p className="text-sm leading-6" data-testid="lesson-checkpoint-result">
               {picked === spec.checkpoint.answer ? "That matches the lesson. " : "That does not match the lesson. "}
               {spec.checkpoint.explain}
             </p>
-          )}
-          <p className="text-sm text-[#44403c]">This check is study practice. It is not an interview result.</p>
-          <button type="button" className={journeyControlClass} onClick={() => setPicked(null)}>
-            Clear answer
-          </button>
+          ) : null}
         </section>
       )}
     />

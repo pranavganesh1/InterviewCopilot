@@ -38,12 +38,17 @@ export function lesson(
   choices: CutawayChoice[],
   checkpoint: StudioSpec["checkpoint"],
   present: StudioSpec["present"],
+  objectives?: string[],
 ): StudioSpec {
+  const built = steps(stepRows);
+  if (objectives?.length && built[0]) {
+    built[0] = { ...built[0], objectives };
+  }
   return {
     id,
     objective,
     environment,
-    steps: steps(stepRows),
+    steps: built,
     choices,
     checkpoint,
     present,

@@ -97,7 +97,7 @@ export default function App() {
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-page text-ink">
       <AppHeader />
-      <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-6 sm:px-6 ${isStudio ? "max-w-[92rem]" : "max-w-6xl"}`}>
+      <main className={`mx-auto w-full min-w-0 flex-1 ${isStudio ? "max-w-[100rem] px-0 py-0 sm:px-0" : "max-w-6xl px-4 py-6 sm:px-6"}`}>
           <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={guarded(<DashboardPage />)} />

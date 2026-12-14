@@ -15,38 +15,53 @@ import type { StudioSpec } from "../../engine/studio";
 export const networkLessons: StudioSpec[] = [
   lesson(
     "net-packet",
-    "Follow one browser request from your laptop to a server.",
+    "Follow one browser request from a home network to a data centre.",
     "network",
     [
-      ["open", "Real world", "You open a website", "You type a URL and press Enter.", "The browser must turn that click into packets that leave your machine and return with bytes for the page.", "The address bar and the first hop toward the network."],
-      ["stack", "Path", "Layers prepare the packet", "Each layer adds just enough information for the next hop.", "Application data is wrapped for transport, then for the local network. No single layer owns the whole journey.", "Headers stacking around the payload."],
-      ["leave", "Path", "The packet leaves the NIC", "The network interface puts bits on the wire or Wi‑Fi.", "Your machine is now a sender. Switches and routers will forward using addresses they understand.", "NIC and local switch."],
-      ["arrive", "Path", "The server answers", "A response packet travels back along a path that may differ.", "The browser reassembles the payload and paints the page. You experienced networking without seeing a cable.", "Server hop and return path."],
-      ["check", "Practice", "Name the idea", "A website open is a conversation of packets.", "If you only remember one sentence: clicking a link starts an address-driven packet path, not magic.", "The highlighted hop on the path."],
+      ["open", "Opening", "A user opens a website", "Someone at home types a URL and presses Enter.", "The browser turns that click into network work: names, routes, and packets. Nothing useful reaches the server until a request leaves the house.", "Watch Your home — the journey starts on the local device.", "GET /shop"],
+      ["dns", "Names", "DNS resolves when needed", "If the IP is not cached, the resolver answers with an address.", "DNS maps a hostname to an IP so routers know where to send the next packets. Many loads skip a full walk because of cache.", "Home stays quiet while a name lookup may run first.", "name → IP"],
+      ["connect", "Transport", "A connection is established", "TCP completes its handshake toward the server.", "Reliable delivery needs agreement on sequence space before HTTP bytes ride the connection.", "The path to the router lights as the session comes up.", "SYN → ACK"],
+      ["send", "Request", "Sending the request", "The browser sends an HTTP GET; the home router forwards it.", "The yellow packet is the request in transit. The router chooses the next hop toward the data centre that hosts the site.", "Follow GET along the dashed path past the router.", "Current hop: Router"],
+      ["serve", "Response", "The server processes and responds", "An application in the data centre reads the request and writes a response.", "Processing is not magic: code runs on racks that share the same public IP story the DNS answered earlier.", "Data centre racks become active as the packet arrives.", "200 OK"],
+      ["render", "Browser", "The browser renders the response", "HTML, CSS, and assets return; the page paints.", "What you see is reassembled from response packets. The path may differ on the way back, but the conversation is still packets.", "The loop closes: home ↔ router ↔ data centre.", "bytes → pixels"],
     ],
-    [choice("pace", "Replay speed of the story", [["slow", "Slow"], ["fast", "Fast"]], "slow")],
+    [choice("pace", "Packet travel", [["slow", "Slow"], ["fast", "Fast"]], "slow")],
     {
       prompt: "What leaves your computer when you open a website?",
       options: ["Only HTML already in RAM", "Packets carrying a request", "The entire hard disk image"],
       answer: 1,
       explain: "The browser sends packets. HTML arrives later in responses.",
     },
-    (choiceMap, _step, progress) => {
+    (choiceMap, step, progress) => {
       const path = packetPath(choiceMap.pace === "fast" ? Math.min(1, progress + 0.35) : progress);
+      const hops = ["Home", "Router", "Router", "Router", "Server", "Home"];
       return view(
-        `Current hop: ${path.current.label}.`,
-        [["Hop", path.current.label], ["Index", String(path.index)]],
+        `Current hop: ${hops[Math.min(hops.length - 1, step)]}. Destination: Server.`,
+        [
+          ["Current hop", hops[Math.min(hops.length - 1, step)]],
+          ["Destination", "Server"],
+          ["Path index", String(path.index)],
+        ],
         {
-          title: "Opening example.com",
+          title: "One packet's path",
           focus: path.current.id,
           hop: path.index,
           packet: "GET /",
-          caption: "One request is many hops.",
+          caption: "Request in transit.",
           detail: path.current.label,
         },
-        ["A page load is a packet conversation.", "Addresses decide the next hop.", "The browser waits for response packets."],
+        [
+          "A page load is a packet conversation from home through a router to a data centre.",
+          "DNS and TCP prepare the path; HTTP rides packets.",
+          "Changing travel speed only changes how fast the same hops animate.",
+        ],
       );
     },
+    [
+      "Home → router → data centre hops",
+      "Yellow GET token in transit",
+      "HTTP rides packets after DNS/TCP prepare the path",
+    ],
   ),
   lesson(
     "net-ethernet",

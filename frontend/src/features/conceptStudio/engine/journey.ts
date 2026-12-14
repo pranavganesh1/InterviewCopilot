@@ -9,6 +9,8 @@ export type JourneyStep = {
   body: string;
   look: string;
   formula: string | null;
+  /** Right-rail "You'll learn" checklist for this lesson (shared across steps when set on first step). */
+  objectives?: string[];
 };
 
 export type JourneyContext = {

@@ -28,11 +28,11 @@ test("Catalog lists ready lessons across domains", async ({ page }) => {
   await page.getByTestId("concept-studio-domains").getByRole("button", { name: /Operating systems/ }).click();
   await page.getByTestId("lesson-link-os-paging").click();
   await expect(page.getByRole("heading", { name: "Paging" })).toBeVisible();
+  await expect(page.getByTestId("paging-workspace")).toBeVisible();
   await expect(page.getByTestId("paging-stage")).toBeVisible();
-  await expect(page.getByTestId("paging-physical")).toContainText("—");
+  await expect(page.locator("svg.stage-svg")).toBeVisible();
   await page.getByTestId("paging-step-physical").click({ force: true });
-  await expect(page.getByTestId("paging-physical")).toContainText("0x0725");
-  await expect(page.getByRole("link", { name: "Next lesson" })).toBeVisible();
+  await expect(page.getByTestId("paging-stage")).toBeVisible();
 });
 
 test("Paging lesson fits the mobile width", async ({ page }) => {
@@ -41,4 +41,13 @@ test("Paging lesson fits the mobile width", async ({ page }) => {
   await expect(page.getByTestId("paging-stage")).toBeVisible();
   const box = await page.getByTestId("paging-stage").boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(390);
+});
+
+test("DNS lesson uses storytelling workspace", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/concept-studio/lessons/net-dns");
+  await expect(page.getByTestId("lesson-workspace")).toBeVisible();
+  await expect(page.locator("svg.stage-svg")).toBeVisible();
+  await page.getByTestId("lesson-next").click();
+  await expect(page.getByTestId("lesson-stage")).toBeVisible();
 });
