@@ -19,7 +19,7 @@ export default function ConceptStudioPage() {
   const record = lessonById(lessonId);
   if (record?.status === "published" && record.id === "os-paging") {
     return (
-      <article className="mx-auto w-full pb-8" data-testid="concept-studio-status">
+      <article className="mx-auto w-full" data-testid="concept-studio-status">
         <PagingLesson />
       </article>
     );
@@ -27,7 +27,7 @@ export default function ConceptStudioPage() {
   const cutaway = record?.status === "published" ? cutawayById(record.id) : undefined;
   if (cutaway) {
     return (
-      <article className="mx-auto w-full pb-8" data-testid="concept-studio-status">
+      <article className="mx-auto w-full" data-testid="concept-studio-status">
         <CutawayPlayer spec={cutaway} />
       </article>
     );
@@ -35,7 +35,7 @@ export default function ConceptStudioPage() {
   const studio = record?.status === "published" ? studioById(record.id) : undefined;
   if (studio) {
     return (
-      <article className="mx-auto w-full pb-8" data-testid="concept-studio-status">
+      <article className="mx-auto w-full" data-testid="concept-studio-status">
         <StudioPlayer spec={studio} />
       </article>
     );
