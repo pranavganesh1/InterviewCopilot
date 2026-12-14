@@ -14,33 +14,31 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("Concept Studio preview is reachable from desktop navigation", async ({ page }) => {
+test("Catalog lists ready lessons across domains", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/concept-studio");
 
-  const nav = page.getByTestId("nav-concept-studio-header");
-  await expect(nav).toBeVisible();
-  await expect(nav).toContainText("Coming Soon");
-  await expect(page.getByTestId("concept-studio-status")).toContainText("Coming Soon");
-  await expect(
-    page.getByRole("heading", { name: "Understand anything. Visually." }),
-  ).toBeVisible();
-  await expect(page.getByTestId("concept-studio-capability")).toHaveCount(6);
-  await expect(page.getByText("AI-generated personalized courses")).toBeVisible();
-  await expect(page.getByText("Integrated interview preparation")).toBeVisible();
+  await expect(page.getByTestId("nav-concept-studio-header")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Learn how systems actually work/i })).toBeVisible();
+  await expect(page.getByTestId("lesson-link-os-paging")).toBeVisible();
+  await expect(page.getByTestId("lesson-link-os-page-fault")).toBeVisible();
+  await expect(page.getByTestId("lesson-link-os-processes")).toBeVisible();
+  await page.getByRole("button", { name: /Computer networks/ }).click();
+  await expect(page.getByTestId("lesson-link-net-packet")).toBeVisible();
+  await page.getByTestId("concept-studio-domains").getByRole("button", { name: /Operating systems/ }).click();
+  await page.getByTestId("lesson-link-os-paging").click();
+  await expect(page.getByRole("heading", { name: "Paging" })).toBeVisible();
+  await expect(page.getByTestId("paging-stage")).toBeVisible();
+  await expect(page.getByTestId("paging-physical")).toContainText("—");
+  await page.getByTestId("paging-step-physical").click({ force: true });
+  await expect(page.getByTestId("paging-physical")).toContainText("0x0725");
+  await expect(page.getByRole("link", { name: "Next lesson" })).toBeVisible();
 });
 
-test("Concept Studio is reachable from the mobile navigation menu", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/concept-studio");
-  await page.getByRole("button", { name: "Open menu" }).click();
-
-  const nav = page.getByTestId("nav-concept-studio");
-  await expect(nav).toBeVisible();
-  await expect(nav).toContainText("Coming Soon");
-  await nav.click();
-  await expect(page.getByTestId("concept-studio-status")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Understand anything. Visually." }),
-  ).toBeVisible();
+test("Paging lesson fits the mobile width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/concept-studio/lessons/os-paging");
+  await expect(page.getByTestId("paging-stage")).toBeVisible();
+  const box = await page.getByTestId("paging-stage").boundingBox();
+  expect(box?.width ?? 0).toBeLessThanOrEqual(390);
 });

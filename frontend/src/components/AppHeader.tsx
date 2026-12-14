@@ -14,7 +14,7 @@ const NAV = [
   { href: "/prepare", label: "Prepare" },
   { href: "/progress", label: "Progress" },
   { href: "/readiness", label: "Career Readiness" },
-  { href: "/concept-studio", label: "Concept Studio", soon: true },
+  { href: "/concept-studio", label: "Concept Studio" },
 ] as const;
 
 function guardHref(href: string, event: LeaveEvent, after?: () => void) {
@@ -40,14 +40,6 @@ function mobileClass(active: boolean) {
   return `block border-l-2 px-3 py-2 text-[15px] transition-colors duration-200 ${
     active ? "border-[#166534] font-medium text-[#166534]" : "border-transparent text-[#111111] hover:text-[#166534]"
   }`;
-}
-
-function ComingSoon() {
-  return (
-    <span className="rounded-sm bg-[#FEF9C3] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#111111]">
-      Coming Soon
-    </span>
-  );
 }
 
 function BrandMark() {
@@ -224,7 +216,6 @@ export default function AppHeader() {
               className={({ isActive }) => desktopClass(isActive)}
             >
               <span data-nav-label>{item.label}</span>
-              {"soon" in item ? <ComingSoon /> : null}
             </NavLink>
           ))}
           <span
@@ -343,29 +334,17 @@ export default function AppHeader() {
 
       {mobileOpen && (
         <nav className="border-t border-[#E5E7EB] bg-white px-3 py-2 xl:hidden" aria-label="Mobile">
-          {NAV.map((item) =>
-            item.href === "/concept-studio" ? (
-              <Link
-                key={item.href}
-                to={item.href}
-                data-testid="nav-concept-studio"
-                onClick={(event) => guardHref(item.href, event, close)}
-                className={`flex items-center justify-between ${mobileClass(here(pathname, item.href))}`}
-              >
-                <span>Concept Studio</span>
-                <ComingSoon />
-              </Link>
-            ) : (
-              <Link
-                key={item.href}
-                to={item.href}
-                onClick={(event) => guardHref(item.href, event, close)}
-                className={mobileClass(here(pathname, item.href))}
-              >
-                {item.label}
-              </Link>
-            ),
-          )}
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              to={item.href}
+              data-testid={item.href === "/concept-studio" ? "nav-concept-studio" : undefined}
+              onClick={(event) => guardHref(item.href, event, close)}
+              className={mobileClass(here(pathname, item.href))}
+            >
+              {item.label}
+            </Link>
+          ))}
           <Link
             to="/profile"
             onClick={(event) => guardHref("/profile", event, close)}

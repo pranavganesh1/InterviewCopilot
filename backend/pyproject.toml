@@ -51,6 +51,7 @@ testpaths = ["tests"]
 markers = [
     "live: hits the real LLM gateway (skip unless RUN_LIVE_EVAL=1)",
     "qdrant: needs a Qdrant server on localhost:6333",
+    "pure: calculation only; the session skips the database preflight when every collected test has this marker",
 ]
 
 [tool.ruff]

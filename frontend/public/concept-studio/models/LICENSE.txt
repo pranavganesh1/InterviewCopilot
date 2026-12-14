@@ -1,0 +1,2 @@
+﻿CC0 models used by Concept Studio visualizations:
+- server-rack.glb — 42U server rack open frame from 3DAssets.dev (CC0 1.0)

@@ -42,6 +42,7 @@ export default function App() {
   const isInterviewSession = /\/tracks\/[^/]+\/interview\//.test(pathname);
   const isOnboarding = pathname === "/onboarding";
   const isImmersive = isInterviewSession || isOnboarding;
+  const isStudio = pathname.startsWith("/concept-studio");
 
   // Each route gets its own boundary: a failure in one view never unmounts the
   // shell, and navigating to another pathname clears a stale error state.
@@ -96,7 +97,7 @@ export default function App() {
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-page text-ink">
       <AppHeader />
-      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 sm:px-6">
+      <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-6 sm:px-6 ${isStudio ? "max-w-[92rem]" : "max-w-6xl"}`}>
           <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={guarded(<DashboardPage />)} />
@@ -105,8 +106,9 @@ export default function App() {
               <Route path="/progress" element={guarded(<ProgressPage />)} />
               <Route path="/profile" element={guarded(<ProfilePage />)} />
               <Route path="/readiness" element={guarded(<ReadinessPage />)} />
+              <Route path="/concept-studio" element={guarded(<ConceptStudioPage />)} />
               <Route
-                path="/concept-studio"
+                path="/concept-studio/lessons/:lessonId"
                 element={guarded(<ConceptStudioPage />)}
               />
               <Route
