@@ -87,8 +87,16 @@ def run_preflight() -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def infra_preflight() -> None:
-    """Run the preflight once for the whole session."""
+def infra_preflight(request: pytest.FixtureRequest) -> None:
+    """Run the preflight once for the whole session.
+
+    A session whose every test is marked ``pure`` never opens a database.
+    Any other collection, including one mixed file, still requires Postgres
+    and Mongo. The candidate database is unchanged either way.
+    """
+    items = request.session.items
+    if items and all(item.get_closest_marker("pure") is not None for item in items):
+        return
     run_preflight()
 
 

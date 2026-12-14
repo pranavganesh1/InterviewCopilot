@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { clearStudySession } from "../features/conceptStudio/catalog/progress";
 import { api, type User } from "../lib/api";
 import { setAuthFailureHandler } from "../lib/authRefresh";
 
@@ -41,12 +42,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {
+      clearStudySession();
       setUser(null);
     }
   }, []);
 
   useEffect(() => {
-    setAuthFailureHandler(() => setUser(null));
+    setAuthFailureHandler(() => {
+      clearStudySession();
+      setUser(null);
+    });
     return () => setAuthFailureHandler(null);
   }, []);
 
