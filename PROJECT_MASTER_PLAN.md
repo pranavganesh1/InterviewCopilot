@@ -1,6 +1,8 @@
 # InterviewCopilot master plan
 
-**19 December 2026 · Phase 0 · For owner review before implementation**
+**19 December 2026 · Baseline audit · Core text workflow approved**
+
+Implementation is tracked in [TASK_BOARD.md](TASK_BOARD.md) and [PROGRESS.md](PROGRESS.md). Findings and counts below refer to the original baseline. The owner authorized parallel implementation for students and early-career candidates, with synthetic tests and explicit gates for publication of prior work, provider spending, data sharing, destructive migrations, deployment and merge.
 
 Baseline [local HEAD](#1-baseline-and-verification) `5ceaacc` plus the existing unstaged frontend lockfile. The product is an adaptive **practice and reassessment** tool. Its most important test is whether a candidate can see exactly why an answer needs work, practise the missing skill, then demonstrate it independently on a different problem.
 
@@ -333,4 +335,4 @@ Before implementation, reconcile the project builder/tester workflow and availab
 | Delivery | Use the dedicated branch, verify local-only ancestry and confirm publication and builder/tester procedure before implementation pushes. Keep merge approval separate. | Preserves main and avoids unintentionally sharing earlier work. |
 | Operations and extensions | Confirm hosting region, backup objectives, identity configuration and reviewers. Defer code execution, voice and extra infrastructure. | No deployment, additional vendor, purchase or optional rollout is implied. |
 
-**Approval boundary.** This document completes the investigation deliverable. It does not authorize implementation, data migration, public deployment, paid model usage or merging. The next approved work should be a failing first-answer regression and a minimal fix verified through the second question, followed by replay and report correctness.
+**Approval boundary.** The approved first wave covers first-answer persistence, reliable retries, progression, trustworthy feedback, privacy recovery, metering and the frontend build. The later release gates above still apply.
