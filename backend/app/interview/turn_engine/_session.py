@@ -44,11 +44,10 @@ def _slots(graph: ConceptGraph, agenda, existing: list | None) -> list[dict]:
                 "difficulty": "foundational",
             }
         )
-    opts = None
-    if isinstance(existing, list) and existing and isinstance(existing[0], dict):
-        opts = existing[0].get("_session_opts")
-    if isinstance(opts, dict) and slots:
-        slots[0] = {**slots[0], "_session_opts": opts}
+    if slots and isinstance(existing, list) and existing and isinstance(existing[0], dict):
+        for key in ("_session_opts", "_brief_version"):
+            if key in existing[0]:
+                slots[0][key] = existing[0][key]
     return slots
 
 
@@ -214,7 +213,7 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
     coach_counts = {
         str(k): int(v)
         for k, v in (raw_state.get("_coach_counts") or {}).items()
-        if isinstance(v, (int, float))
+        if isinstance(v, int | float)
     }
     from app.interview.agenda.contracts import Agenda
 
@@ -276,11 +275,7 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
     from app.interview.length_policy import evidence_met, policy_from_plan
 
     policy = policy_from_plan(session.question_plan)
-    non_coach = sum(
-        1
-        for turn in turns
-        if turn.move != "coach" and str(turn.answer or "").strip()
-    )
+    non_coach = sum(1 for turn in turns if turn.move != "coach" and str(turn.answer or "").strip())
     session_coaches = sum(1 for turn in turns if turn.move == "coach")
     if policy:
         remaining_turns = max(0, int(policy.get("n_max") or 1) - non_coach)
