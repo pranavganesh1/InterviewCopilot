@@ -105,3 +105,21 @@ async def test_report_requires_auth():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         r = await client.get(f"/api/v1/sessions/{uuid.uuid4()}/report")
     assert r.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_owner_practice_export(clean_users_table):
+    uid, sid, tid = await _setup_completed_session_with_report()
+    other = await _setup_completed_session_with_report()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+    ) as client:
+        path = "/api/v1/auth/me/export"
+        assert (await client.get(path)).status_code == 401
+        resp = await client.get(path, cookies={"ic_access": create_access_token(str(uid))})
+    assert resp.status_code == 200
+    assert "no-store" in resp.headers["cache-control"]
+    assert [t["id"] for t in resp.json()["tracks"]] == [str(tid)]
+    assert [s["id"] for s in resp.json()["sessions"]] == [str(sid)]
+    for secret in [*other, "google_sub", "token_version", "hire_signal", "question_plan"]:
+        assert str(secret) not in resp.text

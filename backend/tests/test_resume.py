@@ -84,6 +84,7 @@ async def test_resume_upload_creates_vault_items(monkeypatch, clean_users_table)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("resume.pdf", make_pdf("Hello Resume"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -109,7 +110,25 @@ async def test_resume_rejects_non_pdf(clean_users_table):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("x.txt", b"plain text", "text/plain")},
             cookies={"ic_access": token},
         )
     assert resp.status_code in (400, 415)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("suffix", ["", "/reprocess"])
+async def test_resume_requires_consent_before_storage(clean_users_table, monkeypatch, suffix):
+    _, token = await _create_user()
+    monkeypatch.setattr("app.api.v1.vault.get_s3_client", lambda: pytest.fail("storage accessed"))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+    ) as client:
+        resp = await client.post(
+            "/api/v1/vault/resume" + suffix,
+            files={"file": ("x.pdf", b"pdf", "application/pdf")},
+            cookies={"ic_access": token},
+        )
+    assert resp.status_code == 422
+    assert "Confirm resume" in resp.json()["detail"]

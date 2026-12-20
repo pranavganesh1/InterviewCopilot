@@ -976,6 +976,25 @@ async def seed_resume_welcome(
     return {"seeded": True, **started}
 
 
+def profile_revision(summary: list[dict]) -> str:
+    import hashlib
+    import json
+
+    facts = sorted(summary, key=lambda row: row["id"])
+    return hashlib.sha256(json.dumps(facts, sort_keys=True).encode()).hexdigest()
+
+
+async def _checked_context(mongo, uid, summary):
+    ctx = await conversation_store.get_coach_context(mongo, uid)
+    if ctx.get("profile_verified") and ctx.get("verified_revision") != profile_revision(summary):
+        ctx = await conversation_store.merge_coach_context(
+            mongo,
+            uid,
+            {"profile_verified": False, "proceed_to_goals": False, "verified_revision": None},
+        )
+    return ctx
+
+
 async def ensure_goals_intro(
     db: AsyncSession,
     mongo_db: AsyncIOMotorDatabase,
@@ -988,7 +1007,7 @@ async def ensure_goals_intro(
     """
     uid = str(user.id)
     summary = await vault_summary(db, user.id)
-    coach_ctx = await conversation_store.get_coach_context(mongo_db, uid)
+    coach_ctx = await _checked_context(mongo_db, uid, summary)
     if not coach_ctx.get("profile_verified"):
         return False
     if not vault_is_ready(summary, coach_ctx):
@@ -1244,7 +1263,7 @@ async def state_extras(
     else:
         summary = await vault_summary(db, user.id)
     prefs = await conversation_store.get_preparation_preferences(mongo_db, str(user.id))
-    coach_ctx = await conversation_store.get_coach_context(mongo_db, str(user.id))
+    coach_ctx = await _checked_context(mongo_db, str(user.id), summary)
     finished = user.onboarding_completed_at is not None
     phase = derive_phase(
         vault_summary=summary,
@@ -1273,6 +1292,7 @@ async def state_extras(
         "conversation_mode": mode,
         "coach_context": coach_ctx,
         "profile_verified": bool(coach_ctx.get("profile_verified")),
+        "profile_revision": profile_revision(summary),
         "profile_gaps": gaps,
         "optional_categories": True,
         "show_starters": _should_show_starters(history, phase, finished),

@@ -656,6 +656,7 @@ test("resume drop zone shows error and success; Go to Tracks navigates", async (
   await page.goto("/onboarding");
   await expect(page.getByTestId("resume-upload-dropzone")).toBeVisible();
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "empty.pdf",
     mimeType: "application/pdf",
@@ -665,6 +666,7 @@ test("resume drop zone shows error and success; Go to Tracks navigates", async (
     "Empty PDF rejected",
   );
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "resume.pdf",
     mimeType: "application/pdf",

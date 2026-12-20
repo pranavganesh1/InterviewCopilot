@@ -1328,11 +1328,24 @@
       "ProfileConfirmRequest": {
         "properties": {
           "confirmed": {
-            "default": true,
             "title": "Confirmed",
             "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           }
         },
+        "required": [
+          "confirmed"
+        ],
         "title": "ProfileConfirmRequest",
         "type": "object"
       },
@@ -4200,6 +4213,25 @@
         ]
       }
     },
+    "/api/v1/auth/me/export": {
+      "get": {
+        "operationId": "export_practice_api_v1_auth_me_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Practice",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "refresh_api_v1_auth_refresh_post",
@@ -6647,6 +6679,24 @@
     "/api/v1/vault/resume": {
       "post": {
         "operationId": "upload_resume_api_v1_vault_resume_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-resume-consent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Resume-Consent"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -6745,6 +6795,24 @@
       "post": {
         "description": "Re-run extraction on the latest stored resume; sync against Profile Vault.",
         "operationId": "reprocess_resume_api_v1_vault_resume_reprocess_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-resume-consent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Resume-Consent"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -6753,6 +6821,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Reprocess Resume",

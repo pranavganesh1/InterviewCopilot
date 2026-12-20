@@ -206,6 +206,7 @@ EMPTY_COACH_CONTEXT: dict = {
     "proceed_to_goals": False,
     # Candidate explicitly verified vault/resume extraction before personalization.
     "profile_verified": False,
+    "verified_revision": None,
 }
 
 
@@ -266,6 +267,7 @@ def normalize_coach_context(raw: dict | None) -> dict:
             "answers_received": _str_list("answers_received", 40),
             "proceed_to_goals": bool(raw.get("proceed_to_goals")),
             "profile_verified": bool(raw.get("profile_verified")),
+            "verified_revision": raw.get("verified_revision"),
         }
     )
     return base

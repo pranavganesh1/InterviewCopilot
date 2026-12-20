@@ -28,6 +28,18 @@ export default function ProfilePage() {
     queryFn: () => api<AssessmentsDashboard>("/me/assessments"),
   });
 
+  const download = useMutation({
+    mutationFn: async () => {
+      const data = await api<unknown>("/auth/me/export");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "practice.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
+
   const save = useMutation({
     mutationFn: (body: ProfileUpdate) =>
       api<User>("/auth/me", {
@@ -247,6 +259,15 @@ export default function ProfilePage() {
             </>
           )}
         </div>
+      </section>
+
+      <section className="space-y-2 rounded-xl border border-stone-200 bg-surface p-5">
+        <h2 className="font-semibold text-ink">Your practice data</h2>
+        <p className="text-sm text-ink-muted">Save your profile, vault entries, tracks and interview transcripts as JSON. This file contains private details. Uploaded files, coach chats and reports are excluded.</p>
+        <button type="button" className="text-sm font-semibold underline" disabled={download.isPending} onClick={() => download.mutate()}>
+          {download.isPending ? "Preparing download…" : "Download practice data"}
+        </button>
+        {download.isError && <p role="alert">Download failed. Please try again.</p>}
       </section>
 
       <ByokSection />

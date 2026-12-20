@@ -270,7 +270,7 @@ export function useOnboardingMutations(deps: Args) {
     mutationFn: (file: File) => {
       const form = new FormData();
       form.append("file", file);
-      return api<ResumeSyncResult>("/vault/resume", { method: "POST", body: form });
+      return api<ResumeSyncResult>("/vault/resume", { method: "POST", headers: { "X-Resume-Consent": "process" }, body: form });
     },
     onSuccess: (data) => {
       setShowStartersOverride(true);

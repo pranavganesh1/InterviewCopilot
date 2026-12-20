@@ -514,6 +514,23 @@ export interface paths {
         patch: operations["update_me_api_v1_auth_me_patch"];
         trace?: never;
     };
+    "/api/v1/auth/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Practice */
+        get: operations["export_practice_api_v1_auth_me_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -2232,11 +2249,10 @@ export interface components {
         };
         /** ProfileConfirmRequest */
         ProfileConfirmRequest: {
-            /**
-             * Confirmed
-             * @default true
-             */
+            /** Confirmed */
             confirmed: boolean;
+            /** Revision */
+            revision?: string | null;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -3769,6 +3785,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_practice_api_v1_auth_me_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -5650,7 +5686,9 @@ export interface operations {
     upload_resume_api_v1_vault_resume_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-resume-consent"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5736,7 +5774,9 @@ export interface operations {
     reprocess_resume_api_v1_vault_resume_reprocess_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-resume-consent"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5749,6 +5789,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

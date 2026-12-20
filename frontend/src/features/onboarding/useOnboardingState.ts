@@ -145,6 +145,7 @@ export function useOnboardingState() {
 
   function pickResume(file: File | undefined | null) {
     if (!file || upload.isPending) return;
+    if (!window.confirm("Store this PDF and let the configured AI provider process its text to update your profile? Cancel to keep the file on your device and enter details manually.")) return;
     setResumeFile(file);
     upload.mutate(file);
   }
