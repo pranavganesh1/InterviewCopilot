@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
@@ -28,9 +28,19 @@ export default function ProfilePage() {
     queryFn: () => api<AssessmentsDashboard>("/me/assessments"),
   });
 
+  const exportRequest = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => exportRequest.current?.abort(), [user?.id]);
   const download = useMutation({
     mutationFn: async () => {
-      const data = await api<unknown>("/auth/me/export");
+      if (!user) return;
+      const request = new AbortController();
+      exportRequest.current = request;
+      const data = await api<unknown>("/auth/me/export", {
+        signal: request.signal,
+        headers: { "X-Expected-Account": user.id },
+      });
+      const current = await api<User>("/auth/me", { signal: request.signal, cache: "no-store" });
+      if (request.signal.aborted || current.id !== user.id) return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
@@ -44,6 +54,7 @@ export default function ProfilePage() {
     mutationFn: (body: ProfileUpdate) =>
       api<User>("/auth/me", {
         method: "PATCH",
+        headers: { "X-Expected-Account": user?.id ?? "" },
         body: JSON.stringify(body),
       }),
     onSuccess: async () => {

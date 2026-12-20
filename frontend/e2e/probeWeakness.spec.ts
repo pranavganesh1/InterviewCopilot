@@ -300,3 +300,35 @@ test("a changed account cannot see the prior assessment while loading", async ({
     release();
   }
 });
+
+test("an account change cancels an in-flight download", async ({ page }) => {
+  let changed = false;
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({ json: changed ? { ...USER, id: "u2", name: "Second account" } : USER }));
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/auth/me/export", async (route) => {
+    await waiting;
+    await route.fulfill({ json: { profile: USER } });
+  });
+  const downloads: string[] = [];
+  page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  await page.goto("/profile");
+  const started = page.waitForRequest("**/api/v1/auth/me/export");
+  const cancelled = page.waitForEvent("requestfailed", (req) => req.url().endsWith("/auth/me/export"));
+  await page.getByRole("button", { name: "Download practice data" }).click();
+  expect((await started).headers()["x-expected-account"]).toBe(USER.id);
+  changed = true;
+  await page.evaluate(() => {
+    const tab = new BroadcastChannel("ic-account");
+    tab.postMessage("u2");
+    tab.close();
+  });
+  try {
+    await expect(page.getByRole("heading", { name: "Second account" })).toBeVisible();
+    await cancelled;
+  } finally {
+    release();
+  }
+  expect(downloads).toEqual([]);
+});

@@ -115,6 +115,12 @@ async def test_owner_practice_export(clean_users_table):
         transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
     ) as client:
         path = "/api/v1/auth/me/export"
+        stale = await client.get(
+            path,
+            headers={"X-Expected-Account": str(other[0])},
+            cookies={"ic_access": create_access_token(str(uid))},
+        )
+        assert stale.status_code == 409
         assert (await client.get(path)).status_code == 401
         resp = await client.get(path, cookies={"ic_access": create_access_token(str(uid))})
     assert resp.status_code == 200
