@@ -38,7 +38,7 @@ function BriefEditor({ trackId, version, content }: { trackId: string; version: 
     }}>
       <p>Changes apply to future interviews. Existing sessions keep their original brief.</p>
       <label className="block">Summary
-        <textarea name="summary" required maxLength={2000} rows={4} className="mt-1 block w-full rounded border p-2" defaultValue={content.summary} />
+        <textarea autoFocus name="summary" required maxLength={2000} rows={4} className="mt-1 block w-full rounded border p-2" defaultValue={content.summary} />
       </label>
       <label className="block">Practice focus
         <textarea name="focus" maxLength={500} rows={2} className="mt-1 block w-full rounded border p-2" defaultValue={content.candidate_angle_notes ?? ""} />
