@@ -1,3 +1,5 @@
+import asyncio
+import time
 import uuid
 from collections import Counter
 
@@ -66,8 +68,16 @@ def overall_score_from_content(content: dict | None) -> int | None:
     items = content.get("question_assessments") or []
     if not items:
         return None
-    total = sum(COVERAGE_POINTS.get(str(q.get("coverage", "")).lower(), 0) for q in items)
-    return int(round(total / len(items)))
+    scores = [
+        COVERAGE_POINTS[coverage]
+        for q in items
+        if isinstance(q, dict)
+        and q.get("assessed", True) is True
+        and not q.get("assisted")
+        and not q.get("assistance_level")
+        and (coverage := str(q.get("coverage", "")).lower()) in COVERAGE_POINTS
+    ]
+    return round(sum(scores) / len(scores)) if scores else None
 
 
 def _apply_length_policy(content: dict, session, answered: list) -> dict:
@@ -80,8 +90,16 @@ def _apply_length_policy(content: dict, session, answered: list) -> dict:
     policy = policy_from_plan(getattr(session, "question_plan", None))
     if not policy:
         return content
-    status = coverage_status(policy, answered)
-    counts = tally(policy, answered)
+    independent = [
+        t
+        for t in answered
+        if (t.evaluation_coverage or "").lower() in COVERAGE_POINTS
+        and not t.assisted
+        and not t.assistance_level
+        and t.move != "coach"
+    ]
+    status = coverage_status(policy, independent)
+    counts = tally(policy, independent)
     unassessed = list(content.get("unassessed_topics") or [])
     for name in counts["not_scheduled"]:
         label = f"{name} (not scheduled)"
@@ -98,7 +116,7 @@ def _apply_length_policy(content: dict, session, answered: list) -> dict:
     content["question_ceiling"] = int(policy.get("n_max") or 0)
     content["unassessed_topics"] = unassessed
     content["summary_overview"] = (
-        f"Evaluated {len(answered)} submitted answers "
+        f"Evaluated {len(independent)} independent answers from {len(answered)} submissions "
         f"(ceiling {content['question_ceiling']}). "
         f"{counts['competencies_with_sufficient_evidence']} of "
         f"{counts['competencies_scheduled']} scheduled competencies have sufficient evidence. "
@@ -107,30 +125,78 @@ def _apply_length_policy(content: dict, session, answered: list) -> dict:
     return content
 
 
+# The unique session report doubles as a durable, fenced work receipt. A
+# pending receipt can be reclaimed after a crash. No transaction spans inference.
+_LEASE_SECONDS = 300
+
+
+async def _locked_report(db, sid):
+    return await db.scalar(
+        select(FeedbackReport)
+        .where(FeedbackReport.session_id == sid)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 async def process_session_feedback(db: AsyncSession, session_id) -> dict:
-    """Run feedback for a completed session and persist the report.
-
-    Idempotent: one report per session (reprocessing replaces it).
-    Only submitted answers are assessed. The report is always grounded in
-    saved per-turn evaluations; the LLM agent enriches when available.
-    """
+    """Claim one completed session, then atomically publish report and progress."""
     sid = uuid.UUID(str(session_id))
-    session = await db.get(InterviewSession, sid)
-    if session is None:
-        log.error(
-            "feedback_session_lookup_miss",
-            session_id=str(session_id),
-            database=get_settings().database_url.rsplit("/", 1)[-1],
-        )
-        raise LookupError("session_not_found")
-    if session.status != "completed":
-        log.info(
-            "feedback_session_not_completed",
-            session_id=str(session.id),
-            status=session.status,
-        )
-        return {"skipped": "session_not_completed"}
+    token = uuid.uuid4().hex
+    for delay in (0, 0.1, 0.25, 0.5, 1):
+        if delay:
+            await asyncio.sleep(delay)
+        session = await db.get(InterviewSession, sid, with_for_update=True, populate_existing=True)
+        if session is None:
+            raise LookupError("session_not_found")
+        if session.status != "completed":
+            await db.commit()
+            return {"skipped": "session_not_completed"}
+        report = await _locked_report(db, sid)
+        if report is None:
+            report = FeedbackReport(
+                session_id=sid,
+                track_id=session.track_id,
+                user_id=session.user_id,
+                content={},
+                status="pending",
+            )
+            db.add(report)
+        elif report.status == "ready":
+            # Also repair projections left behind by a pre-upgrade partial commit.
+            progression = await apply_progression(db, session.track_id)
+            await db.commit()
+            return {"report": _report_dict(report), "progression": progression, "replayed": True}
+        elif report.content.get("_lease_until", 0) > time.time():
+            await db.commit()
+            continue
+        report.status = "pending"
+        report.content = {
+            **report.content,
+            "_lease": token,
+            "_lease_until": time.time() + _LEASE_SECONDS,
+        }
+        await db.commit()
+        break
+    else:
+        return {"skipped": "already_processing"}
 
+    try:
+        return await _generate_report(db, session, token)
+    except Exception:
+        await db.rollback()
+        report = await _locked_report(db, sid)
+        if report and report.content.get("_lease") == token:
+            report.content = _public_content(report.content)
+        await db.commit()
+        raise
+
+
+def _public_content(content: dict) -> dict:
+    return {k: v for k, v in content.items() if k not in {"_lease", "_lease_until"}}
+
+
+async def _generate_report(db, session, token):
     turns = (
         (
             await db.execute(
@@ -167,6 +233,7 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
     reference_notes = await _session_reference_notes(db, session, answered)
 
     payload = {
+        "saved_report": content,
         "session_mode": session.mode,
         "track_subject": track.subject if track else "",
         "brief": brief_content,
@@ -199,6 +266,8 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
     }
     if reference_notes:
         payload["reference_notes"] = reference_notes
+
+    await db.commit()  # release the read transaction before contacting the provider
 
     from app.resilience import Phase, run_phase
 
@@ -303,30 +372,18 @@ async def process_session_feedback(db: AsyncSession, session_id) -> dict:
             error=str(exc)[:200],
         )
 
-    existing = (
-        await db.execute(select(FeedbackReport).where(FeedbackReport.session_id == session.id))
-    ).scalar_one_or_none()
-    if existing is None:
-        report = FeedbackReport(
-            session_id=session.id,
-            track_id=session.track_id,
-            user_id=session.user_id,
-            content=content,
-            status=status,
-        )
-        db.add(report)
-    else:
-        existing.content = content
-        existing.status = status
-        report = existing
-    await db.commit()
-    await db.refresh(report)
-
+    report = await _locked_report(db, session.id)
+    if not report or report.content.get("_lease") != token:
+        await db.commit()
+        return {"skipped": "claim_lost"}
+    report.content = content
+    report.status = status
     if status == "needs_key":
-        # Progression waits for the real report, so it is never applied twice.
+        await db.commit()
         return {"report": _report_dict(report), "progression": None, "needs_key": True}
 
-    progression = await apply_progression(db, session.track_id, content, session.mode)
+    progression = await apply_progression(db, session.track_id)
+    await db.commit()
     log.info(
         "feedback_report_persisted",
         session_id=str(session.id),
@@ -346,7 +403,12 @@ async def get_report_for_session(db: AsyncSession, user_id, session_id) -> dict 
     ).scalar_one_or_none()
     if report is None:
         return None
-    payload = _report_dict(report)
+    # Revalidate historical reports written before citation verification.
+    turns = (
+        await db.scalars(select(SessionTurn).where(SessionTurn.session_id == session.id))
+    ).all()
+    verified = enrich_assessments_with_turns(report.content, turns)
+    payload = _report_dict(report, content=verified)
     from app.interview.answer_patterns import habits_for_user
 
     payload["habits"] = await habits_for_user(db, user_id)
@@ -409,7 +471,7 @@ async def list_assessments_for_user(db: AsyncSession, user_id) -> dict:
             select(FeedbackReport, Track, InterviewSession)
             .join(Track, Track.id == FeedbackReport.track_id)
             .join(InterviewSession, InterviewSession.id == FeedbackReport.session_id)
-            .where(FeedbackReport.user_id == user_id)
+            .where(FeedbackReport.user_id == user_id, FeedbackReport.status != "pending")
             .order_by(FeedbackReport.created_at.desc())
         )
     ).all()
@@ -516,8 +578,8 @@ def _candidate_view(value):
     return value
 
 
-def _report_dict(report: FeedbackReport) -> dict:
-    content = report.content if isinstance(report.content, dict) else {}
+def _report_dict(report: FeedbackReport, *, content: dict | None = None) -> dict:
+    content = _public_content(report.content if content is None else content)
     score = overall_score_from_content(content)
     return {
         "id": str(report.id),

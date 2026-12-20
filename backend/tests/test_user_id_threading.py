@@ -267,14 +267,28 @@ async def test_feedback_agent_forwards_user_id_to_both_gateway_calls(monkeypatch
     async def fake_structured(client=None, *, user_id=None, schema=None, **_kwargs):
         seen.append(user_id)
         if schema is _EvidenceList:
-            return _EvidenceList()
-        return FeedbackReportContent(
-            session_mode="strict", summary_overview="ok", coverage_status="MINIMAL"
-        )
+            return schema(items=[{"turn_index": 1, "evidence_excerpt": "chaining"}])
+        return schema(actions=[{"turn_index": 1, "strategy": "example"}])
 
     monkeypatch.setattr(feedback_agent, "structured_completion", fake_structured)
 
-    await feedback_agent.run_feedback_agent(payload={}, user_id=UID)
+    saved = FeedbackReportContent(
+        session_mode="strict",
+        summary_overview="One independent answer.",
+        coverage_status="PARTIAL",
+        question_assessments=[
+            feedback_agent.QuestionEvidence(
+                turn_index=1,
+                question="How do you handle a collision?",
+                answer="I would use chaining.",
+                coverage="partial",
+                observation="Named a strategy.",
+            )
+        ],
+    )
+    await feedback_agent.run_feedback_agent(
+        payload={"saved_report": saved.model_dump()}, user_id=UID
+    )
 
     assert seen == [UID, UID]
 

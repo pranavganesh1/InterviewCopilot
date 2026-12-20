@@ -7,6 +7,8 @@ This builder never reads session.hire_signal or any admin verdict field.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from app.agents.feedback_agent import (
     AssessedCompetency,
     FeedbackReportContent,
@@ -64,76 +66,76 @@ def _apply_question_meta(row: dict, turn: SessionTurn) -> None:
         row["unit"] = meta.get("unit") or ""
 
 
-def enrich_assessments_with_turns(content: dict, answered_turns: list[SessionTurn]) -> dict:
-    """Merge real Q&A + saved eval fields onto question_assessments (by turn_index)."""
-    by_index = {t.turn_index: t for t in answered_turns}
-    items = list(content.get("question_assessments") or [])
-    enriched = []
-    for item in items:
-        row = dict(item) if isinstance(item, dict) else {}
-        t = by_index.get(int(row.get("turn_index") or 0))
-        if t is not None:
-            detail = t.evaluation_detail if isinstance(t.evaluation_detail, dict) else {}
-            # Prefer saved turn coverage — LLM rows must not inflate scores.
-            saved_cov = (t.evaluation_coverage or "").strip().lower()
-            row_cov = (row.get("coverage") or "").strip().lower()
-            coverage = (saved_cov or row_cov or "none").lower()
-            if saved_cov:
-                row["coverage"] = saved_cov
-            row.setdefault("question", t.question or "")
-            row.setdefault("answer", t.answer or "")
-            if not row.get("strengths"):
-                row["strengths"] = list(t.evaluation_strengths or [])
-            if not row.get("gaps"):
-                row["gaps"] = list(t.evaluation_gaps or [])
-            if not row.get("expected_answer_explanation"):
-                row["expected_answer_explanation"] = str(
-                    detail.get("expected_answer_explanation") or ""
-                )
-            if not row.get("corrected_code"):
-                row["corrected_code"] = str(detail.get("corrected_code") or "")
-            if not row.get("time_complexity"):
-                row["time_complexity"] = normalize_complexity(detail.get("time_complexity"))
-            if not row.get("space_complexity"):
-                row["space_complexity"] = normalize_complexity(detail.get("space_complexity"))
-            # Scores always come from coverage labels in code — never from the LLM.
-            row["score"] = _COVERAGE_SCORE.get(coverage)
-            if not row.get("evidence_excerpt"):
-                row["evidence_excerpt"] = (t.answer or "").strip().replace("\n", " ")[:240]
-            if detail.get("executed") is False or (t.question_type or "").lower() == "coding":
-                row["executed"] = False
-                row["review_label"] = AI_REVIEWED_NOT_EXECUTED
-            _apply_question_meta(row, t)
-        enriched.append(row)
+def _saved_assessment(turn: SessionTurn, excerpt: str = "") -> QuestionEvidence:
+    """Only a literal answer span can be supplied by the report agent."""
+    answer = turn.answer or ""
+    if not excerpt.strip() or len(excerpt) > 240 or excerpt not in answer:
+        excerpt = answer.strip()[:240]
+    start = answer.index(excerpt)
+    detail = turn.evaluation_detail if isinstance(turn.evaluation_detail, dict) else {}
+    coverage = (turn.evaluation_coverage or "").strip().lower()
+    assessed = coverage in _COVERAGE_SCORE
+    level = getattr(turn, "assistance_level", None) or 0
+    assisted = bool(
+        getattr(turn, "assisted", False) or level > 0 or getattr(turn, "move", None) == "coach"
+    )
+    strengths = [str(s) for s in turn.evaluation_strengths or [] if s] if assessed else []
+    gaps = [str(g) for g in turn.evaluation_gaps or [] if g] if assessed else []
+    if not assessed:
+        observation = "Answer recorded. No saved evaluation is available."
+    else:
+        observation = " ".join(strengths[:1] + gaps[:1]) or "Submitted answer recorded."
+    if assisted:
+        observation = f"Coached answer. {observation}"
+    return QuestionEvidence(
+        turn_index=turn.turn_index,
+        turn_id=str(turn.id) if getattr(turn, "id", None) else None,
+        coverage=coverage if assessed else "none",
+        assessed=assessed,
+        assisted=assisted,
+        assistance_level=level,
+        observation=observation[:400],
+        evidence_excerpt=excerpt,
+        excerpt_start=start,
+        excerpt_end=start + len(excerpt),
+        question=turn.question or "",
+        answer=answer,
+        strengths=strengths,
+        gaps=gaps,
+        expected_answer_explanation=str(detail.get("expected_answer_explanation") or ""),
+        corrected_code=str(detail.get("corrected_code") or ""),
+        time_complexity=normalize_complexity(detail.get("time_complexity")),
+        space_complexity=normalize_complexity(detail.get("space_complexity")),
+        score=None if assisted else _COVERAGE_SCORE.get(coverage),
+    )
 
-    # Ensure every answered turn appears even if the agent omitted it.
-    present = {int(r.get("turn_index") or 0) for r in enriched}
-    for t in answered_turns:
-        if t.turn_index in present:
-            continue
-        coverage = (t.evaluation_coverage or "none").lower()
-        detail = t.evaluation_detail if isinstance(t.evaluation_detail, dict) else {}
-        row = {
-            "turn_index": t.turn_index,
-            "coverage": coverage if coverage in _COVERAGE_SCORE else "none",
-            "observation": "Submitted answer recorded.",
-            "evidence_excerpt": (t.answer or "").strip().replace("\n", " ")[:240],
-            "question": t.question or "",
-            "answer": t.answer or "",
-            "strengths": list(t.evaluation_strengths or []),
-            "gaps": list(t.evaluation_gaps or []),
-            "expected_answer_explanation": str(detail.get("expected_answer_explanation") or ""),
-            "corrected_code": str(detail.get("corrected_code") or ""),
-            "time_complexity": str(detail.get("time_complexity") or ""),
-            "space_complexity": str(detail.get("space_complexity") or ""),
-            "score": _COVERAGE_SCORE.get(coverage, 0),
-        }
-        if detail.get("executed") is False or (t.question_type or "").lower() == "coding":
+
+def _submitted(turns: list[SessionTurn]) -> list[SessionTurn]:
+    return sorted((t for t in turns if (t.answer or "").strip()), key=lambda t: t.turn_index)
+
+
+def enrich_assessments_with_turns(content: dict, answered_turns: list[SessionTurn]) -> dict:
+    """Iterate SQL turns, never model rows. Discard ambiguous and foreign citations."""
+    candidates = [
+        item
+        for item in content.get("question_assessments") or []
+        if isinstance(item, dict) and type(item.get("turn_index")) is int
+    ]
+    counts = Counter(row["turn_index"] for row in candidates)
+    excerpts = {
+        item["turn_index"]: item["evidence_excerpt"]
+        for item in candidates
+        if counts[item["turn_index"]] == 1 and isinstance(item.get("evidence_excerpt"), str)
+    }
+    enriched = []
+    for turn in _submitted(answered_turns):
+        row = _saved_assessment(turn, excerpts.get(turn.turn_index, "")).model_dump()
+        detail = turn.evaluation_detail if isinstance(turn.evaluation_detail, dict) else {}
+        if detail.get("executed") is False or (turn.question_type or "").lower() == "coding":
             row["executed"] = False
             row["review_label"] = AI_REVIEWED_NOT_EXECUTED
-        _apply_question_meta(row, t)
+        _apply_question_meta(row, turn)
         enriched.append(row)
-    enriched.sort(key=lambda r: int(r.get("turn_index") or 0))
     content = {**content, "question_assessments": enriched}
     if any(r.get("executed") is False for r in enriched):
         content["coding_review_note"] = AI_REVIEWED_NOT_EXECUTED
@@ -153,49 +155,17 @@ def build_report_from_saved_evaluations(
         qa.get("topic") for qa in (brief.get("question_areas") or []) if qa.get("topic")
     ]
 
-    assessments: list[QuestionEvidence] = []
-    strengths: list[str] = []
-    gaps: list[str] = []
-
-    for t in answered_turns:
-        coverage = (t.evaluation_coverage or "none").lower()
-        if coverage not in _COVERAGE_RANK:
-            coverage = "none"
-        detail = t.evaluation_detail if isinstance(t.evaluation_detail, dict) else {}
-        explanation = str(detail.get("expected_answer_explanation") or "").strip()
-        strength_bits = [str(s) for s in (t.evaluation_strengths or []) if s]
-        gap_bits = [str(g) for g in (t.evaluation_gaps or []) if g]
-        strengths.extend(strength_bits)
-        gaps.extend(gap_bits)
-        observation = (
-            "; ".join(strength_bits[:2])
-            if strength_bits
-            else ("; ".join(gap_bits[:2]) if gap_bits else "Submitted answer recorded.")
-        )
-        if explanation and len(observation) < 40:
-            observation = f"{observation} {explanation}"[:280]
-        excerpt = (t.answer or "").strip().replace("\n", " ")
-        assessments.append(
-            QuestionEvidence(
-                turn_index=t.turn_index,
-                coverage=coverage,  # type: ignore[arg-type]
-                observation=observation[:400],
-                evidence_excerpt=excerpt[:240],
-                question=t.question or "",
-                answer=t.answer or "",
-                strengths=strength_bits,
-                gaps=gap_bits,
-                expected_answer_explanation=explanation,
-                corrected_code=str(detail.get("corrected_code") or ""),
-                time_complexity=str(detail.get("time_complexity") or ""),
-                space_complexity=str(detail.get("space_complexity") or ""),
-                score=_COVERAGE_SCORE.get(coverage, 0),
-            )
-        )
-
-    answered_areas = {t.question_area for t in answered_turns}
-    unassessed = [a for a in question_areas if a not in answered_areas]
-
+    submitted = _submitted(answered_turns)
+    assessments = [_saved_assessment(t) for t in submitted]
+    independent = [a for a in assessments if a.assessed and not a.assisted]
+    strengths = [s for a in independent for s in a.strengths]
+    gaps = [g for a in independent for g in a.gaps]
+    assessed_areas = {
+        (turn.question_area or "").casefold()
+        for turn, row in zip(submitted, assessments, strict=True)
+        if row.assessed and not row.assisted
+    }
+    unassessed = [a for a in question_areas if a.casefold() not in assessed_areas]
     if not assessments:
         coverage_status = "MINIMAL"
         summary = (
@@ -203,17 +173,18 @@ def build_report_from_saved_evaluations(
             "No question-level evidence was available to assess."
         )
     else:
-        avg = sum(_COVERAGE_RANK[a.coverage] for a in assessments) / len(assessments)
-        if len(assessments) >= max_turns and avg >= 2:
-            coverage_status = "COMPLETE"
-        elif avg >= 1:
-            coverage_status = "PARTIAL"
-        else:
-            coverage_status = "MINIMAL"
+        coverage_status = "MINIMAL"
+        if independent:
+            avg = sum(_COVERAGE_RANK[a.coverage] for a in independent) / len(independent)
+            if len(independent) >= max_turns and avg >= 2:
+                coverage_status = "COMPLETE"
+            elif avg >= 1:
+                coverage_status = "PARTIAL"
         summary = (
-            f"Evaluated {len(assessments)} of {max_turns} questions "
-            f"({session.mode} mode). Coverage is {coverage_status.lower()} "
-            "based on saved answer evaluations."
+            f"Received {len(assessments)} submitted answers. "
+            f"{len(independent)} had an independent evaluation, "
+            f"{sum(a.assisted for a in assessments)} used coaching. "
+            "Ungraded answers are excluded from scoring."
         )
 
     # Deduplicate while preserving order.
@@ -232,57 +203,50 @@ def build_report_from_saved_evaluations(
 
     strengths_u = _uniq(strengths)
     gaps_u = _uniq(gaps)
-    if not strengths_u and assessments:
-        strengths_u = ["Submitted answers for review"]
-    if not gaps_u and unassessed:
-        gaps_u = [f"Not covered in this session: {', '.join(unassessed[:3])}"]
 
     competency_rows: list[AssessedCompetency] = []
     for comp in competencies:
         name = comp.get("name") if isinstance(comp, dict) else None
         if not name:
             continue
+        # A term merely appearing in a question is not evidence for that competency.
         related = [
-            a
-            for a, t in zip(assessments, answered_turns, strict=False)
-            if (
-                (t.question_area and name.lower() in t.question_area.lower())
-                or name.lower() in (t.question or "").lower()
-            )
+            row
+            for turn, row in zip(submitted, assessments, strict=True)
+            if (turn.question_area or "").strip().casefold() == name.strip().casefold()
         ]
-        # Fallback: if area names don't match competency names, use overall avg.
-        if not related and assessments:
-            related = assessments
-            status = "PARTIALLY_ASSESSED"
-        elif related:
-            status = "ASSESSED"
-        else:
+        independent_rows = [a for a in related if a.assessed and not a.assisted]
+        if not independent_rows:
             competency_rows.append(
                 AssessedCompetency(
                     competency_name=name,
-                    assessment_status="NOT_ASSESSED",
-                    level=None,
-                    observation="Not probed in the submitted answers.",
+                    assessment_status="INSUFFICIENT_EVIDENCE" if related else "NOT_ASSESSED",
+                    observation=(
+                        "No independently graded answer in this area."
+                        if related
+                        else "No directly matched question in this session."
+                    ),
                     confidence="LOW",
                 )
             )
             continue
-        avg_cov = max(related, key=lambda a: _COVERAGE_RANK[a.coverage]).coverage
+        latest = independent_rows[-1]
         competency_rows.append(
             AssessedCompetency(
                 competency_name=name,
-                assessment_status=status,  # type: ignore[arg-type]
-                level=_LEVEL_FROM_COVERAGE.get(avg_cov),  # type: ignore[arg-type]
-                observation=related[0].observation,
-                confidence="MEDIUM" if status == "ASSESSED" else "LOW",
+                assessment_status="ASSESSED",
+                level=_LEVEL_FROM_COVERAGE[latest.coverage],
+                observation=f"Independent answer (Q{latest.turn_index}): {latest.observation}",
+                confidence="MEDIUM" if len(independent_rows) > 1 else "LOW",
             )
         )
 
-    recommendations = [f"Review gaps: {g}" for g in gaps_u[:3]] or [
-        "Continue practicing with another Strict interview on this track."
-    ]
+    recommendations = [f"Revisit Q{a.turn_index} without hints." for a in assessments if a.assisted]
+    recommendations.extend(f"Practise this gap: {gap}" for gap in gaps_u[:3])
     if unassessed:
         recommendations.append(f"Next session: cover {', '.join(unassessed[:3])}.")
+    if not recommendations:
+        recommendations.append("Try a different question on this track without hints.")
 
     return FeedbackReportContent(
         session_mode=session.mode if session.mode in ("strict", "guided") else "strict",
