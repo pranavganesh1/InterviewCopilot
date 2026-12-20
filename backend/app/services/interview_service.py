@@ -229,28 +229,31 @@ def build_covered_so_far(
     }
 
 
-async def _track_answered_turns(
+async def _track_practice_history(
     db: AsyncSession, user_id, track_id, *, through=None
 ) -> tuple[list, list]:
-    """Answered turns and session ids (oldest first) for weakness aggregation."""
+    """Scored turns, prompts seen and session ids, oldest first."""
     rows = (
         await db.execute(
-            select(SessionTurn, InterviewSession.id)
+            select(SessionTurn, InterviewSession.id, InterviewSession.status)
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.track_id == track_id,
                 InterviewSession.user_id == user_id,
-                InterviewSession.status == "completed",
-                SessionTurn.answer.is_not(None),
             )
             .where(InterviewSession.created_at <= through if through is not None else True)
-            .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())
+            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
         )
     ).all()
     turns = []
     session_ids: list = []
     seen: set = set()
-    for turn, sid in rows:
+    from types import SimpleNamespace
+
+    for turn, sid, status in rows:
+        if status != "completed" or not (turn.answer or "").strip():
+            turns.append(SimpleNamespace(question=turn.question, answer=None))
+            continue
         turns.append(turn)
         key = str(sid)
         if key not in seen:
@@ -639,7 +642,7 @@ async def start_session(
         allow_llm=False,
         slots=len(plan),
     )
-    answered_turns, session_ids = await _track_answered_turns(db, user.id, track_id)
+    answered_turns, session_ids = await _track_practice_history(db, user.id, track_id)
     weak_summary = weakness_service.aggregate_turns(answered_turns, session_order=session_ids)
     weak_names = weakness_service.weak_concept_names(weak_summary, focus=focus_weak)
     # Prefer track-scoped snapshot weaknesses when present (still track-local).

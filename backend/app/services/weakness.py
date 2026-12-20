@@ -105,16 +105,15 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
     session_area_scores: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
 
     # Preserve encounter order for determinism.
-    seen: dict[str, list[str]] = defaultdict(list)
-    ordered = list(turns)
-    for turn in ordered:
+    seen: list[str] = []
+    for turn in turns:
+        prompt = (getattr(turn, "question", None) or "").strip()
+        if prompt:
+            seen.append(prompt)
         answer = getattr(turn, "answer", None)
         if answer is None or not str(answer).strip():
             continue
         area = normalize_concept(getattr(turn, "question_area", None))
-        prompt = (getattr(turn, "question", None) or "").strip()
-        if prompt:
-            seen[area].append(prompt)
         if getattr(turn, "assisted", False) or getattr(turn, "assistance_level", 0):
             continue
         cov = _coverage(turn)
@@ -140,7 +139,7 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
             row["times_asked"] += 1
             row["labels"].append(cov)
             question = prompt
-            row["prior_count"] = len(seen[area]) - 1
+            row["prior_count"] = len(seen) - 1
             if key != area:
                 question = ""  # A reported gap is not a demonstrated skill.
             row["attempts"].append((session_id, question, getattr(turn, "concept_id", None)))
@@ -158,7 +157,7 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
     for _key, row in by_concept.items():
         labels = row["labels"]
         status = status_from_labels(labels)
-        if status == "mastered" and not _independent_retest(row, seen[_key]):
+        if status == "mastered" and not _independent_retest(row, seen):
             status = "improving"
         concepts.append(
             {

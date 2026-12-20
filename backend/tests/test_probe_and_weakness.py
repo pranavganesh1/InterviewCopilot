@@ -350,3 +350,5 @@ def test_retest_requires_a_new_independent_question_in_another_session():
     hint = _Turn(question=retry.question, session_id="guided")
     hint.assisted = True
     assert not weakness_service.aggregate_turns([first, hint, retry])["mastered"]
+    skipped = _Turn(area="Another topic", answer=None, question=retry.question)
+    assert not weakness_service.aggregate_turns([first, skipped, retry])["mastered"]

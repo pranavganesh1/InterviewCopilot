@@ -348,9 +348,9 @@ async def _generate_report(db, session, token):
     ]
     try:
         from app.services import weakness as weakness_service
-        from app.services.interview_service import _track_answered_turns
+        from app.services.interview_service import _track_practice_history
 
-        prior_turns, session_ids = await _track_answered_turns(
+        prior_turns, session_ids = await _track_practice_history(
             db, session.user_id, session.track_id, through=session.created_at
         )
         # Include this session's answered turns (already in prior after commit path).
@@ -441,9 +441,9 @@ async def get_weaknesses_for_track(db: AsyncSession, user_id, track_id) -> dict 
     if track is None or track.user_id != user_id:
         return None
     from app.services import weakness as weakness_service
-    from app.services.interview_service import _track_answered_turns
+    from app.services.interview_service import _track_practice_history
 
-    turns, session_ids = await _track_answered_turns(db, user_id, track_id)
+    turns, session_ids = await _track_practice_history(db, user_id, track_id)
     summary = weakness_service.aggregate_turns(turns, session_order=session_ids)
     top = (summary.get("weak") or [])[:3]
     return {
