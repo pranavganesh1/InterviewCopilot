@@ -1,10 +1,13 @@
 """Remove a user or a vault item from Postgres, Mongo, Qdrant, and S3."""
 
+import asyncio
 import contextlib
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
 
+from app.db.s3 import get_s3_client
+from app.flags import Flag, is_enabled
 from app.models.auth_token import RefreshToken
 from app.models.interview import InterviewSession
 from app.models.metrics import SessionMetrics, UserAnswerPattern, UserConceptMastery
@@ -14,10 +17,13 @@ from app.models.vault import VaultItem
 from app.privacy.contracts import DeletionReport
 from app.resilience import Phase, run_phase
 from app.resilience.incidents import record as record_incident
-from app.retrieval import delete_where
+from app.retrieval import NullStore, delete_where, get_store
 
 _MONGO_DELETE = (
     "conversations",
+    "onboarding_conversations",
+    "deep_dive_prompts",
+    "readiness_cache",
     "coach_contexts",
     "deep_dive_runs",
     "idempotency_keys",
@@ -44,7 +50,7 @@ async def _phase(step: str, work, entity: dict) -> str | None:
                 error=exc,
                 exhausted=True,
             )
-        return f"{step}: {exc}"
+        return f"{step}: {type(exc).__name__}"
     return None
 
 
@@ -63,7 +69,10 @@ async def _queue(mongo_db, user_id: str, step: str, *, track_ids: list[str]) -> 
 
 
 async def _mongo_user(mongo_db, user_id: str, session_ids: list[str]) -> None:
+    from app.services.readiness import evict_user_cache
+
     uid = str(user_id)
+    evict_user_cache(uid)
     for name in _MONGO_DELETE:
         await getattr(mongo_db, name).delete_many({"user_id": uid})
     if session_ids:
@@ -73,24 +82,67 @@ async def _mongo_user(mongo_db, user_id: str, session_ids: list[str]) -> None:
 
 
 async def _qdrant_user(user_id: str, track_ids: list[str]) -> None:
-    await delete_where("vault_items", {"user_id": str(user_id)})
-    for track_id in track_ids:
-        await delete_where("concepts", {"track_id": str(track_id)})
-
-
-def _s3_resumes(s3, user_id: str) -> None:
-    if s3 is None:
+    if not is_enabled(Flag.QDRANT_RETRIEVAL):
         return
+    store = await get_store()
+    if isinstance(store, NullStore):
+        raise RuntimeError("Vector deletion unavailable")
+    await store.delete_where("vault_items", {"user_id": str(user_id)})
+    for track_id in track_ids:
+        await store.delete_where("concepts", {"track_id": str(track_id)})
+
+
+def erase_resume_objects(s3, user_id: str) -> None:
+    """Delete one candidate's objects and verify that the prefix is empty."""
+    from uuid import UUID
+
     from app.db.s3 import RESUME_BUCKET
 
-    listed = s3.list_objects_v2(Bucket=RESUME_BUCKET, Prefix=f"{user_id}/")
-    for row in listed.get("Contents") or []:
-        s3.delete_object(Bucket=RESUME_BUCKET, Key=row["Key"])
+    user_id = str(UUID(str(user_id)))
+
+    if s3 is None:
+        client = get_s3_client()
+        try:
+            erase_resume_objects(client, user_id)
+        finally:
+            if hasattr(client, "close"):
+                client.close()
+        return
+    prefix = f"{user_id}/"
+    seen = set()
+    token = None
+
+    def page(token):
+        options = {"ContinuationToken": token} if token else {}
+        data = s3.list_objects_v2(Bucket=RESUME_BUCKET, Prefix=prefix, **options)
+        if "Contents" not in data and data.get("KeyCount") != 0:
+            raise ValueError("Invalid storage response")
+        return data
+
+    while True:
+        data = page(token)
+        for row in data.get("Contents", []):
+            key = row.get("Key")
+            if not isinstance(key, str) or not key.startswith(prefix):
+                raise ValueError("Unexpected object prefix")
+            s3.delete_object(Bucket=RESUME_BUCKET, Key=key)
+        if not data.get("IsTruncated"):
+            break
+        token = data.get("NextContinuationToken")
+        if not token or token in seen:
+            raise ValueError("Invalid storage pagination")
+        seen.add(token)
+    remaining = page(None)
+    if remaining.get("Contents") or remaining.get("IsTruncated"):
+        raise RuntimeError("Storage deletion incomplete")
 
 
-async def delete_user_everywhere(db, mongo_db, user_id, *, s3=None) -> DeletionReport:
+async def delete_user_everywhere(db, mongo_db, user_id, *, s3=None, _retry=False) -> DeletionReport:
     uid = str(user_id)
     report = DeletionReport(user_id=uid)
+    if mongo_db is None:
+        report.errors.append("Deletion queue unavailable")
+        return report
     sessions = (
         (await db.execute(select(InterviewSession).where(InterviewSession.user_id == user_id)))
         .scalars()
@@ -114,7 +166,7 @@ async def delete_user_everywhere(db, mongo_db, user_id, *, s3=None) -> DeletionR
         await _qdrant_user(uid, track_ids)
 
     async def files():
-        _s3_resumes(s3, uid)
+        await asyncio.to_thread(erase_resume_objects, s3, uid)
 
     async def postgres():
         await db.execute(delete(SessionMetrics).where(SessionMetrics.user_id == user_id))
@@ -133,7 +185,9 @@ async def delete_user_everywhere(db, mongo_db, user_id, *, s3=None) -> DeletionR
         error = await _phase(name, work, {"user_id": uid})
         if error:
             report.errors.append(error)
-            await _queue(mongo_db, uid, name, track_ids=track_ids)
+            await db.rollback()
+            if not _retry:
+                await _queue(mongo_db, uid, name, track_ids=track_ids)
             report.queued = True
             return report
         setattr(report, flag, True)
@@ -166,7 +220,7 @@ async def heal_pending_deletions(db, mongo_db) -> int:
     docs = await cursor.to_list(length=20)
     healed = 0
     for doc in docs:
-        report = await delete_user_everywhere(db, mongo_db, doc["user_id"])
+        report = await delete_user_everywhere(db, mongo_db, doc["user_id"], _retry=True)
         if report.errors:
             continue
         await mongo_db.deletion_requests.update_many(
