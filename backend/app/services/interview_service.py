@@ -43,7 +43,7 @@ from app.services import probe as probe_service
 from app.services import weakness as weakness_service
 from app.services.events import publish_feedback_job
 from app.services.progression_policy import VALID_MODES, guided_unlocked
-from app.services.track_service import get_track_with_brief
+from app.services.track_service import get_track_with_brief, session_brief_version
 from app.services.vault_service import list_items
 
 log = get_logger(__name__)
@@ -683,6 +683,8 @@ async def start_session(
         selected_projects=selected_projects,
         length_policy=length_policy,
     )
+    if plan:
+        plan[0] = {**plan[0], "_brief_version": track_brief["brief"]["version"]}
     session = InterviewSession(
         id=session_id,
         track_id=track_id,
@@ -919,7 +921,9 @@ async def submit_answer(
             chars_pasted=scored["chars_pasted"],
         )
 
-    track_brief = await get_track_with_brief(db, user, session.track_id)
+    track_brief = await get_track_with_brief(
+        db, user, session.track_id, version=session_brief_version(session)
+    )
 
     async def _attempt(_ctx):
         return await _decide(
@@ -1302,7 +1306,9 @@ async def get_session(db: AsyncSession, user: User, session_id) -> dict | None:
     except LookupError:
         return None
     turns = await _turns(db, session.id)
-    track_brief = await get_track_with_brief(db, user, session.track_id)
+    track_brief = await get_track_with_brief(
+        db, user, session.track_id, version=session_brief_version(session)
+    )
     brief_content = ((track_brief or {}).get("brief") or {}).get("content") or {}
     return {
         "session": _session_dict(
@@ -1645,6 +1651,7 @@ def _session_dict(
     body = {
         "id": str(s.id),
         "track_id": str(s.track_id),
+        "brief_version": session_brief_version(s),
         "mode": s.mode,
         "status": s.status,
         "max_turns": _question_ceiling(s),

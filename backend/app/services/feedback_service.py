@@ -20,6 +20,7 @@ from app.services.feedback_report_builder import (
     performance_level_from_score,
 )
 from app.services.progression_policy import apply_progression
+from app.services.track_service import session_brief_version
 
 log = get_logger(__name__)
 
@@ -215,7 +216,7 @@ async def _generate_report(db, session, token):
         await db.execute(
             select(InterviewBrief)
             .where(InterviewBrief.track_id == session.track_id)
-            .order_by(InterviewBrief.version.desc())
+            .where(InterviewBrief.version == session_brief_version(session))
             .limit(1)
         )
     ).scalar_one_or_none()
@@ -409,6 +410,7 @@ async def get_report_for_session(db: AsyncSession, user_id, session_id) -> dict 
     ).all()
     verified = enrich_assessments_with_turns(report.content, turns)
     payload = _report_dict(report, content=verified)
+    payload["brief_version"] = session_brief_version(session)
     from app.interview.answer_patterns import habits_for_user
 
     payload["habits"] = await habits_for_user(db, user_id)

@@ -123,3 +123,50 @@ async def test_owner_practice_export(clean_users_table):
     assert [s["id"] for s in resp.json()["sessions"]] == [str(sid)]
     for secret in [*other, "google_sub", "token_version", "hire_signal", "question_plan"]:
         assert str(secret) not in resp.text
+
+
+@pytest.mark.asyncio
+async def test_revision_is_private_and_preserves_historic_brief(clean_users_table):
+    from app.models.track import InterviewBrief
+    from app.services.track_service import get_track_with_brief, session_brief_version
+
+    uid, sid, tid = await _setup_completed_session_with_report()
+    other, _, _ = await _setup_completed_session_with_report()
+    async with SessionFactory() as db:
+        db.add(
+            InterviewBrief(
+                track_id=tid,
+                version=1,
+                content={"summary": "Backend", "question_bank": [{"correct_index": 3}]},
+            )
+        )
+        await db.commit()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+    ) as client:
+        path = f"/api/v1/tracks/{tid}/brief"
+        patch = {
+            "version": 1,
+            "summary": "Platform engineering",
+            "candidate_angle_notes": "API design",
+        }
+        denied = await client.patch(
+            path, json=patch, cookies={"ic_access": create_access_token(str(other))}
+        )
+        assert denied.status_code == 404
+        client.cookies.set("ic_access", create_access_token(str(uid)))
+        saved = await client.patch(path, json=patch)
+        assert saved.status_code == 200
+        assert saved.json()["version"] == 2
+        assert "correct_index" not in saved.text
+        assert (await client.patch(path, json=patch)).status_code == 409
+        report = await client.get(f"/api/v1/sessions/{sid}/report")
+        assert report.json()["brief_version"] == 1
+    async with SessionFactory() as db:
+        user = await db.get(User, uid)
+        session = await db.get(InterviewSession, sid)
+        legacy = await get_track_with_brief(db, user, tid, version=session_brief_version(session))
+        assert legacy["brief"]["content"]["summary"] == "Backend"
+        current = await get_track_with_brief(db, user, tid)
+        assert current["brief"]["content"]["summary"] == "Platform engineering"
+        assert current["brief"]["content"]["question_bank"][0]["correct_index"] == 3

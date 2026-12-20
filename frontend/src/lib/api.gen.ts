@@ -1345,7 +1345,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit Brief */
+        patch: operations["edit_brief_api_v1_tracks__track_id__brief_patch"];
         trace?: never;
     };
     "/api/v1/tracks/{track_id}/close-empty-sessions": {
@@ -1772,6 +1773,15 @@ export interface components {
         Body_upload_resume_api_v1_vault_resume_post: {
             /** File */
             file: string;
+        };
+        /** BriefRevision */
+        BriefRevision: {
+            /** Candidate Angle Notes */
+            candidate_angle_notes: string;
+            /** Summary */
+            summary: string;
+            /** Version */
+            version: number;
         };
         /** ChatRequest */
         ChatRequest: {
@@ -5189,6 +5199,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_brief_api_v1_tracks__track_id__brief_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BriefRevision"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

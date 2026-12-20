@@ -157,6 +157,34 @@
         "title": "Body_upload_resume_api_v1_vault_resume_post",
         "type": "object"
       },
+      "BriefRevision": {
+        "properties": {
+          "candidate_angle_notes": {
+            "maxLength": 500,
+            "title": "Candidate Angle Notes",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Summary",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "summary",
+          "candidate_angle_notes"
+        ],
+        "title": "BriefRevision",
+        "type": "object"
+      },
       "ChatRequest": {
         "properties": {
           "message": {
@@ -6009,6 +6037,55 @@
           }
         },
         "summary": "Get Brief",
+        "tags": [
+          "tracks"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_brief_api_v1_tracks__track_id__brief_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Brief",
         "tags": [
           "tracks"
         ]
