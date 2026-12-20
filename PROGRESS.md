@@ -20,3 +20,8 @@ After the owner requested one task at a time, the controller continued without p
 - Chromium ran all 177 Playwright checks with one worker. All passed against the preview, which uses simulated API responses.
 - Fresh PostgreSQL, MongoDB, NATS and SeaweedFS services supported the sequential integration run. The first full backend pass exposed a stale grade fixture. Commit cb81fc4 preserves the 75-point assertion and adds contradictory evidence. The repeat run passed 1,321 tests in 518.77 seconds, with 398 warnings and four deselections under `-m "not live and not qdrant"`.
 - Scope remaining includes CI, durable recovery beyond feedback, complete self-service privacy flows, editable track revisions, transfer assessment, independent release review and real-provider validation. No remote push, public deployment or merge has occurred.
+
+## CI and development reliability
+
+- 697af4e adds sequential CI and a portable test runner. The focused pass ran 23 checks. The full disposable-stack run passed 1,321 tests in 416.24 seconds with four live or Qdrant exclusions and 398 warnings. Compose removed the temporary services.
+- Local workflow syntax, documentation checks and lint passed. Hosted CI and independent review remain outstanding.
