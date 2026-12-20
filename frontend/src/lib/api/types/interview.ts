@@ -153,9 +153,16 @@ export interface TurnResult {
 
 export interface QuestionAssessment {
   turn_index: number;
+  turn_id?: string | null;
+  /** Older reports predate the server's explicit assessment and assistance flags. */
+  assessed?: boolean;
+  assisted?: boolean;
+  assistance_level?: number;
   coverage: string;
   observation: string;
   evidence_excerpt: string;
+  excerpt_start?: number | null;
+  excerpt_end?: number | null;
   question?: string;
   answer?: string;
   strengths?: string[];

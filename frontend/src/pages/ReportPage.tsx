@@ -412,26 +412,28 @@ export default function ReportPage() {
           Question-by-question evidence
         </h2>
         <p className="mt-1 text-xs text-stone-500">
-          Only submitted answers are scored. Unanswered questions are not counted
-          as incorrect.
+          Scores reflect independently assessed answers. Coached and ungraded
+          responses remain available for review.
         </p>
         <div className="mt-3 space-y-3">
           {c.question_assessments.map((qa) => (
             <details
               key={qa.turn_index}
-              className="rounded-md border border-stone-100 bg-stone-50/60 p-4 open:bg-surface open:shadow-sm"
+              className="min-w-0 rounded-md border border-line bg-page p-4 [overflow-wrap:anywhere] open:bg-surface open:shadow-sm"
               data-testid={`report-qa-${qa.turn_index}`}
             >
               <summary className="cursor-pointer text-sm text-stone-800">
-                <Badge
-                  tone={COVERAGE_TONE[qa.coverage] ?? "neutral"}
-                  className="mr-2"
-                >
-                  {qa.coverage}
-                  {(qa.coverage_pct ?? qa.score) != null
-                    ? ` · ${qa.coverage_pct ?? qa.score}%`
-                    : ""}
-                </Badge>
+                {qa.assisted && <Badge tone="info" className="mr-2">Coached</Badge>}
+                {qa.assessed === false ? (
+                  <Badge className="mr-2">Ungraded</Badge>
+                ) : !qa.assisted && (
+                  <Badge tone={COVERAGE_TONE[qa.coverage] ?? "neutral"} className="mr-2">
+                    {qa.coverage}
+                    {(qa.coverage_pct ?? qa.score) != null
+                      ? ` · ${qa.coverage_pct ?? qa.score}%`
+                      : ""}
+                  </Badge>
+                )}
                 {(qa.executed === false || qa.review_label) && (
                   <span className="mr-2 rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-stone-700">
                     {qa.review_label || AI_REVIEWED_NOT_EXECUTED}
@@ -478,13 +480,31 @@ export default function ReportPage() {
                     {qa.correct_option ? ` · Correct: ${qa.correct_option}` : ""}
                   </p>
                 )}
+                {qa.evidence_excerpt && (
+                  <figure className="border-l-2 border-accent-fg pl-3">
+                    <figcaption className="text-xs font-semibold text-ink-soft">
+                      Evidence from your answer
+                    </figcaption>
+                    <blockquote className="mt-1 whitespace-pre-wrap text-ink">
+                      “{qa.evidence_excerpt}”
+                    </blockquote>
+                    {qa.answer && (
+                      <a
+                        href={`#answer-${qa.turn_index}`}
+                        className="mt-1 inline-block text-xs font-semibold text-accent-fg underline underline-offset-2"
+                      >
+                        Read the full answer
+                      </a>
+                    )}
+                  </figure>
+                )}
                 {qa.answer && (
-                  <div>
+                  <div id={`answer-${qa.turn_index}`} tabIndex={-1} className="scroll-mt-24">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
                       Your answer
                     </p>
                     <p className="mt-1 whitespace-pre-wrap rounded-md bg-accent-soft px-3 py-2 text-accent-ink">
-                      {qa.chosen_option || qa.answer}
+                      {qa.answer}
                     </p>
                   </div>
                 )}
@@ -546,11 +566,6 @@ export default function ReportPage() {
                     </pre>
                   </div>
                 )}
-                {!qa.answer && qa.evidence_excerpt && (
-                  <p className="rounded-lg bg-surface p-2 text-xs italic text-stone-600 ring-1 ring-stone-100">
-                    “{qa.evidence_excerpt}”
-                  </p>
-                )}
               </div>
             </details>
           ))}
@@ -559,7 +574,7 @@ export default function ReportPage() {
 
       {c.unassessed_topics.length > 0 && (
         <p className="text-xs text-stone-400">
-          Not assessed in this session (never probed):{" "}
+          Not assessed in this session ·{" "}
           {c.unassessed_topics.join(", ")}
         </p>
       )}

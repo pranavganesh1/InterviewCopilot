@@ -92,12 +92,12 @@ export default function DeleteTrackDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-track-title"
-        className="start-modal-panel w-full max-w-md rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-lg"
+        className="start-modal-panel max-h-dvh w-full min-w-0 max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-lg"
       >
         <h2 id="delete-track-title" className="text-lg font-semibold text-ink">
           Delete this track?
         </h2>
-        <p className="mt-1 text-sm font-medium text-ink">{track.subject}</p>
+        <p className="mt-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">{track.subject}</p>
         <p className="mt-2 text-sm text-ink-soft">
           {plural(attempts, "attempt", "attempts")}, {plural(reports, "report", "reports")}
         </p>

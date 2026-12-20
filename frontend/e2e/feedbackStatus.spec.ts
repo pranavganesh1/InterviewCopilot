@@ -12,6 +12,60 @@ const USER = {
   picture_url: null,
 };
 
+test("report labels coached and ungraded evidence and links to the submitted answer", async ({ page }) => {
+  const original = "For concurrent requests, I would enforce a unique constraint on the seat.";
+  const evidence = {
+    assessed: true,
+    assisted: false,
+    answer: original,
+    observation: "Explained one constraint.",
+    evidence_excerpt: "a unique constraint",
+    coverage: "partial",
+    coverage_pct: 50,
+  };
+  await page.route("**/api/v1/sessions/s1/report", (route) => route.fulfill({
+    json: {
+      id: "r1",
+      session_id: "s1",
+      created_at: "2026-11-01T00:00:00Z",
+      content: {
+        report_version: 1,
+        coverage_status: "PARTIAL",
+        session_mode: "guided",
+        summary_overview: "Practice concurrent seat reservations.",
+        question_assessments: [
+          { ...evidence, turn_index: 1, question: "How would you avoid double booking?" },
+          { ...evidence, turn_index: 2, question: "After a hint?", assisted: true },
+          { ...evidence, turn_index: 3, question: "What would you retest?", assessed: false, coverage: "none" },
+        ],
+        competency_assessments: [],
+        recommendations: [],
+        strengths: [],
+        improvement_areas: [],
+        unassessed_topics: [],
+      },
+    },
+  }));
+  await page.route("**/api/v1/sessions/s1/summary", (r) => r.fulfill({ status: 404, json: {} }));
+  await page.goto("/tracks/t1/report/s1");
+  const first = page.getByTestId("report-qa-1");
+  await expect(first.locator("summary")).toContainText("partial · 50%");
+  const assisted = page.getByTestId("report-qa-2").locator("summary");
+  await expect(assisted).toContainText("Coached");
+  await expect(assisted).not.toContainText("%");
+  const ungraded = page.getByTestId("report-qa-3").locator("summary");
+  await expect(ungraded).toContainText("Ungraded");
+  await expect(ungraded).not.toContainText("%");
+  await expect(ungraded).not.toContainText("none");
+  await first.locator("summary").click();
+  await expect(first.locator("blockquote")).toHaveText("“a unique constraint”");
+  await first.getByRole("link", { name: "Read the full answer" }).click();
+  await expect(page).toHaveURL(/#answer-1$/);
+  const target = first.locator("#answer-1");
+  await expect(target).toBeFocused();
+  await expect(target).toContainText(original);
+});
+
 test.describe("feedbackStatus helpers", () => {
   test("pending / generating / ready / failed mapping", () => {
     expect(

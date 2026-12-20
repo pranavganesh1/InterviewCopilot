@@ -60,7 +60,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("dashboard lists tracks from the API", async ({ page }) => {
+test("dashboard previews API tracks and links to the full track list", async ({ page }) => {
   await page.route("**/api/v1/tracks", (route) =>
     route.fulfill({
       json: [
@@ -77,6 +77,10 @@ test("dashboard lists tracks from the API", async ({ page }) => {
     }),
   );
   await page.goto("/");
+  const recent = page.getByRole("region", { name: "Recent tracks" });
+  await expect(recent.getByText("Backend Engineer Intern")).toBeVisible();
+  await recent.getByRole("link", { name: "View All" }).click();
+  await expect(page).toHaveURL(/\/tracks$/);
   const card = page.locator("article").filter({ hasText: "Backend Engineer Intern" });
   await expect(
     card.getByRole("button", { name: "Backend Engineer Intern" }),

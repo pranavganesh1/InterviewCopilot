@@ -10,7 +10,6 @@ interface Props {
   isGuided: boolean;
   submitPending: boolean;
   needsSubmitRetry: boolean;
-  onSubmit: () => void;
   onPasteText: (text: string) => void;
   onEditText: (value: string) => void;
 }
@@ -23,7 +22,6 @@ export default function AnswerComposer({
   isGuided,
   submitPending,
   needsSubmitRetry,
-  onSubmit,
   onPasteText,
   onEditText,
 }: Props) {
@@ -43,6 +41,7 @@ export default function AnswerComposer({
       <label className="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface p-3">
         <input
           data-testid="numeric-answer"
+          aria-label="Your numerical answer"
           inputMode="decimal"
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
@@ -62,7 +61,7 @@ export default function AnswerComposer({
   return (
     <div
       data-testid="answer-composer"
-      className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3 sm:p-4"
+      className="flex min-h-fit flex-1 flex-col rounded-lg border border-line bg-surface p-3 sm:p-4"
     >
       {needsSubmitRetry && (
         <p className="mb-2 shrink-0 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -86,7 +85,7 @@ export default function AnswerComposer({
           {turn.code_snippet}
         </pre>
       )}
-      <label className="mb-2 block shrink-0 text-xs font-medium uppercase tracking-wide text-stone-500">
+      <label htmlFor="interview-answer" className="mb-2 block shrink-0 text-xs font-medium uppercase tracking-wide text-ink-soft">
         Your answer · Q{turn.turn_index}/{maxTurns}
       </label>
       {codeFriendly && (
@@ -104,38 +103,20 @@ export default function AnswerComposer({
         </label>
       )}
       <textarea
+        id="interview-answer"
         value={answer}
         onPaste={(event) => onPasteText(event.clipboardData.getData("text") || "")}
         onChange={(e) => onEditText(e.target.value)}
-        onKeyDown={(e) => {
-          if (!codeFriendly) return;
-          if (e.key === "Tab") {
-            e.preventDefault();
-            const el = e.currentTarget;
-            const start = el.selectionStart ?? answer.length;
-            const next = `${answer.slice(0, start)}  ${answer.slice(el.selectionEnd ?? start)}`;
-            setAnswer(next);
-          }
-        }}
         placeholder={
           isGuided
-            ? "Type your answer… (optional hints available)"
-            : "Type your answer… (no hints in strict mode!)"
+            ? "Type your answer. You can request a hint."
+            : "Type your answer. No hints in strict mode."
         }
         className={`min-h-[8rem] w-full flex-1 resize-none rounded-md border border-line bg-surface px-4 py-3 text-base leading-relaxed outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 sm:min-h-[10rem] ${
           codeFriendly ? "font-mono" : ""
         }`}
         disabled={submitPending}
       />
-      <button
-        type="button"
-        onClick={onSubmit}
-        disabled={submitPending || !answer.trim()}
-        data-testid="submit-answer-inline"
-        className="mt-3 w-full shrink-0 rounded-md bg-accent px-6 py-3 text-sm font-bold text-white hover:bg-accent-strong disabled:opacity-40 sm:w-auto"
-      >
-        {submitPending ? "Evaluating…" : "Submit Answer"}
-      </button>
     </div>
   );
 }

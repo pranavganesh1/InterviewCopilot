@@ -12,7 +12,7 @@ export default function DashboardTracks() {
 
   return (
     <>
-      <div id="tracks" className="flex flex-wrap items-start justify-between gap-3 scroll-mt-24">
+      <div id="tracks" className="mb-5 flex flex-wrap items-start justify-between gap-3 scroll-mt-24">
         <SectionHeader
           title="Tracks"
           subtitle="Create a track, then start an interview."
@@ -86,7 +86,7 @@ export default function DashboardTracks() {
         />
       )}
 
-      <div className="space-y-4">
+      <div className="mt-4 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-faint">
@@ -96,9 +96,10 @@ export default function DashboardTracks() {
                 </svg>
               </span>
               <input
+                aria-label="Search tracks"
                 value={a.search}
                 onChange={(e) => a.setSearch(e.target.value)}
-                placeholder="Search tracks (e.g., arrays, dp, system design…)"
+                placeholder="Search tracks"
                 className="w-full rounded-md border border-line bg-surface py-2.5 pr-3 pl-10 text-sm outline-none ring-accent/20 focus:border-accent/40 focus:ring-2"
               />
             </label>
@@ -117,7 +118,7 @@ export default function DashboardTracks() {
             <select
               value={a.topicFilter}
               onChange={(e) => a.setTopicFilter(e.target.value)}
-              className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft"
+              className="min-w-0 max-w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft sm:max-w-[32%]"
               aria-label="Filter by topic"
             >
               <option value="all">All Topics</option>
@@ -162,11 +163,8 @@ export default function DashboardTracks() {
                 menuOpen={a.menuTrackId === t.id}
                 leaving={a.leavingId === t.id}
                 restorePending={a.restore.isPending}
-                reauthorPending={a.reauthor.isPending}
                 onOpenTrack={() => a.setStartTrack(t)}
-                onStart={() => a.setStartTrack(t)}
                 onRestore={() => a.restore.mutate(t.id)}
-                onReauthor={() => a.reauthor.mutate(t.id)}
                 onToggleMenu={() =>
                   a.setMenuTrackId((id) => (id === t.id ? null : t.id))
                 }
