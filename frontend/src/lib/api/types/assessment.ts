@@ -80,6 +80,7 @@ export interface TrackWeaknesses {
 }
 
 export interface ReportDiagnostics {
+  independent_retests?: string[];
   identified_weaknesses: {
     concept: string;
     status: string;

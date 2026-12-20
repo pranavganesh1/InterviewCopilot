@@ -992,6 +992,7 @@ async def _user_answered_turns(db: AsyncSession, user_id) -> tuple[list, list]:
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.user_id == user_id,
+                InterviewSession.status == "completed",
                 SessionTurn.answer.is_not(None),
             )
             .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())

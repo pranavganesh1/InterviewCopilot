@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.agents.interviewer import AnswerEvaluation, TurnDecision
+from app.agents.question_dedupe import is_duplicate_question
 from app.agents.question_plan import opening_areas_to_avoid
 from app.interview.agenda import build_agenda
 from app.interview.concept_graph import ConceptGraph, ConceptNode, load_graph
@@ -184,7 +185,7 @@ async def start_explorative(
             timeout=12.0,
         )
         question = (result.decision.next_question or "").strip()
-        if question:
+        if question and not is_duplicate_question(question, prior_questions):
             decision = result.decision
             object.__setattr__(decision, "move", "opening")
             object.__setattr__(decision, "target_concept", result.concept_id or node.id)

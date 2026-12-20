@@ -327,6 +327,15 @@ export default function ReportPage() {
         </div>
       </section>
 
+      {!!c.diagnostics?.independent_retests?.length && (
+        <section className="rounded-lg border border-line bg-surface p-4">
+          <h2 className="font-semibold text-ink">Independent retests</h2>
+          <p className="text-sm text-ink-soft">You answered different questions well without help across sessions.</p>
+          <ul className="mt-2 list-inside list-disc text-sm">
+            {c.diagnostics.independent_retests.map((concept) => <li key={concept}>{concept}</li>)}
+          </ul>
+        </section>
+      )}
       <DiagnosticSection
         diagnostics={c.diagnostics}
         onPracticeWeak={() => setPracticeOpen(true)}

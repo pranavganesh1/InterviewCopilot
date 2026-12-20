@@ -351,7 +351,7 @@ async def _generate_report(db, session, token):
         from app.services.interview_service import _track_answered_turns
 
         prior_turns, session_ids = await _track_answered_turns(
-            db, session.user_id, session.track_id
+            db, session.user_id, session.track_id, through=session.created_at
         )
         # Include this session's answered turns (already in prior after commit path).
         summary = weakness_service.aggregate_turns(prior_turns, session_order=session_ids)

@@ -229,7 +229,9 @@ def build_covered_so_far(
     }
 
 
-async def _track_answered_turns(db: AsyncSession, user_id, track_id) -> tuple[list, list]:
+async def _track_answered_turns(
+    db: AsyncSession, user_id, track_id, *, through=None
+) -> tuple[list, list]:
     """Answered turns and session ids (oldest first) for weakness aggregation."""
     rows = (
         await db.execute(
@@ -238,8 +240,10 @@ async def _track_answered_turns(db: AsyncSession, user_id, track_id) -> tuple[li
             .where(
                 InterviewSession.track_id == track_id,
                 InterviewSession.user_id == user_id,
+                InterviewSession.status == "completed",
                 SessionTurn.answer.is_not(None),
             )
+            .where(InterviewSession.created_at <= through if through is not None else True)
             .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())
         )
     ).all()
