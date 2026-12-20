@@ -2,6 +2,8 @@
 
 **19 December 2026 · Baseline audit · Core text workflow approved**
 
+The owner subsequently requested sequential execution. [Local verification results](PROGRESS.md#sequential-verification) cover CI setup through the candidate journey. Real-provider acceptance and publication remain open.
+
 Implementation is tracked in [TASK_BOARD.md](TASK_BOARD.md) and [PROGRESS.md](PROGRESS.md). Findings and counts below refer to the original baseline. The owner authorized parallel implementation for students and early-career candidates, with synthetic tests and explicit gates for publication of prior work, provider spending, data sharing, destructive migrations, deployment and merge.
 
 Baseline [local HEAD](#1-baseline-and-verification) `5ceaacc` plus the existing unstaged frontend lockfile. The product is an adaptive **practice and reassessment** tool. Its most important test is whether a candidate can see exactly why an answer needs work, practise the missing skill, then demonstrate it independently on a different problem.

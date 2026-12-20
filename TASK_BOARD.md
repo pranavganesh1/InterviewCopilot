@@ -13,11 +13,11 @@ The controller integrates on `development/project-modernization`. Each row has o
 | A6 Erasure recovery | Turns | A2 review | Integrated | 12 privacy and boundary checks | ffc2980 |
 | A7 Model metering | Evidence | A3 review | Integrated | 19 pricing and budget checks | cf0f4d5 |
 | A8 CI and development setup | Controller | A1 | Integrated | Fresh services and schemas | 697af4e |
-| V1 Independent review and integrated regression | Cross-review | A1–A8 | In Progress | Full non-live tests and browser suite | — |
-| B1 Profile confirmation, export and consent | Backend and web | A6, A7 | In Progress | Synthetic correction and erasure | — |
-| B2 Editable track revisions and pinned sessions | Backend | B1 | Pending | Two role variants, historic report | — |
-| B3 Interview recovery, calibrated evidence and retest | Backend and web | A2–A4, B2 | Pending | Different transfer item, assisted control | — |
-| B4 Candidate journey and design review | Web | A5, B3 | Pending | Keyboard, responsive, cross-account | — |
+| V1 Independent review and integrated regression | Cross-review | A1–A8 | Verified | Local regression and static review of A8–B4 | e95e748, b4d7b64 |
+| B1 Profile confirmation, export and consent | Backend and web | A6, A7 | Integrated | Correction, stale confirmation, consent, export | b614dc1, e95e748 |
+| B2 Editable track revisions and pinned sessions | Backend | B1 | Integrated | Owner edits, stale version, opening and historic report | 1644b30, e1a5b45 |
+| B3 Interview recovery, calibrated evidence and retest | Backend and web | A2–A4, B2 | Integrated | Turn recovery, different question, assisted and skipped controls | da1f5d4, b4d7b64 |
+| B4 Candidate journey and design review | Web | A5, B3 | Verified | Keyboard, 375px, switched account, download cancellation | a913abb, e95e748, 100d8ed |
 | V2 Final independent audit and staging | Reviewers | V1, B4, external approvals | Blocked | Consented real provider, cost, load, recovery | — |
 | Publish previous local work and milestones | Controller | Owner confirmation of prior work | Blocked | Remote ancestry and secret checks | — |
 
