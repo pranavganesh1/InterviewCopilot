@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: interview
+      POSTGRES_PASSWORD: interview
+      POSTGRES_DB: interviewcopilot_tester_test
+    ports: ["127.0.0.1::5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "interview", "-d", "interviewcopilot_tester_test"]
+      interval: 2s
+      retries: 45
+  mongo:
+    image: mongo:7
+    ports: ["127.0.0.1::27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      retries: 30
+  nats:
+    image: nats:2
+    command: ["-js"]
+    ports: ["127.0.0.1::4222"]
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-master.volumeSizeLimitMB=1024", "-volume.max=0", "-ip=seaweedfs"]
+    ports: ["127.0.0.1::8333"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://seaweedfs:9333/cluster/status || exit 1"]
+      interval: 3s
+      retries: 30

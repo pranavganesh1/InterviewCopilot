@@ -2,7 +2,7 @@
 # One-command backend test harness.
 #
 # Starts only the compose services the backend suite needs (postgres, mongo,
-# nats; qdrant too if the compose file ever declares it), waits for health with
+# nats, SeaweedFS and optional Qdrant), waits for health with
 # a bounded timeout, migrates interviewcopilot_test, then runs pytest.
 #
 #   KEEP_INFRA=1        leave everything running after the run
@@ -25,15 +25,13 @@ TEST_DB="${IC_TEST_DB:-interviewcopilot_test}"
 TEST_MONGO_DB="${IC_TEST_MONGO_DB:-interviewcopilot_test}"
 
 STARTED_SERVICES=()
-EPHEMERAL_IDS=()
+
 
 cleanup() {
     local rc=$?
     trap - EXIT
     if [[ "$KEEP_INFRA" != "1" ]]; then
-        if (( ${#EPHEMERAL_IDS[@]} > 0 )); then
-            docker rm -f "${EPHEMERAL_IDS[@]}" >/dev/null 2>&1 || true
-        elif (( ${#STARTED_SERVICES[@]} > 0 )); then
+        if (( ${#STARTED_SERVICES[@]} > 0 )); then
             "${COMPOSE[@]}" stop "${STARTED_SERVICES[@]}" >/dev/null 2>&1 || true
         fi
     fi
@@ -50,7 +48,7 @@ command -v docker >/dev/null 2>&1 || fail "Docker is required. Run \`make doctor
 [[ -f "$COMPOSE_FILE" ]] || fail "missing $COMPOSE_FILE"
 
 required_services() {
-    local services="postgres mongo nats"
+    local services="postgres mongo nats seaweedfs"
     if "${COMPOSE[@]}" config --services 2>/dev/null | grep -qx qdrant; then
         services="$services qdrant"
     fi
@@ -62,6 +60,7 @@ port_for() {
         postgres) echo 5433 ;;
         mongo) echo 27018 ;;
         nats) echo 4222 ;;
+        seaweedfs) "${COMPOSE[@]}" port seaweedfs 8333 | head -1 | sed 's/.*://' ;;
         qdrant) echo 6333 ;;
     esac
 }
@@ -70,14 +69,6 @@ wait_for_port() {
     local port="$1" deadline=$((SECONDS + WAIT_TIMEOUT))
     command -v nc >/dev/null 2>&1 || return 0
     while ! nc -z -w 1 127.0.0.1 "$port" >/dev/null 2>&1; do
-        ((SECONDS < deadline)) || return 1
-        sleep 1
-    done
-}
-
-wait_for_container() {
-    local cid="$1" check_cmd="$2" deadline=$((SECONDS + WAIT_TIMEOUT))
-    while ! docker exec "$cid" sh -c "$check_cmd" >/dev/null 2>&1; do
         ((SECONDS < deadline)) || return 1
         sleep 1
     done
@@ -119,33 +110,15 @@ start_compose_infra() {
     export DATABASE_URL="postgresql+asyncpg://${pg_user}:${pg_pass}@localhost:5433/${TEST_DB}"
 }
 
-# --- opt-in ephemeral path --------------------------------------------------
-start_ephemeral_infra() {
-    local pg_cid mongo_cid pg_port mongo_port
-    pg_cid="$(docker run -d --rm --name "ic-test-pg-$$" \
-        -e POSTGRES_USER=interview -e POSTGRES_PASSWORD=interview -e POSTGRES_DB="$TEST_DB" \
-        -p 127.0.0.1::5432 postgres:16)"
-    mongo_cid="$(docker run -d --rm --name "ic-test-mongo-$$" \
-        -p 127.0.0.1::27017 mongo:7)"
-    EPHEMERAL_IDS=("$pg_cid" "$mongo_cid")
-    pg_port="$(docker port "$pg_cid" 5432/tcp | head -1 | sed 's/.*://')"
-    mongo_port="$(docker port "$mongo_cid" 27017/tcp | head -1 | sed 's/.*://')"
-
-    wait_for_container "$pg_cid" "pg_isready -U interview" || fail "timed out waiting for ephemeral Postgres"
-    wait_for_container "$mongo_cid" "mongosh --quiet --eval \"db.adminCommand('ping').ok\"" \
-        || fail "timed out waiting for ephemeral Mongo"
-
-    export DATABASE_URL="postgresql+asyncpg://interview:interview@127.0.0.1:${pg_port}/${TEST_DB}"
-    export MONGO_URL="mongodb://127.0.0.1:${mongo_port}"
-    echo "test.sh: using ephemeral Postgres (:${pg_port}) and Mongo (:${mongo_port})"
-}
-
 if [[ "$USE_TESTCONTAINERS" == "1" ]]; then
-    start_ephemeral_infra
-else
-    start_compose_infra
+    cd "$ROOT/backend"
+    exec uv run --locked python scripts/verify.py ${PYTEST_ARGS:-}
 fi
-
+[[ "$TEST_DB" =~ ^[a-zA-Z0-9_]+_test$ && "$TEST_MONGO_DB" == "$TEST_DB" ]] ||
+    fail "Use identical PostgreSQL and Mongo names ending in _test"
+start_compose_infra
+s3_port="$("${COMPOSE[@]}" port seaweedfs 8333 | head -1 | sed 's/.*://')"
+export S3_ENDPOINT_URL="http://127.0.0.1:$s3_port"
 export MONGO_DB="$TEST_MONGO_DB"
 echo "test.sh: applying migrations to $TEST_DB"
 (cd "$ROOT/backend" && uv run alembic upgrade head)

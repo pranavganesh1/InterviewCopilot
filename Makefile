@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := test
 SHELL := /bin/bash
-COMPOSE := docker compose -f $(CURDIR)/infra/docker-compose.yml
+COMPOSE := docker compose -f "$(CURDIR)/infra/docker-compose.yml"
 
 .PHONY: test test-backend test-frontend lint fmt dev-up dev-down migrate doctor counts docs-check help
 
