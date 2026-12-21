@@ -63,7 +63,7 @@ test("interview shows taking-a-moment then recovers on second response", async (
   page,
 }) => {
   await mockShell(page);
-  let posts = 0;
+  const posts: number[] = [];
   let recovered = false;
   await page.route("**/api/v1/sessions/s1", (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -80,8 +80,8 @@ test("interview shows taking-a-moment then recovers on second response", async (
     return route.fulfill({ json: body });
   });
   await page.route("**/api/v1/sessions/s1/turns", async (route) => {
-    posts += 1;
-    if (posts === 1) {
+    posts.push(route.request().postDataJSON().expected_turn_index);
+    if (posts.length === 1) {
       return route.fulfill({
         status: 503,
         json: { detail: "turn_retryable", retry_after: 0 },
@@ -113,7 +113,7 @@ test("interview shows taking-a-moment then recovers on second response", async (
   await expect(page.getByRole("button", { name: "Next question" })).toBeVisible();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByText("What is a load factor?")).toBeVisible();
-  expect(posts).toBe(2);
+  expect(posts).toEqual([1, 1]);
 });
 
 test("answer text preserved after retry failure", async ({ page }) => {

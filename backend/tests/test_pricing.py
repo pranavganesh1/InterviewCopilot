@@ -19,9 +19,11 @@ def test_local_models_are_free():
     assert estimate_cost_usd("openai/llama3.1:8b", 1_000_000, 1_000_000) == 0.0
 
 
-def test_unknown_models_price_zero():
-    assert estimate_cost_usd("mystery/model", 1000, 1000) == 0.0
-    assert estimate_cost_usd("interview-chat", 1000, 1000) == 0.0  # a profile, not a route
+def test_unknown_rates_or_missing_tokens_have_no_estimate():
+    assert estimate_cost_usd("mystery/model", 1000, 1000) is None
+    assert estimate_cost_usd("interview-chat", 1000, 1000) is None  # a profile, not a route
+    assert estimate_cost_usd("gemini/g", None, 1000) is None
+    assert estimate_cost_usd("groq/model", 1, 0) > 0
 
 
 def test_input_and_output_are_priced_separately():

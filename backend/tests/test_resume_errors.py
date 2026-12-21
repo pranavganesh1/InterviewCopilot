@@ -127,6 +127,7 @@ async def test_empty_file_422_no_store_or_llm(stub_storage_and_llm, clean_users_
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("empty.pdf", b"", "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -149,6 +150,7 @@ async def test_oversized_file_413_no_store_or_llm(
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("big.pdf", b"x" * 150, "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -166,6 +168,7 @@ async def test_corrupted_pdf_422_no_store_or_llm(stub_storage_and_llm, clean_use
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("bad.pdf", b"%PDF-1.4\n%garbage", "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -183,6 +186,7 @@ async def test_encrypted_pdf_422_no_store_or_llm(stub_storage_and_llm, clean_use
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("locked.pdf", make_encrypted_pdf(), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -209,6 +213,7 @@ async def test_no_text_pdf_422_no_store_or_llm(
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("scan.pdf", make_pdf("ignored"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -239,6 +244,7 @@ async def test_storage_error_503(
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", make_pdf("ok"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -264,6 +270,7 @@ async def test_model_quota_503(
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", make_pdf("ok"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -291,6 +298,7 @@ async def test_schema_rejected_returns_422_not_busy(
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", make_pdf("ok"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -333,6 +341,7 @@ async def test_valid_pdf_success(stub_storage_and_llm, readable_pdf_text, clean_
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", make_pdf("ok"), "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -352,11 +361,13 @@ async def test_reupload_does_not_duplicate(
     async with _client(app) as client:
         first = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", pdf, "application/pdf")},
             cookies={"ic_access": token},
         )
         second = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("ok.pdf", pdf, "application/pdf")},
             cookies={"ic_access": token},
         )
@@ -383,7 +394,7 @@ async def test_unexpected_500_has_correlation_id_no_internals(
             "/api/v1/vault/resume",
             files={"file": ("ok.pdf", make_pdf("ok"), "application/pdf")},
             cookies={"ic_access": token},
-            headers={"x-request-id": "corr-test-1"},
+            headers={"x-request-id": "corr-test-1", "X-Resume-Consent": "process"},
         )
     assert resp.status_code == 500
     detail = _detail(resp)
@@ -401,6 +412,7 @@ async def test_non_pdf_415(stub_storage_and_llm, clean_users_table):
     async with _client(app) as client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("x.txt", b"plain", "text/plain")},
             cookies={"ic_access": token},
         )

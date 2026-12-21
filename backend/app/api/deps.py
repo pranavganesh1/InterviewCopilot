@@ -112,6 +112,9 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
             message="CSRF token missing or invalid",
             status_code=403,
         )
+    expected = request.headers.get("X-Expected-Account")
+    if expected is not None and expected != str(resolved.user.id):
+        raise HTTPException(status_code=409, detail="Account changed. Refresh before continuing.")
     return resolved.user
 
 

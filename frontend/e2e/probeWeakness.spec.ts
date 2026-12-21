@@ -132,19 +132,40 @@ test("report diagnostics render and Practice weak areas opens popup", async ({ p
         id: "r1",
         session_id: "s1",
         created_at: "2026-11-10T11:00:00Z",
-        overall_score: 70,
+        overall_score: 63,
+        performance_level: "Developing",
+        questions_attempted: 2,
         content: {
           report_version: 1,
           session_mode: "strict",
           summary_overview: "Solid start.",
           coverage_status: "PARTIAL",
-          question_assessments: [],
-          competency_assessments: [],
+          question_assessments: [
+            {
+              turn_index: 1, assessed: true, coverage: "good", score: 75,
+              question: "How would you count repeated events?",
+              answer: "Use a hash map keyed by event ID and increment each count.",
+              evidence_excerpt: "increment each count",
+              observation: "You identified the key and the update operation.",
+            },
+            {
+              turn_index: 2, assessed: true, coverage: "partial", score: 50,
+              question: "How would you compute a tree’s height recursively?",
+              answer: "Take one plus the larger height of the two subtrees.",
+              evidence_excerpt: "one plus the larger height",
+              observation: "Explain what the function returns for an empty subtree.",
+            },
+          ],
+          competency_assessments: [
+            { competency_name: "Recursion", assessment_status: "assessed", level: "Developing",
+              observation: "The recursive step is clear. Add the base case.", confidence: "medium" },
+          ],
           strengths: ["Clear structure"],
           improvement_areas: ["Recursion"],
           unassessed_topics: [],
           recommendations: ["Practice base cases"],
           diagnostics: {
+            independent_retests: ["hashmaps"],
             identified_weaknesses: [
               {
                 concept: "recursion",
@@ -172,6 +193,8 @@ test("report diagnostics render and Practice weak areas opens popup", async ({ p
     }),
   );
   await page.goto("/tracks/t1/report/s1");
+  await expect(page.getByRole("heading", { name: "Independent retests" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("report.png"), fullPage: true });
   await expect(page.getByRole("heading", { name: "Your diagnostic" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Progress over time" })).toBeVisible();
   const chart = page.getByRole("img", { name: "Progress over time by area" });
@@ -214,4 +237,118 @@ test("dashboard progress shows weak area count", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Weak areas")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Interview Progress" })).toBeVisible();
+});
+
+test("revise a brief by keyboard on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let version = 1;
+  let summary = "Graph traversal";
+  let focus = "";
+  await page.route("**/api/v1/tracks/t1", (route) =>
+    route.fulfill({ json: { track: TRACK, brief: { version, content: {
+      summary, candidate_angle_notes: focus, competencies: [], question_areas: [],
+      preparation_plan: [], question_bank: [],
+    } } } }),
+  );
+  await page.route("**/api/v1/tracks/t1/brief", async (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    const body = route.request().postDataJSON();
+    expect(body.version).toBe(1);
+    version++;
+    summary = body.summary;
+    focus = body.candidate_angle_notes;
+    await route.fulfill({ json: { version } });
+  });
+  await page.goto("/tracks/t1");
+  const edit = page.getByRole("button", { name: "Edit brief" });
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Summary" })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Graph search in routing");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Practice focus")).toBeFocused();
+  await page.keyboard.type("Explain shortest paths");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: test.info().outputPath("brief.png"), fullPage: true });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Interview Brief · v2")).toBeVisible();
+  await expect(page.getByText("Graph search in routing")).toBeVisible();
+  await expect(page.getByText(/Explain shortest paths/)).toBeVisible();
+});
+
+test("download private practice data from the mobile profile", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route("**/api/v1/providers/me**", (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/v1/auth/me/export", (route) =>
+    route.fulfill({ json: { version: 1, profile: { name: USER.name } } }),
+  );
+  await page.goto("/profile");
+  const button = page.getByRole("button", { name: "Download practice data" });
+  await button.focus();
+  const pending = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("practice.json");
+  expect(await download.failure()).toBeNull();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: test.info().outputPath("profile.png"), fullPage: true });
+});
+
+test("a changed account cannot see the prior assessment while loading", async ({ page }) => {
+  let switched = false;
+  await page.route("**/api/v1/auth/me", async (route) => {
+    if (route.request().method() === "PATCH") switched = true;
+    await route.fulfill({ json: switched ? { ...USER, id: "u2", name: "Second account" } : USER });
+  });
+  await page.goto("/profile");
+  await expect(page.getByText("recursion", { exact: true })).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/me/assessments", async (route) => {
+    await gate;
+    await route.fulfill({ json: { dashboard: null, assessments: [] } });
+  });
+  try {
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByRole("heading", { name: "Second account" })).toBeVisible();
+    await expect(page.getByText("Loading assessments…")).toBeVisible();
+    await expect(page.getByText("recursion", { exact: true })).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
+test("an account change cancels an in-flight download", async ({ page }) => {
+  let changed = false;
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({ json: changed ? { ...USER, id: "u2", name: "Second account" } : USER }));
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/v1/auth/me/export", async (route) => {
+    await waiting;
+    await route.fulfill({ json: { profile: USER } });
+  });
+  const downloads: string[] = [];
+  page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  await page.goto("/profile");
+  const started = page.waitForRequest("**/api/v1/auth/me/export");
+  const cancelled = page.waitForEvent("requestfailed", (req) => req.url().endsWith("/auth/me/export"));
+  await page.getByRole("button", { name: "Download practice data" }).click();
+  expect((await started).headers()["x-expected-account"]).toBe(USER.id);
+  changed = true;
+  await page.evaluate(() => {
+    const tab = new BroadcastChannel("ic-account");
+    tab.postMessage("u2");
+    tab.close();
+  });
+  try {
+    await expect(page.getByRole("heading", { name: "Second account" })).toBeVisible();
+    await cancelled;
+  } finally {
+    release();
+  }
+  expect(downloads).toEqual([]);
 });

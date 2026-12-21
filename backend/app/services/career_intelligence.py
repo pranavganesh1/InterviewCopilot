@@ -984,25 +984,26 @@ def empty_career_intelligence(*, reason: str | None = None) -> dict:
     )
 
 
-async def _user_answered_turns(db: AsyncSession, user_id) -> tuple[list, list]:
-    """All answered turns for the user (oldest first) + session id order."""
+async def _user_practice_history(db: AsyncSession, user_id) -> tuple[list, list]:
+    """Scored turns and prompt-only exposures for the user (oldest first) + session id order."""
     rows = (
         await db.execute(
-            select(SessionTurn, InterviewSession.id)
+            select(SessionTurn, InterviewSession.id, InterviewSession.status)
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.user_id == user_id,
-                SessionTurn.answer.is_not(None),
             )
-            .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())
+            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
         )
     ).all()
     turns: list = []
     session_ids: list = []
     seen: set[str] = set()
-    for turn, sid in rows:
-        # Exclude unanswered already; also skip empty whitespace answers.
-        if not str(getattr(turn, "answer", "") or "").strip():
+    from types import SimpleNamespace
+
+    for turn, sid, status in rows:
+        if status != "completed" or not (turn.answer or "").strip():
+            turns.append(SimpleNamespace(question=turn.question, answer=None))
             continue
         turns.append(turn)
         key = str(sid)
@@ -1127,13 +1128,13 @@ async def get_career_intelligence_for_user(
             }
         )
 
-    turns, session_ids = await _user_answered_turns(db, user_id)
+    turns, session_ids = await _user_practice_history(db, user_id)
     concept_summary = weakness_service.aggregate_turns(turns, session_order=session_ids)
 
     # Project defense: prefer report diagnostics; fall back to turn meta scan.
     project_defense = _merge_project_defense_from_reports(report_contents)
     if not project_defense.get("has_data"):
-        project_defense = probe_service.project_defense_findings(turns)
+        project_defense = probe_service.project_defense_findings([t for t in turns if t.answer])
 
     # Planned topics from active track briefs (for not-yet-assessed).
     tracks = (

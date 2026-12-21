@@ -150,7 +150,13 @@ def test_weakness_aggregation_statuses_and_unanswered_ignored():
         _Turn(coverage="none", answer="idk", gaps=["collision handling"], turn_index=1),
         _Turn(coverage="partial", answer="open addressing", turn_index=2),
         _Turn(coverage="good", answer="better", turn_index=3),
-        _Turn(coverage="excellent", answer="solid", turn_index=4),
+        _Turn(
+            coverage="excellent",
+            answer="solid",
+            turn_index=4,
+            session_id="s2",
+            question="How would you count repeated stream events in constant average time?",
+        ),
         _Turn(coverage="none", answer=None, turn_index=5),  # unanswered — ignored
         _Turn(
             area="Sorting",
@@ -320,3 +326,29 @@ def test_focus_plan_bias_and_retest_craft():
     assert retest is not None
     assert retest["notes_for_report"] == "weakness_retest"
     assert "recursion" in retest["next_question"].lower()
+
+
+def test_retest_requires_a_new_independent_question_in_another_session():
+    first = _Turn(coverage="good")
+    retry = _Turn(coverage="excellent", session_id="s2")
+
+    def mastered():
+        return weakness_service.aggregate_turns([first, retry])["mastered"]
+
+    assert not mastered()
+    retry.question = "Design a frequency counter for incoming events."
+    retry.assisted = True
+    assert not mastered()
+    retry.assisted = False
+    retry.assistance_level = 1
+    assert not mastered()
+    retry.assistance_level = 0
+    retry.session_id = "s1"
+    assert not mastered()
+    retry.session_id = "s2"
+    assert mastered()[0]["concept"] == "hashmaps"
+    hint = _Turn(question=retry.question, session_id="guided")
+    hint.assisted = True
+    assert not weakness_service.aggregate_turns([first, hint, retry])["mastered"]
+    skipped = _Turn(area="Another topic", answer=None, question=retry.question)
+    assert not weakness_service.aggregate_turns([first, skipped, retry])["mastered"]

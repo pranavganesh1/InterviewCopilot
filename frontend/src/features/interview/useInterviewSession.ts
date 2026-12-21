@@ -75,10 +75,14 @@ export function useInterviewSession() {
   const submit = useMutation({
     mutationFn: async (payload: { answer: string; turnIndex: number }) => {
       setStreamPreview("");
-      const integrity = integrityBody();
+      const submission = {
+        answer: payload.answer,
+        integrity: integrityBody(),
+        expected_turn_index: payload.turnIndex,
+      };
       const streamed = await submitViaStream<TurnResult>(
         `/sessions/${sessionId}/turns/stream`,
-        { answer: payload.answer, integrity },
+        submission,
         (token) => setStreamPreview((current) => current + token),
       );
       if (streamed) return streamed;
@@ -86,7 +90,7 @@ export function useInterviewSession() {
         () =>
           api<TurnResult>(`/sessions/${sessionId}/turns`, {
             method: "POST",
-            body: JSON.stringify({ answer: payload.answer, integrity }),
+            body: JSON.stringify(submission),
           }),
         () => setTakingMoment(true),
       );

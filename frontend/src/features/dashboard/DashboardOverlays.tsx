@@ -39,7 +39,7 @@ export default function DashboardOverlays() {
           <button
             type="button"
             onClick={() => void a.undoDelete()}
-            className="font-semibold text-ink-faint hover:text-white"
+            className="font-semibold text-white underline underline-offset-2"
           >
             Undo
           </button>

@@ -288,18 +288,52 @@ async def restore_track(db: AsyncSession, user: User, track_id: uuid.UUID) -> di
     return {"track": _track_dict(track)}
 
 
-async def get_track_with_brief(db: AsyncSession, user: User, track_id: uuid.UUID) -> dict | None:
+async def revise_brief(
+    db: AsyncSession, user: User, track_id: uuid.UUID, version: int, summary: str, focus: str
+):
+    track = await db.scalar(
+        select(Track).where(Track.id == track_id, Track.user_id == user.id).with_for_update()
+    )
+    if track is None:
+        return None
+    current = await _latest_brief(db, track.id)
+    if not current or current.version != version or track.archived_at:
+        raise ValueError("Review the current active brief before saving.")
+    content = {**current.content, "summary": summary, "candidate_angle_notes": focus}
+    if content == current.content:
+        return _brief_dict(current)
+    row = InterviewBrief(track_id=track.id, version=current.version + 1, content=content)
+    db.add(row)
+    track.updated_at = datetime.now(UTC)
+    await db.flush()
+    result = _brief_dict(row)
+    await db.commit()
+    return result
+
+
+def session_brief_version(session: InterviewSession) -> int:
+    plan = getattr(session, "question_plan", None)
+    if isinstance(plan, list) and plan and isinstance(plan[0], dict):
+        return plan[0].get("_brief_version", 1)
+    # Before revisions were introduced every track was authored as version one.
+    return 1
+
+
+async def get_track_with_brief(
+    db: AsyncSession, user: User, track_id: uuid.UUID, *, version: int | None = None
+) -> dict | None:
     track = await db.get(Track, track_id)
     if track is None or track.user_id != user.id:
         return None
-    latest = await _latest_brief(db, track.id)
+    latest = await _latest_brief(db, track.id, version)
     return {"track": _track_dict(track), "brief": _brief_dict(latest) if latest else None}
 
 
-async def _latest_brief(db: AsyncSession, track_id) -> InterviewBrief | None:
+async def _latest_brief(db: AsyncSession, track_id, version=None) -> InterviewBrief | None:
     result = await db.execute(
         select(InterviewBrief)
         .where(InterviewBrief.track_id == track_id)
+        .where(InterviewBrief.version == version if version is not None else True)
         .order_by(InterviewBrief.version.desc())
         .limit(1)
     )

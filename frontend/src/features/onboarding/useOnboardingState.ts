@@ -145,6 +145,7 @@ export function useOnboardingState() {
 
   function pickResume(file: File | undefined | null) {
     if (!file || upload.isPending) return;
+    if (!window.confirm("Store this PDF and let the configured AI provider process its text to update your profile? Cancel to keep the file on your device and enter details manually.")) return;
     setResumeFile(file);
     upload.mutate(file);
   }
@@ -261,9 +262,12 @@ export function useOnboardingState() {
     const orphan =
       pendingUser?.status === "failed" ? pendingUser.content.trim() : "";
     if (chat.error || orphan) {
-      const message = (failedMessage ?? orphan ?? input).trim();
+      const message = (failedMessage || orphan || input).trim();
       if (!message) return;
-      const reuseId = autoRetryRef.current?.messageId;
+      const lastTurn = state.data?.messages.at(-1);
+      const savedId = lastTurn?.role === "user" && lastTurn.content === message
+        ? lastTurn.message_id : undefined;
+      const reuseId = chat.variables?.message === message ? chat.variables.messageId : savedId;
       send(message, { force: true, messageId: reuseId });
       return;
     }

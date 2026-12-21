@@ -44,7 +44,7 @@ export default function OnboardingPage() {
           onDragOver={ctx.setDragOver}
           onRetry={() => {
             ctx.upload.reset();
-            if (ctx.resumeFile) ctx.upload.mutate(ctx.resumeFile);
+            if (ctx.resumeFile) ctx.pickResume(ctx.resumeFile);
             else ctx.resumeInputRef.current?.click();
           }}
         />
@@ -55,7 +55,7 @@ export default function OnboardingPage() {
           uploadHints={ctx.uploadHints}
           onRetry={() => {
             ctx.upload.reset();
-            if (ctx.resumeFile) ctx.upload.mutate(ctx.resumeFile);
+            if (ctx.resumeFile) ctx.pickResume(ctx.resumeFile);
             else ctx.resumeInputRef.current?.click();
           }}
         />

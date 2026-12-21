@@ -43,7 +43,7 @@ from app.services import probe as probe_service
 from app.services import weakness as weakness_service
 from app.services.events import publish_feedback_job
 from app.services.progression_policy import VALID_MODES, guided_unlocked
-from app.services.track_service import get_track_with_brief
+from app.services.track_service import get_track_with_brief, session_brief_version
 from app.services.vault_service import list_items
 
 log = get_logger(__name__)
@@ -229,24 +229,31 @@ def build_covered_so_far(
     }
 
 
-async def _track_answered_turns(db: AsyncSession, user_id, track_id) -> tuple[list, list]:
-    """Answered turns and session ids (oldest first) for weakness aggregation."""
+async def _track_practice_history(
+    db: AsyncSession, user_id, track_id, *, through=None
+) -> tuple[list, list]:
+    """Scored turns, prompts seen and session ids, oldest first."""
     rows = (
         await db.execute(
-            select(SessionTurn, InterviewSession.id)
+            select(SessionTurn, InterviewSession.id, InterviewSession.status)
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.track_id == track_id,
                 InterviewSession.user_id == user_id,
-                SessionTurn.answer.is_not(None),
             )
-            .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())
+            .where(InterviewSession.created_at <= through if through is not None else True)
+            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
         )
     ).all()
     turns = []
     session_ids: list = []
     seen: set = set()
-    for turn, sid in rows:
+    from types import SimpleNamespace
+
+    for turn, sid, status in rows:
+        if status != "completed" or not (turn.answer or "").strip():
+            turns.append(SimpleNamespace(question=turn.question, answer=None))
+            continue
         turns.append(turn)
         key = str(sid)
         if key not in seen:
@@ -440,14 +447,14 @@ async def start_session(
                     from app.interview.turn_engine import start_explorative
 
                     decision = await start_explorative(
-                            db,
-                            chosen,
-                            brief_content,
+                        db,
+                        chosen,
+                        brief_content,
                         user=user,
-                            mongo_db=mongo_db,
+                        mongo_db=mongo_db,
                         persona_id=persona_id,
                         defense_mode=defense_mode,
-                        )
+                    )
                 except Exception:
                     chosen.status = "aborted"
                     chosen.completed_at = datetime.now(UTC)
@@ -635,7 +642,7 @@ async def start_session(
         allow_llm=False,
         slots=len(plan),
     )
-    answered_turns, session_ids = await _track_answered_turns(db, user.id, track_id)
+    answered_turns, session_ids = await _track_practice_history(db, user.id, track_id)
     weak_summary = weakness_service.aggregate_turns(answered_turns, session_order=session_ids)
     weak_names = weakness_service.weak_concept_names(weak_summary, focus=focus_weak)
     # Prefer track-scoped snapshot weaknesses when present (still track-local).
@@ -683,6 +690,8 @@ async def start_session(
         selected_projects=selected_projects,
         length_policy=length_policy,
     )
+    if plan:
+        plan[0] = {**plan[0], "_brief_version": track_brief["brief"]["version"]}
     session = InterviewSession(
         id=session_id,
         track_id=track_id,
@@ -721,7 +730,7 @@ async def start_session(
             weak_names=weak_names,
             persona_id=persona_id,
             defense_mode=defense_mode,
-            )
+        )
         turn = await _append_turn(db, session, decision)
         log.info(
             "interview_start_timing",
@@ -806,30 +815,34 @@ def _evaluation_from_turn(turn: SessionTurn) -> dict:
     }
 
 
-async def _replay_answered_turn(
-    db: AsyncSession, session: InterviewSession, last_turn: SessionTurn
-) -> dict:
-    evaluation = _evaluation_from_turn(last_turn)
-    if session.status == "completed":
-        detail = (
-            last_turn.evaluation_detail if isinstance(last_turn.evaluation_detail, dict) else {}
-        )
-        return {
-            "completed": True,
-            "evaluation": evaluation,
-            "closing_message": detail.get("closing_message") or "That's the end of this interview.",
-            "adaptive_outcome": detail.get("adaptive_outcome") or "answered",
-        }
-    nxt = await db.execute(
+async def _turn_at(db: AsyncSession, session_id: uuid.UUID, index: int) -> SessionTurn | None:
+    result = await db.execute(
         select(SessionTurn).where(
-            SessionTurn.session_id == session.id,
-            SessionTurn.turn_index == last_turn.turn_index + 1,
+            SessionTurn.session_id == session_id,
+            SessionTurn.turn_index == index,
         )
     )
-    follow = nxt.scalar_one_or_none()
-    if follow is None:
+    return result.scalar_one_or_none()
+
+
+async def _replay_answered_turn(
+    db: AsyncSession, session: InterviewSession, answered: SessionTurn
+) -> dict:
+    """Rebuild the original response even when the session has since advanced."""
+    evaluation = _evaluation_from_turn(answered)
+    follow = await _turn_at(db, session.id, answered.turn_index + 1)
+    if follow is not None:
+        return {"completed": False, "evaluation": evaluation, "turn": _turn_dict(follow)}
+    if session.status != "completed":
         raise LookupError("no_open_question")
-    return {"completed": False, "evaluation": evaluation, "turn": _turn_dict(follow)}
+    detail = answered.evaluation_detail or {}
+    return {
+        "completed": True,
+        "evaluation": evaluation,
+        "closing_message": detail.get("closing_message", ""),
+        "adaptive_outcome": detail.get("adaptive_outcome") or "answered",
+        "stop_reason": detail.get("stop_reason"),
+    }
 
 
 def annotate_integrity(answer: str, raw: dict | None) -> dict | None:
@@ -858,42 +871,47 @@ async def submit_answer(
     nc=None,
     mongo_db: object = None,
     integrity: dict | None = None,
+    expected_turn_index: int | None = None,
 ) -> dict:
     turn_started = time.monotonic()
     session = await _owned_session(db, user, session_id)
     await session_lock(db, session.id)
     await db.refresh(session)
-    if session.status != "in_progress":
+    if session.status not in ("in_progress", "completed"):
         raise LookupError("session_not_active")
-    # Deadline already passed: finish through the same path as manual complete,
-    # and do not store the late answer.
-    if _session_timed_out(session):
-        await _finish(db, session, nc=nc)
-        raise LookupError("deadline_passed")
     last_turn = await _latest_turn(db, session.id)
     if last_turn is None:
         raise LookupError("no_open_question")
-    if last_turn.evaluation_coverage is not None:
-        if (last_turn.answer or "") == answer:
-            return await _replay_answered_turn(db, session, last_turn)
-        raise LookupError("no_open_question")
-    if last_turn.answer is None and last_turn.turn_index > 1:
-        previous = await db.execute(
-            select(SessionTurn).where(
-                SessionTurn.session_id == session.id,
-                SessionTurn.turn_index == last_turn.turn_index - 1,
-            )
-        )
-        prior = previous.scalar_one_or_none()
-        if (
-            prior is not None
-            and prior.evaluation_coverage is not None
-            and (prior.answer or "") == answer
-        ):
+
+    # Scope retries to the question the candidate saw. Never apply a stale
+    # browser's submission to a different question, even after a lost response.
+    if expected_turn_index is not None and expected_turn_index != last_turn.turn_index:
+        prior = await _turn_at(db, session.id, expected_turn_index)
+        if prior and prior.answer == answer and prior.evaluation_coverage is not None:
             return await _replay_answered_turn(db, session, prior)
-    # Open question, or a legacy row whose answer was saved without an evaluation.
-        last_turn.answer = answer
-        last_turn.answered_at = datetime.now(UTC)
+        raise LookupError("turn_conflict")
+    if last_turn.answer is not None and last_turn.evaluation_coverage is not None:
+        if last_turn.answer == answer:
+            return await _replay_answered_turn(db, session, last_turn)
+        raise LookupError(
+            "turn_conflict" if expected_turn_index is not None else "no_open_question"
+        )
+    if session.status != "in_progress":
+        raise LookupError("session_not_active")
+    if expected_turn_index is None and last_turn.answer is None and last_turn.turn_index > 1:
+        # Compatibility for callers predating expected_turn_index. Modern
+        # callers may intentionally give identical answers to adjacent turns.
+        prior = await _turn_at(db, session.id, last_turn.turn_index - 1)
+        if prior and prior.evaluation_coverage is not None and prior.answer == answer:
+            return await _replay_answered_turn(db, session, prior)
+    if _session_timed_out(session):
+        await _finish(db, session, nc=nc)
+        raise LookupError("deadline_passed")
+
+    # Only the answer AND its evaluation form a completed turn. Recover
+    # either incomplete legacy shape by grading the candidate's resubmission.
+    last_turn.answer = answer
+    last_turn.answered_at = datetime.now(UTC)
     last_turn.assisted = bool(
         last_turn.assisted
         or last_turn.move == "coach"
@@ -910,12 +928,14 @@ async def submit_answer(
             chars_pasted=scored["chars_pasted"],
         )
 
-    track_brief = await get_track_with_brief(db, user, session.track_id)
+    track_brief = await get_track_with_brief(
+        db, user, session.track_id, version=session_brief_version(session)
+    )
 
     async def _attempt(_ctx):
         return await _decide(
-        db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
-    )
+            db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
+        )
 
     try:
         decision = (
@@ -1082,11 +1102,16 @@ async def submit_answer(
     if stop_reason:
         if length_policy and stop_reason != "legacy":
             _remember_length_stop(session, stop_reason, tally(length_policy, answered_snapshot))
-        await _finish(db, session, nc=nc)
-        _emit_turn()
         closing = (decision.next_question or "").strip() if decision.decision == "complete" else ""
         if "?" in closing:
             closing = CLOSING_MESSAGE
+        last_turn.evaluation_detail = {
+            **detail,
+            "closing_message": closing,
+            "stop_reason": None if stop_reason == "legacy" else stop_reason,
+        }
+        await _finish(db, session, nc=nc)
+        _emit_turn()
         return {
             "completed": True,
             "evaluation": decision.evaluation.model_dump(),
@@ -1207,6 +1232,7 @@ async def abort_session(db: AsyncSession, user: User, session_id) -> dict | None
         session = await _owned_session(db, user, session_id)
     except LookupError:
         return None
+    await db.refresh(session, with_for_update=True)
     if session.status != "in_progress":
         return {"session": _session_dict(session)}
     session.status = "aborted"
@@ -1223,7 +1249,7 @@ async def close_empty_sessions_for_track(db: AsyncSession, user: User, track_id)
     if track_brief is None:
         raise LookupError("track_not_found")
     closed: list[str] = []
-    for session in await _list_open_sessions_for_track(db, user.id, track_id):
+    for session in await _list_open_sessions_for_track(db, user.id, track_id, for_update=True):
         if await _answered_turn_count(db, session.id) != 0:
             continue
         session.status = "aborted"
@@ -1287,7 +1313,9 @@ async def get_session(db: AsyncSession, user: User, session_id) -> dict | None:
     except LookupError:
         return None
     turns = await _turns(db, session.id)
-    track_brief = await get_track_with_brief(db, user, session.track_id)
+    track_brief = await get_track_with_brief(
+        db, user, session.track_id, version=session_brief_version(session)
+    )
     brief_content = ((track_brief or {}).get("brief") or {}).get("content") or {}
     return {
         "session": _session_dict(
@@ -1512,25 +1540,25 @@ async def _complete_if_needed(db: AsyncSession, session: InterviewSession) -> bo
     the Finish button) cannot both win. Explorative verdict and metrics
     flush in this same transaction.
     """
-    now = datetime.now(UTC)
-    explorative = (
-        getattr(session, "engine", None) == "explorative" and session.concept_state is not None
-    )
-    if session.status != "completed" and explorative:
-        from app.interview.turn_engine import on_session_completed
-
-        await on_session_completed(db, session, mongo_db=None)
+    # Claim the transition before updating mastery. A request may have read
+    # an in-progress session before another transaction finished or aborted it.
     result = await db.execute(
         update(InterviewSession)
         .where(
             InterviewSession.id == session.id,
-            InterviewSession.status != "completed",
+            InterviewSession.status == "in_progress",
         )
-        .values(status="completed", completed_at=now, hire_signal=session.hire_signal)
+        .values(status="completed", completed_at=datetime.now(UTC))
     )
     won = result.rowcount == 1
-    await db.commit()
+    # The UPDATE may have waited for a concurrent answer. Read its final
+    # concept state under the row lock before rolling up this session.
     await db.refresh(session)
+    if won and session.engine == "explorative" and session.concept_state is not None:
+        from app.interview.turn_engine import on_session_completed
+
+        await on_session_completed(db, session, mongo_db=None)
+    await db.commit()
     return won
 
 
@@ -1591,9 +1619,7 @@ def _length_fields(session: InterviewSession) -> dict:
         "stop_reason": policy.get("stop_reason"),
         "competencies_scheduled": tally.get("competencies_scheduled"),
         "competencies_with_coverage": tally.get("competencies_with_coverage"),
-        "competencies_with_sufficient_evidence": tally.get(
-            "competencies_with_sufficient_evidence"
-        ),
+        "competencies_with_sufficient_evidence": tally.get("competencies_with_sufficient_evidence"),
     }
 
 
@@ -1632,6 +1658,7 @@ def _session_dict(
     body = {
         "id": str(s.id),
         "track_id": str(s.track_id),
+        "brief_version": session_brief_version(s),
         "mode": s.mode,
         "status": s.status,
         "max_turns": _question_ceiling(s),
@@ -1681,7 +1708,7 @@ def _turn_dict_full(t: SessionTurn, *, reveal: bool = False) -> dict:
     d["assistance_level"] = t.assistance_level or 0
     if t.assistance_events:
         d["assistance_events"] = t.assistance_events
-    if t.evaluation_coverage is not None:
+    if t.answer is not None and t.evaluation_coverage is not None:
         detail = t.evaluation_detail or {}
         d["evaluation"] = {
             "coverage": t.evaluation_coverage,

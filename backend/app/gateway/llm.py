@@ -489,7 +489,11 @@ async def _chat_completion_body(
                     response_format=(
                         response_format(candidate) if callable(response_format) else response_format
                     ),
-                    meta=meta,
+                    meta={
+                        **(meta or {}),
+                        "user_id": ((meta or {}).get("user_id") if owner is SYSTEM else str(owner)),
+                        "model_index": idx + max(0, start_index),
+                    },
                     max_attempts=max_attempts,
                     max_tokens=max_tokens,
                     api_key=request_api_key(entry),
@@ -619,6 +623,83 @@ def generation_params(model: str, max_tokens: int | None) -> dict:
         # Keep interview turns inside their latency budget.
         params["reasoning_effort"] = "low"
     return params
+
+
+def _token_count(value: object) -> int | None:
+    # Reject malformed values rather than interpreting an omitted or invalid count as free.
+    return value if type(value) is int and 0 <= value <= 2**62 - 1 else None
+
+
+async def _meter_response(
+    *,
+    model: str,
+    operation: str,
+    usage: object,
+    latency_ms: int,
+    count_budget: bool,
+    meta: dict | None,
+    mongo_db: AsyncIOMotorDatabase | None = None,
+    request_id: str | None = None,
+) -> None:
+    """Record a completed upstream request independently of downstream validation.
+
+    Neither a failed telemetry write nor an invalid counter can turn an already
+    successful inference into an expensive retry. Exclude prompts and arbitrary
+    metadata from storage, including any caller-supplied credentials.
+    """
+    from app.llm.budget import bind_usage_db, record_usage
+
+    usage = usage if isinstance(usage, dict) else {}
+    inputs = _token_count(usage.get("prompt_tokens"))
+    outputs = 0 if operation == "embedding" else _token_count(usage.get("completion_tokens"))
+    total = _token_count(usage.get("total_tokens"))
+    if inputs is not None and outputs is not None and total is None:
+        total = inputs + outputs
+    # Chat rates cannot be applied to cloud embeddings. There are no configured
+    # embedding rates yet. Local inference has zero external provider charges.
+    cost = (
+        estimate_cost_usd(model, inputs, outputs)
+        if operation == "chat" or provider_of(model) == "local"
+        else None
+    )
+    fields = {
+        key: value
+        for key, value in (meta or {}).items()
+        if key in {"agent", "move", "profile", "session_id", "track_id", "user_id", "model_index"}
+        and isinstance(value, int | str)
+    }
+    document = {
+        **fields,
+        "request_id": request_id,
+        "operation": operation,
+        "model": model,
+        "latency_ms": latency_ms,
+        "prompt_tokens": inputs,
+        "completion_tokens": outputs,
+        "total_tokens": total,
+        "status": "ok",
+        "estimated_cost_usd": cost,
+        "counts_toward_budget": count_budget and bool(fields.get("user_id")),
+        "created_at": datetime.now(UTC),
+    }
+    try:
+        with bind_usage_db(mongo_db) as db:
+            try:
+                async with asyncio.timeout(2):
+                    await db.llm_call_logs.insert_one(document)
+            except Exception as exc:
+                log.warning("llm_usage_log_failed", operation=operation, error=type(exc).__name__)
+            if document["counts_toward_budget"]:
+                async with asyncio.timeout(2):
+                    await record_usage(
+                        db,
+                        user_id=fields["user_id"],
+                        tokens_in=inputs or 0,
+                        tokens_out=outputs or 0,
+                        cost_usd=cost,
+                    )
+    except Exception as exc:
+        log.warning("llm_metering_failed", operation=operation, error=type(exc).__name__)
 
 
 async def _chat_once(
@@ -792,6 +873,16 @@ async def _chat_once(
 
     latency_ms = int((time.monotonic() - started) * 1000)
     log.info("llm_call_timing", model=model, latency_ms=latency_ms)
+    await _meter_response(
+        model=model,
+        operation="chat",
+        usage=data.get("usage") if isinstance(data, dict) else None,
+        latency_ms=latency_ms,
+        count_budget=count_budget,
+        meta=meta,
+        mongo_db=mongo_db,
+        request_id=request_id,
+    )
 
     try:
         message = data["choices"][0]["message"]
@@ -811,39 +902,6 @@ async def _chat_once(
             cause=LLMCause.unknown,
             model=model,
         ) from exc
-    usage = data.get("usage", {}) if isinstance(data.get("usage"), dict) else {}
-    if mongo_db is not None:
-        await mongo_db.llm_call_logs.insert_one(
-            {
-                "request_id": request_id,
-                "model": model,
-                "latency_ms": latency_ms,
-                "prompt_tokens": usage.get("prompt_tokens"),
-                "completion_tokens": usage.get("completion_tokens"),
-                "total_tokens": usage.get("total_tokens"),
-                "prompt_sha256": hashlib.sha256(repr(messages).encode()).hexdigest(),
-                "status": "ok",
-                "estimated_cost_usd": (
-                    cost := estimate_cost_usd(
-                        model,
-                        usage.get("prompt_tokens") or 0,
-                        usage.get("completion_tokens") or 0,
-                    )
-                ),
-                **(meta or {}),
-                "created_at": datetime.now(UTC),
-            }
-        )
-        from app.llm.budget import record_usage
-
-        if count_budget:
-            await record_usage(
-                mongo_db,
-                user_id=(meta or {}).get("user_id"),
-                tokens_in=int(usage.get("prompt_tokens") or 0),
-                tokens_out=int(usage.get("completion_tokens") or 0),
-                cost_usd=cost,
-            )
     from app.core.metrics import LLM_CALLS
 
     LLM_CALLS.labels(alias=provider_of(model) or model, outcome="ok").inc()
@@ -944,6 +1002,7 @@ async def embedding_completion(
     if entry.api_base:
         payload["api_base"] = entry.api_base
     client = await get_http_client()
+    started = time.monotonic()
     resp = await client.post(
         f"{settings.litellm_url.rstrip('/')}/v1/embeddings",
         json=payload,
@@ -952,6 +1011,14 @@ async def embedding_completion(
     )
     resp.raise_for_status()
     data = resp.json()
+    await _meter_response(
+        model=entry.litellm_model,
+        operation="embedding",
+        usage=data.get("usage") if isinstance(data, dict) else None,
+        latency_ms=int((time.monotonic() - started) * 1000),
+        count_budget=entry.source == "admin",
+        meta={"user_id": str(owner)} if owner is not SYSTEM else None,
+    )
     rows = data.get("data") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise LLMGatewayError(

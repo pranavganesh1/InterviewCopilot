@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import Editor from "@monaco-editor/react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+
 import {
   LANGUAGE_TABS,
   STARTER_CODE,
@@ -13,6 +13,8 @@ import {
 import { parseProblemSections } from "./questionKind";
 import type { AssistanceResult } from "../../lib/api";
 import { useTheme } from "../../lib/theme";
+
+const Editor = lazy(() => import("./LocalEditor"));
 
 const CODING_HELP_LABELS: Record<number, string> = {
   0: "Get a hint",
@@ -173,30 +175,32 @@ export default function CodingWorkspace({
             </div>
           </div>
           <div className="min-h-[22rem] flex-1 overflow-hidden">
-            <Editor
-              height="360px"
-              defaultLanguage={monacoLang}
-              language={monacoLang}
-              value={code}
-              onChange={(v: string | undefined) =>
-                setCodeByLang((prev) => ({
-                  ...prev,
-                  [language]: v ?? "",
-                }))
-              }
-              theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
-              options={{
-                fontSize: 13,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-                lineNumbers: "on",
-                tabSize: 4,
-                wordWrap: "on",
-                padding: { top: 8 },
-                readOnly: submitPending,
-              }}
-            />
+            <Suspense fallback={<p role="status">Loading editor…</p>}>
+              <Editor
+                height="360px"
+                defaultLanguage={monacoLang}
+                language={monacoLang}
+                value={code}
+                onChange={(v: string | undefined) =>
+                  setCodeByLang((prev) => ({
+                    ...prev,
+                    [language]: v ?? "",
+                  }))
+                }
+                theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
+                options={{
+                  fontSize: 13,
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  lineNumbers: "on",
+                  tabSize: 4,
+                  wordWrap: "on",
+                  padding: { top: 8 },
+                  readOnly: submitPending,
+                }}
+              />
+            </Suspense>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 bg-surface px-3 py-3">
             <button

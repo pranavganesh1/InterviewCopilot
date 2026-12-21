@@ -6,6 +6,8 @@ import re
 from collections import defaultdict
 from typing import Any
 
+from app.agents.question_dedupe import is_near_duplicate
+
 _COVERAGE_ORDER = {"none": 0, "partial": 1, "good": 2, "excellent": 3}
 _MAX_CONCEPTS = 40
 _MAX_EVIDENCE = 5
@@ -75,6 +77,25 @@ def status_from_labels(labels: list[str]) -> str:
     return "not_enough_data"
 
 
+def _independent_retest(row: dict, seen: list[str]) -> bool:
+    attempts = row["attempts"]
+    if len(attempts) < 2 or row["labels"][-1] not in ("good", "excellent"):
+        return False
+    sid, question, concept = attempts[-1]
+    if not sid or not question:
+        return False
+    if any(is_near_duplicate(question, prior) for prior in seen[: row["prior_count"]]):
+        return False
+    for (previous_sid, previous, previous_concept), label in zip(
+        reversed(attempts[:-1]), reversed(row["labels"][:-1]), strict=True
+    ):
+        if label not in ("good", "excellent"):
+            break
+        if previous_sid and previous_sid != sid and previous and concept == previous_concept:
+            return True
+    return False
+
+
 def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None) -> dict:
     """Build concept stats from answered turns only.
 
@@ -84,10 +105,16 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
     session_area_scores: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
 
     # Preserve encounter order for determinism.
-    ordered = list(turns)
-    for turn in ordered:
+    seen: list[str] = []
+    for turn in turns:
+        prompt = (getattr(turn, "question", None) or "").strip()
+        if prompt:
+            seen.append(prompt)
         answer = getattr(turn, "answer", None)
         if answer is None or not str(answer).strip():
+            continue
+        area = normalize_concept(getattr(turn, "question_area", None))
+        if getattr(turn, "assisted", False) or getattr(turn, "assistance_level", 0):
             continue
         cov = _coverage(turn)
         if cov is None:
@@ -104,16 +131,22 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
                     "concept": key,
                     "times_asked": 0,
                     "labels": [],
+                    "attempts": [],
                     "evidence": [],
                     "gaps": [],
                 }
                 by_concept[key] = row
             row["times_asked"] += 1
             row["labels"].append(cov)
-            if len(row["evidence"]) < _MAX_EVIDENCE:
-                row["evidence"].append(
-                    {"session_id": session_id, "turn_index": turn_index, "coverage": cov}
-                )
+            question = prompt
+            row["prior_count"] = len(seen) - 1
+            if key != area:
+                question = ""  # A reported gap is not a demonstrated skill.
+            row["attempts"].append((session_id, question, getattr(turn, "concept_id", None)))
+            row["evidence"].append(
+                {"session_id": session_id, "turn_index": turn_index, "coverage": cov}
+            )
+            row["evidence"] = row["evidence"][-_MAX_EVIDENCE:]
             for gap in _gaps(turn):
                 if gap not in row["gaps"] and len(row["gaps"]) < 8:
                     row["gaps"].append(gap)
@@ -123,13 +156,16 @@ def aggregate_turns(turns: list[Any], *, session_order: list[Any] | None = None)
     concepts = []
     for _key, row in by_concept.items():
         labels = row["labels"]
+        status = status_from_labels(labels)
+        if status == "mastered" and not _independent_retest(row, seen):
+            status = "improving"
         concepts.append(
             {
                 "concept": row["concept"],
                 "times_asked": row["times_asked"],
                 "last_coverage": labels[-1] if labels else None,
                 "trend": labels[-3:],
-                "status": status_from_labels(labels),
+                "status": status,
                 "evidence": row["evidence"],
                 "missing_concepts": row["gaps"][:5],
             }
@@ -204,6 +240,7 @@ def build_diagnostics(summary: dict) -> dict:
             for c in improving[:3]
         ]
     return {
+        "independent_retests": [c["concept"] for c in mastered[:5]],
         "identified_weaknesses": [
             {
                 "concept": c["concept"],

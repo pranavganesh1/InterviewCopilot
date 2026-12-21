@@ -1,5 +1,8 @@
 """Daily cost counter. Degrade to the last entry of the order, then block new work."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -11,6 +14,28 @@ from app.core.logging import get_logger
 log = get_logger(__name__)
 
 BudgetName = Literal["ok", "degrade", "exhausted"]
+_usage_db: ContextVar[AsyncIOMotorDatabase | None] = ContextVar("usage_db", default=None)
+
+
+@contextmanager
+def bind_usage_db(
+    mongo_db: AsyncIOMotorDatabase | None = None,
+) -> Iterator[AsyncIOMotorDatabase]:
+    """Borrow the request/worker client, or own a short-lived client for standalone work."""
+    if mongo_db is None:
+        mongo_db = _usage_db.get()
+    owned = mongo_db is None
+    if owned:
+        from app.db.mongo import get_mongo_db
+
+        mongo_db = get_mongo_db()
+    token = _usage_db.set(mongo_db)
+    try:
+        yield mongo_db
+    finally:
+        _usage_db.reset(token)
+        if owned:
+            mongo_db.client.close()
 
 
 class BudgetExhausted(Exception):
@@ -27,29 +52,24 @@ async def record_usage(
     user_id: str | None,
     tokens_in: int,
     tokens_out: int,
-    cost_usd: float,
+    cost_usd: float | None,
 ) -> None:
-    if mongo_db is None or not user_id:
+    if not user_id:
         return
-    await mongo_db.usage_daily.update_one(
-        {"user_id": str(user_id), "day": _day()},
-        {
-            "$inc": {
-                "tokens_in": int(tokens_in),
-                "tokens_out": int(tokens_out),
-                "cost_usd": float(cost_usd),
-            }
-        },
-        upsert=True,
-    )
+    increments = {"tokens_in": int(tokens_in), "tokens_out": int(tokens_out)}
+    if cost_usd is None:
+        increments["unpriced_calls"] = 1
+    else:
+        increments["cost_usd"] = float(cost_usd)
+    with bind_usage_db(mongo_db) as db:
+        await db.usage_daily.update_one(
+            {"user_id": str(user_id), "day": _day()}, {"$inc": increments}, upsert=True
+        )
 
 
 async def budget_state(user_id: str, mongo_db: AsyncIOMotorDatabase | None = None) -> BudgetName:
-    if mongo_db is None:
-        from app.db.mongo import get_mongo_db
-
-        mongo_db = get_mongo_db()
-    row = await mongo_db.usage_daily.find_one({"user_id": str(user_id), "day": _day()})
+    with bind_usage_db(mongo_db) as db:
+        row = await db.usage_daily.find_one({"user_id": str(user_id), "day": _day()})
     spent = float((row or {}).get("cost_usd") or 0)
     settings = get_settings()
     cap = float(settings.user_daily_budget_usd)

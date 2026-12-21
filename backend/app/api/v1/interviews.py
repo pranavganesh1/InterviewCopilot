@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -44,7 +44,15 @@ class IntegrityIn(BaseModel):
 
 class SubmitAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=20000)
+    expected_turn_index: int | None = Field(default=None, ge=1, le=2_147_483_647)
     integrity: IntegrityIn | None = None
+
+    @field_validator("answer")
+    @classmethod
+    def nonempty_answer(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("An answer is required")
+        return value  # Preserve indentation and exact evidence offsets.
 
 
 class CreateSession(BaseModel):
@@ -264,6 +272,7 @@ async def submit_turn(
                 user,
                 session_id,
                 body.answer,
+                expected_turn_index=body.expected_turn_index,
                 nc=getattr(request.app.state, "nats", None),
                 mongo_db=getattr(request.app.state, "mongo_db", None),
                 integrity=None if body.integrity is None else body.integrity.model_dump(),
@@ -280,6 +289,8 @@ async def submit_turn(
             detail=gateway_error_detail(exc),
         ) from exc
     except LookupError as exc:
+        if str(exc) == "turn_conflict":
+            raise HTTPException(status_code=409, detail="turn_conflict") from None
         if str(exc) == "deadline_passed":
             raise HTTPException(
                 status_code=409,
@@ -315,6 +326,7 @@ async def submit_turn_stream(
                 user,
                 session_id,
                 body.answer,
+                expected_turn_index=body.expected_turn_index,
                 nc=getattr(request.app.state, "nats", None),
                 mongo_db=getattr(request.app.state, "mongo_db", None),
                 integrity=None if body.integrity is None else body.integrity.model_dump(),
@@ -327,6 +339,19 @@ async def submit_turn_stream(
             yield error_event("turn_retryable", retry_after)
 
         return StreamingResponse(errors(), media_type="text/event-stream")
+    except LookupError as exc:
+        if str(exc) in {
+            "turn_conflict",
+            "no_open_question",
+            "session_not_active",
+            "deadline_passed",
+        }:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        raise HTTPException(status_code=404, detail="Session not found") from None
+    except LLMGatewayError as exc:
+        raise HTTPException(
+            status_code=gateway_http_status(exc), detail=gateway_error_detail(exc)
+        ) from exc
 
     async def events():
         async for part in turn_events(payload, question=question_text(payload)):

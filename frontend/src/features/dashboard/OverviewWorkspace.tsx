@@ -6,7 +6,7 @@ import { RevisionDueCard } from "../revision/RevisionDueCard";
 import InterviewHistory from "./InterviewHistory";
 import OpenSessionsPanel from "./OpenSessionsPanel";
 import { useDashboard } from "./DashboardContext";
-import type { Track } from "../../lib/api";
+import TrackAction from "./TrackAction";
 
 function brief(text: string) {
   if (/interview|feedback|weakness|report/i.test(text)) {
@@ -44,12 +44,6 @@ export default function OverviewWorkspace() {
     ? `/tracks/${d.openList[0].track_id}/interview/${d.openList[0].session_id}`
     : "/tracks";
 
-  function openStart(track: Track) {
-    a.setStartFocusWeak(false);
-    a.setStartDefenseMode(false);
-    a.setStartTrack(track);
-  }
-
   return (
     <div className="space-y-4">
       <DeepDivePrompt />
@@ -65,19 +59,12 @@ export default function OverviewWorkspace() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!startTrack || d.tracks.isLoading}
-            onClick={() => startTrack && openStart(startTrack)}
-            className="inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-          >
-            Start Interview
-          </button>
+          {startTrack && <TrackAction track={startTrack} />}
           <Link
             to={continueHref}
             className="inline-flex h-9 items-center rounded-full border border-accent px-4 text-sm font-semibold text-accent-ink hover:bg-mint"
           >
-            Continue a Track
+            {d.openList.length ? "Continue interview" : startTrack ? "Browse tracks" : "Create a track"}
           </Link>
           <Link
             to="/onboarding"
@@ -144,14 +131,14 @@ export default function OverviewWorkspace() {
               type="button"
               disabled={a.reviewBusy}
               onClick={() => a.handleNextAction(d.review!.next_action!)}
-              className="inline-flex h-8 items-center rounded-full bg-highlight px-3 text-xs font-semibold text-ink hover:brightness-95 disabled:opacity-50"
+              className="inline-flex h-8 items-center rounded-full bg-highlight px-3 text-xs font-semibold text-black hover:brightness-95 disabled:opacity-50"
             >
               {d.primaryNext.action_label || "Continue"}
             </button>
           ) : d.primaryNext.href ? (
             <Link
               to={d.primaryNext.href}
-              className="inline-flex h-8 items-center rounded-full bg-highlight px-3 text-xs font-semibold text-ink"
+              className="inline-flex h-8 items-center rounded-full bg-highlight px-3 text-xs font-semibold text-black"
             >
               {d.primaryNext.action_label || "Continue"}
             </Link>
@@ -196,9 +183,9 @@ export default function OverviewWorkspace() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-lg border border-line bg-surface p-4">
+        <section aria-labelledby="recent-tracks-title" className="min-w-0 rounded-lg border border-line bg-surface p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-ink">Recent tracks</h2>
+            <h2 id="recent-tracks-title" className="text-sm font-semibold text-ink">Recent tracks</h2>
             <Link to="/tracks" className="text-xs font-semibold text-accent-fg hover:underline">
               View All
             </Link>
@@ -218,13 +205,7 @@ export default function OverviewWorkspace() {
                         {stats?.best != null ? ` · Best ${Math.round(stats.best)}%` : ""}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openStart(track)}
-                      className="shrink-0 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-accent-ink hover:bg-highlight"
-                    >
-                      {stats?.attempts ? "Resume" : "Start"}
-                    </button>
+                    <TrackAction track={track} compact />
                   </li>
                 );
               })}

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.v1.admin import router as admin_router
 from app.api.v1.admin_diagnostics import router as admin_diagnostics_router
@@ -36,6 +37,7 @@ from app.core.oauth import oauth, register_google
 from app.db.mongo import get_mongo_client
 from app.db.s3 import RESUME_BUCKET, get_s3_client
 from app.db.sqlalchemy import SessionFactory
+from app.llm.budget import bind_usage_db
 from app.services.events import connect_nats
 
 log = get_logger(__name__)
@@ -281,7 +283,23 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(deep_dive_router, prefix="/api/v1")
 
 
+class UsageDatabaseMiddleware:
+    """Share the lifespan client with nested graph tasks without buffering streams."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        db = getattr(scope["app"].state, "mongo_db", None) if scope["type"] == "http" else None
+        if db is None:
+            await self.app(scope, receive, send)
+            return
+        with bind_usage_db(db):
+            await self.app(scope, receive, send)
+
+
 def register_middleware(app: FastAPI) -> None:
+    app.add_middleware(UsageDatabaseMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(ClientVersionMiddleware)
     app.add_middleware(MetricsMiddleware)
