@@ -19,6 +19,6 @@ The controller integrates on `development/project-modernization`. Each row has o
 | B3 Interview recovery, calibrated evidence and retest | Backend and web | A2–A4, B2 | Integrated | Turn recovery, different question, assisted and skipped controls | da1f5d4, b4d7b64 |
 | B4 Candidate journey and design review | Web | A5, B3 | Verified | Keyboard, 375px, switched account, download cancellation | a913abb, e95e748, 100d8ed |
 | V2 Final independent audit and staging | Reviewers | V1, B4, external approvals | Blocked | Consented real provider, cost, load, recovery | — |
-| Publish previous local work and milestones | Controller | Owner confirmation of prior work | Blocked | Remote ancestry and secret checks | — |
+| Publish previous local work and milestones | Controller | Owner confirmation of prior work | Integrated | PR 57 passed and merged | 6168bf2 |
 
 Voice and code execution remain separate, disabled extensions. No production rollout or merge is scheduled.

@@ -52,3 +52,12 @@ Use the [README](README.md) for setup and [verification workflow](.github/workfl
 ### Open release decisions
 
 Hosted CI, a full independent release audit, real-provider quality and cost measurements, live candidate journey, load and recovery rehearsal, and staging remain open. No paid inference, real candidate data, public deployment, push, PR or merge occurred. Provider-specific retention, fallback and billing consent and full self-service erasure still require work. The practice download is a scoped export. The owner must confirm publication of the earlier local commits and preserved lock change before pushing this branch.
+
+## Post-merge release checks for PR 57
+
+[PR 57](https://github.com/pranavganesh1/InterviewCopilot/pull/57) merged as 6168bf2. [GitHub verification](https://github.com/pranavganesh1/InterviewCopilot/actions/runs/50619305449) succeeded for 52d5cc0. Both trees match. The remote kushal-fix tip 6ef890b was already included through PR 56. Keep the duration policy and lesson implementations. The Vite error log is a generated local file and is now ignored.
+
+- 99 checks passed for length policy, Concept Studio, resilience, replay and completion dispatch. The client production build passed with large bundle warnings. All 64 unit checks and three focused browser tests passed. Scene checks cover the default choices at three points of every step in all 100 lessons.
+- From backend, run `uv run python scripts/verify.py tests/feedback_load.py -s -x` for synthetic feedback bursts. Ten users took 0.817 s at p50 and 0.845 s at p95. Then 25 users took 1.698 s at p50 and 1.745 s at p95. Each report matched its account and track, each track received one credit, and another account could not read the report. These are direct worker timings with a simulated 50 ms grader. They exclude HTTP, queue delivery, simultaneous interview starts and real model costs.
+- From backend, run `uv run python scripts/verify.py --rehearse-restore`. A custom PostgreSQL archive restored into a fresh disposable database with matching migration version, public column names and types, and synthetic marker. Temporary services were removed. This covers SQL only.
+- Open gates include full-stack load, coordinated restore across stores, staging rollback, live provider and privacy approvals, and the remaining release audit. No deployment was performed.
