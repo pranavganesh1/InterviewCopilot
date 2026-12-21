@@ -11,6 +11,38 @@ STACK = BACKEND.parent / "infra" / "docker-compose.test.yml"
 DATABASE = "interviewcopilot_tester_test"
 
 
+def rehearse_restore(compose: list[str]) -> None:
+    """Round-trip the migrated disposable database into a separate empty database."""
+    prefix = [*compose, "exec", "-T", "postgres"]
+    target = "ic_restore_test"
+
+    def sql(database: str, statement: str) -> str:
+        return subprocess.check_output(
+            [*prefix, "psql", "-U", "interview", "-d", database, "-At", "-c", statement],
+            text=True,
+        )
+
+    sql(DATABASE, "CREATE TABLE restore_probe AS SELECT 57 AS marker")
+    sql(DATABASE, f"CREATE DATABASE {target}")
+    archive = "/tmp/verification.dump"
+    subprocess.run(
+        [*prefix, "pg_dump", "-U", "interview", "-Fc", "-f", archive, DATABASE], check=True
+    )
+    subprocess.run(
+        [*prefix, "pg_restore", "-U", "interview", "-e", "-d", target, archive], check=True
+    )
+    for query in (
+        "SELECT marker FROM restore_probe",
+        "SELECT version_num FROM alembic_version ORDER BY 1",
+        "SELECT table_name, column_name, data_type FROM information_schema.columns "
+        "WHERE table_schema='public' ORDER BY 1,2",
+    ):
+        original = sql(DATABASE, query)
+        if not original.strip() or original != sql(target, query):
+            raise RuntimeError(f"Restore mismatch for {query}")
+    print("RESTORE passed for migration version, public columns and synthetic marker")
+
+
 def main(args: list[str]) -> int:
     project = f"ic-verify-{uuid.uuid4().hex}"
     compose = ["docker", "compose", "-p", project, "-f", str(STACK)]
@@ -41,6 +73,9 @@ def main(args: list[str]) -> int:
         )
         python = [sys.executable, "-m"]
         subprocess.run([*python, "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
+        if args == ["--rehearse-restore"]:
+            rehearse_restore(compose)
+            return 0
         return subprocess.run(
             [*python, "pytest", "-q", *args, "-m", "not live and not qdrant"],
             cwd=BACKEND,
