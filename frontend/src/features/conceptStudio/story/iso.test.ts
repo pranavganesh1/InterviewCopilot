@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { easeInOut, iso, lerpViewBox, linkPath, viewBoxString } from "./iso";
 import { validateScene } from "./validate";
 import { sceneForLesson, migratedLessonIds } from "./scenes";
+import { CUTAWAYS } from "../lessons";
+import { STUDIO_LESSONS } from "../lessons/studio";
+import { PAGING_STEPS } from "../lessons/operating-systems/memory/paging/lesson";
 import { LESSONS } from "../registry";
 
 describe("story iso", () => {
@@ -40,10 +43,18 @@ describe("scene migration", () => {
   it("builds valid graphs for every published lesson", () => {
     const published = LESSONS.filter((l) => l.status === "published");
     for (const lesson of published) {
-      const graph = sceneForLesson(lesson.id, { step: 1, progress: 0.4, choice: {} });
-      const issues = validateScene(graph).filter((i) => i.level === "error");
-      expect(issues, lesson.id).toEqual([]);
-      expect(graph.entities.length).toBeGreaterThan(0);
+      const steps = lesson.id === "os-paging" ? PAGING_STEPS :
+        [...CUTAWAYS, ...STUDIO_LESSONS].find((spec) => spec.id === lesson.id)?.steps;
+      expect(steps?.length, lesson.id).toBeGreaterThan(0);
+      for (const step of steps!.keys()) {
+        for (const progress of [0, 0.4, 1]) {
+          const label = `${lesson.id} step ${step} at ${progress}`;
+          const graph = sceneForLesson(lesson.id, { step, progress, choice: {} });
+          expect(graph?.camera, label).toBeDefined();
+          expect(validateScene(graph).filter((i) => i.level === "error"), label).toEqual([]);
+          expect(graph.entities.length, label).toBeGreaterThan(0);
+        }
+      }
     }
   });
 });
