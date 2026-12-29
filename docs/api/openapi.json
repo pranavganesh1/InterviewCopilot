@@ -110,6 +110,32 @@
         "title": "AdminOrderOut",
         "type": "object"
       },
+      "AssessmentFocus": {
+        "properties": {
+          "domain": {
+            "enum": [
+              "technical",
+              "practical",
+              "professional"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "name"
+        ],
+        "title": "AssessmentFocus",
+        "type": "object"
+      },
       "AssistanceEvent": {
         "properties": {
           "assistance_event_id": {
@@ -183,6 +209,42 @@
           "candidate_angle_notes"
         ],
         "title": "BriefRevision",
+        "type": "object"
+      },
+      "CareerTarget": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Description",
+            "type": "string"
+          },
+          "preferred": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Preferred",
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Requirements",
+            "type": "array"
+          },
+          "role": {
+            "maxLength": 120,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "CareerTarget",
         "type": "object"
       },
       "ChatRequest": {
@@ -283,6 +345,16 @@
       },
       "CreateSession": {
         "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "claim_seeds": {
             "items": {
               "additionalProperties": true,
@@ -4458,6 +4530,84 @@
           }
         },
         "summary": "Get Career Intelligence",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v1/me/career-intelligence/suggest": {
+      "post": {
+        "operationId": "suggest_requirements_api_v1_me_career_intelligence_suggest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Requirements",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v1/me/career-intelligence/target": {
+      "put": {
+        "operationId": "save_target_api_v1_me_career_intelligence_target_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerTarget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Target",
         "tags": [
           "feedback"
         ]

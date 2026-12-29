@@ -656,6 +656,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/career-intelligence/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Requirements */
+        post: operations["suggest_requirements_api_v1_me_career_intelligence_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/career-intelligence/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Target */
+        put: operations["save_target_api_v1_me_career_intelligence_target_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/open-sessions": {
         parameters: {
             query?: never;
@@ -1756,6 +1790,16 @@ export interface components {
              */
             reindex: components["schemas"]["ReindexOut"];
         };
+        /** AssessmentFocus */
+        AssessmentFocus: {
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "technical" | "practical" | "professional";
+            /** Name */
+            name: string;
+        };
         /** AssistanceEvent */
         AssistanceEvent: {
             /** Assistance Event Id */
@@ -1782,6 +1826,20 @@ export interface components {
             summary: string;
             /** Version */
             version: number;
+        };
+        /** CareerTarget */
+        CareerTarget: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Preferred */
+            preferred?: string[];
+            /** Requirements */
+            requirements?: string[];
+            /** Role */
+            role: string;
         };
         /** ChatRequest */
         ChatRequest: {
@@ -1824,6 +1882,7 @@ export interface components {
         };
         /** CreateSession */
         CreateSession: {
+            assessment?: components["schemas"]["AssessmentFocus"] | null;
             /** Claim Seeds */
             claim_seeds?: {
                 [key: string]: unknown;
@@ -3996,6 +4055,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    suggest_requirements_api_v1_me_career_intelligence_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareerTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_target_api_v1_me_career_intelligence_target_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareerTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

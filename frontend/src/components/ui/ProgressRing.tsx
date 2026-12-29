@@ -1,7 +1,9 @@
 export default function ProgressRing({
   value,
+  label = "Average score",
   size = "md",
 }: {
+  label?: string;
   value: number | null;
   size?: "xs" | "sm" | "md" | "lg";
 }) {
@@ -16,7 +18,7 @@ export default function ProgressRing({
     <div
       className="relative shrink-0"
       style={{ width: dim, height: dim }}
-      aria-label={value != null ? `Average score ${value}%` : "No score yet"}
+      aria-label={value != null ? `${label} ${value}%` : "No score yet"}
     >
       <svg
         viewBox={`0 0 ${dim} ${dim}`}

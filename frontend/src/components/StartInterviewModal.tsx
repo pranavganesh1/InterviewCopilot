@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { AssessmentFocus } from "../lib/api";
 import ConfirmPhase from "../features/start-interview/ConfirmPhase";
 import ResumePhase from "../features/start-interview/ResumePhase";
 import SetupPhase from "../features/start-interview/SetupPhase";
@@ -14,9 +15,11 @@ export default function StartInterviewModal({
   initialUseResume = false,
   initialDefenseMode = false,
   claimSeeds = [],
+  assessment,
 }: {
   track: StartTrack | null;
   onClose: () => void;
+  assessment?: AssessmentFocus;
   initialFocusWeak?: boolean;
   initialUseResume?: boolean;
   initialDefenseMode?: boolean;
@@ -37,6 +40,7 @@ export default function StartInterviewModal({
     initialUseResume,
     initialDefenseMode,
     claimSeeds,
+    assessment,
   });
 
   if (!track) return null;
@@ -119,7 +123,24 @@ export default function StartInterviewModal({
             <p className="mb-4 text-sm text-ink-soft">No unfinished interview on this track.</p>
           )}
 
-          {phase === "setup" && (
+          {phase === "setup" && assessment && (
+            <div className="space-y-3 text-sm">
+              <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{assessment.name}</h3>
+              <p>Start with a focused question, then continue your strict track interview.
+                Complete the session to record the evidence. Code is reviewed without execution.</p>
+              <label className="block">Duration in minutes
+                <select className="ml-2 rounded border border-line p-2" value={duration}
+                  onChange={event => setDuration(Number(event.target.value))}>
+                  {[15,30,45,60].map(value => <option key={value}>{value}</option>)}
+                </select>
+              </label>
+              <button className="w-full rounded-lg bg-[#166534] p-3 font-semibold text-white"
+                onClick={requestStart} disabled={requestBusy || isBriefAuthoring}>
+                {requestBusy ? "Starting…" : "Start strict interview"}
+              </button>
+            </div>
+          )}
+          {phase === "setup" && !assessment && (
             <SetupPhase
               isBriefAuthoring={isBriefAuthoring}
               mode={mode}

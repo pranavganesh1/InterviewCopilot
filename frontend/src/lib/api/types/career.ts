@@ -12,7 +12,72 @@ export interface CareerEvidenceBasis {
   needs_clarification?: string[];
 }
 
+export type AssessmentFocus = {
+  domain: "technical" | "practical" | "professional";
+  name: string;
+};
+
+export interface Competency extends AssessmentFocus {
+  state: string;
+  required: boolean;
+  preferred?: boolean;
+  category?: string | null;
+  assessable?: boolean;
+  reliable?: boolean;
+  verification?: string;
+  strength: number | null;
+  confidence: string | null;
+  next: string;
+  reason: string;
+  criteria: string | null;
+  evidence: {
+    turn_id: string;
+    session_id: string;
+    result: string;
+    support?: string;
+    assisted: boolean | null;
+    question: string;
+    source: string;
+    difficulty: string | null;
+    date: string | null;
+    gaps: string[];
+    strengths: string[];
+  }[];
+}
+
+export interface CareerAssessment {
+  role: string;
+  requirements: string[];
+  preferred?: string[];
+  goal_skills?: string[];
+  alignment?: {
+    demonstrated: string[];
+    developing: string[];
+    gaps: string[];
+    unassessed: string[];
+    insufficient: string[];
+  };
+  lifecycle?: string;
+  coverage: number | null;
+  covered: number;
+  counts: Record<string, number>;
+  competencies: Competency[];
+  actions: {
+    name: string;
+    objective?: string;
+    domain: AssessmentFocus["domain"] | "project" | "profile";
+    reason: string;
+    step: string;
+    evidence?: string;
+    completion?: string;
+    effect?: string;
+    priority?: number;
+  }[];
+  history: { name: string; date: string; previous: string; turn_id: string; before: string; after: string; explanation: string }[];
+}
+
 export interface CareerIntelligence {
+  assessment?: CareerAssessment;
   disclaimer: string;
   career_readiness: {
     level: string;

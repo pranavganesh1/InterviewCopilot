@@ -55,7 +55,13 @@ class SubmitAnswer(BaseModel):
         return value  # Preserve indentation and exact evidence offsets.
 
 
+class AssessmentFocus(BaseModel):
+    domain: Literal["technical", "practical", "professional"]
+    name: str = Field(min_length=1, max_length=255, pattern=r"^[^\r\n]+$")
+
+
 class CreateSession(BaseModel):
+    assessment: AssessmentFocus | None = None
     mode: Literal["strict", "guided"] = "strict"
     duration_minutes: int = Field(default=60, ge=15, le=240)
     use_resume: bool = False
@@ -154,6 +160,7 @@ async def start_session(
                 defense_mode=bool(body.defense_mode) if body else False,
                 persona_id=(body.persona_id if body else "balanced"),
                 claim_seeds=(body.claim_seeds if body else None),
+                assessment=body.assessment.model_dump() if body and body.assessment else None,
                 mongo_db=getattr(request.app.state, "mongo_db", None),
                 request_id=request.headers.get("x-request-id"),
             ),
@@ -172,6 +179,10 @@ async def start_session(
         }.get(str(exc), ("Not found", 404))
         raise HTTPException(status_code=detail[1], detail=detail[0]) from None
     except ValueError as exc:
+        if body and body.assessment:
+            raise HTTPException(
+                422, "Select an available competency and a strict interview with an unused prompt."
+            ) from None
         if str(exc) == "invalid_mode":
             raise HTTPException(
                 status_code=422, detail="mode must be 'strict' or 'guided'"

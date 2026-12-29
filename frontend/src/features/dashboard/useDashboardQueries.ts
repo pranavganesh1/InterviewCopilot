@@ -178,6 +178,7 @@ export function useDashboardQueries({
   const readinessLevel = career.data?.career_readiness?.level;
   const readinessSummary = career.data?.career_readiness?.summary;
   const targetRole =
+    career.data?.assessment?.role ||
     career.data?.career_readiness?.target_role ||
     user?.preparation_preferences?.target_role ||
     null;
@@ -244,7 +245,7 @@ export function useDashboardQueries({
       : null);
 
   const readinessLevelLabel: Record<string, string> = {
-    insufficient_evidence: "Building evidence",
+    insufficient_evidence: "Insufficient evidence",
     early: "Early signal",
     building: "Building",
     developing: "Developing",

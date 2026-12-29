@@ -378,3 +378,75 @@ test("readiness rate limit stays in the page error state", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByText("Please wait a moment before running another readiness check.")).toBeVisible();
 });
+
+test("review requirements, inspect evidence and start a focused strict session", async ({ page }) => {
+  await page.route("**/api/v1/tracks/*/progression", route =>
+    route.fulfill({json:{guided_available:true, strict_completed:4}}),
+  );
+  const assessment = {
+    role: "Backend Engineer", requirements: ["SQL", "Teamwork"], coverage: 0, covered: 0,
+    alignment: {demonstrated: [], developing: [], gaps: [], unassessed: ["Teamwork"], insufficient: ["SQL"]},
+    counts: {"Demonstrated strength":0, Developing:0, "Needs improvement":0, "Insufficient evidence":1, "Not assessed":1},
+    competencies: [
+      {domain:"technical", name:"SQL", state:"Insufficient evidence", required:true,
+        strength:75, confidence:"Low", reason:"One independent answer.", next:"Try a new SQL question.",
+        evidence:[{turn_id:"q1", session_id:"s1", result:"good", question:"How does a left join handle unmatched rows?",
+          source:"conceptual", assisted:false, difficulty:"intermediate", date:"2026-12-21", strengths:[], gaps:[]}]},
+      {domain:"professional", name:"Teamwork",state:"Not assessed", required:true,
+        strength:null, confidence:null, reason:"No scored answers.",next:"Answer independently.", evidence:[]},
+    ],
+    actions:[{domain:"technical",name:"SQL", reason:"Insufficient evidence", step:"Try a different query."}],
+    history:[],
+  };
+  await page.route("**/api/v1/me/career-intelligence", route => route.fulfill({json:{
+    assessment, project_intelligence: {projects: [{name:"Campus nav",documentation_gaps:["scope"]}]},
+  }}));
+  await page.route("**/api/v1/tracks", route => route.fulfill({json:[
+    {id:"t1",subject:"Systems"}, {id:"t2",subject:"Data engineering"},
+  ]}));
+  await page.route("**/api/v1/vault/readiness", route => route.fulfill({json:READY}));
+  await page.route("**/api/v1/me/career-intelligence/suggest", route=>route.fulfill({json:{requirements:["Python"],preferred:["Docker"]}}));
+  await page.route("**/api/v1/me/career-intelligence/target", route=>{
+    expect(route.request().postDataJSON()).toEqual({role:"Data analyst",requirements:["Python","SQL"],preferred:["Docker"]});
+    assessment.role="Data analyst";
+    assessment.requirements=["Python","SQL"];
+    return route.fulfill({json:{}});
+  });
+  await page.goto("/readiness");
+  await expect(page.getByText("Insufficient evidence", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Gaps with evidence")).toBeVisible();
+  const editor = page.locator("summary").filter({hasText:"Edit requirements"});
+  await editor.focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Role",{exact:true}).fill("Data analyst");
+  await page.getByLabel("Job description (optional)").fill("Python");
+  await page.getByRole("button",{name:"Suggest requirements"}).click();
+  const draft = page.getByRole("textbox",{name:"Requirements, one per line",exact:true});
+  await expect(draft).toHaveValue("Python");
+  await draft.fill("Python\nSQL");
+  await page.getByRole("button",{name:"Save role and requirements"}).click();
+  await expect(editor).toContainText("Data analyst");
+  await page.locator("#assess summary").filter({hasText:"SQL"}).click();
+  await expect(page.getByText(/How does a left join/)).toBeVisible();
+  await page.getByRole("button",{name:"Reassess SQL"}).click();
+  const start = page.getByRole("button",{name:"Start strict interview"});
+  await expect(start).toBeVisible();
+  await page.route("**/api/v1/tracks/t1/sessions",route=>{
+    expect(route.request().postDataJSON()).toMatchObject({assessment:{name:"SQL",domain:"technical"},mode:"strict"});
+    return route.fulfill({status:409,json:{detail:"Track busy"}});
+  });
+  await start.click();
+  await expect(page.getByTestId("start-error")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Professional",exact:true}).click();
+  await expect(page.locator("#assess")).toContainText("Teamwork");
+  await page.getByLabel("Interview track for assessments").selectOption("t2");
+  await page.getByRole("button",{name:"Start Project Defence"}).click();
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Data engineering");
+  await page.keyboard.press("Escape");
+  for(const width of [1920,1440,1280,1024,768,430,390,360]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `test-results/readiness-${width}.png`, fullPage: true });
+  }
+});

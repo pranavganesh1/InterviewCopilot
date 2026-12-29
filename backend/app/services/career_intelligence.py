@@ -753,6 +753,7 @@ def _project_intelligence_from_snapshot(snapshot: dict | None) -> dict | None:
         projects.append(
             {
                 "name": proj.get("name"),
+                "description": proj.get("description"),
                 "technologies": proj.get("technologies"),
                 "contribution": proj.get("contribution"),
                 "architecture": proj.get("architecture"),
@@ -988,7 +989,7 @@ async def _user_practice_history(db: AsyncSession, user_id) -> tuple[list, list]
     """Scored turns and prompt-only exposures for the user (oldest first) + session id order."""
     rows = (
         await db.execute(
-            select(SessionTurn, InterviewSession.id, InterviewSession.status)
+            select(SessionTurn, InterviewSession.id, InterviewSession.status, InterviewSession.mode)
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.user_id == user_id,
@@ -1001,10 +1002,11 @@ async def _user_practice_history(db: AsyncSession, user_id) -> tuple[list, list]
     seen: set[str] = set()
     from types import SimpleNamespace
 
-    for turn, sid, status in rows:
+    for turn, sid, status, mode in rows:
         if status != "completed" or not (turn.answer or "").strip():
             turns.append(SimpleNamespace(question=turn.question, answer=None))
             continue
+        turn.session_mode = mode
         turns.append(turn)
         key = str(sid)
         if key not in seen:
@@ -1106,7 +1108,11 @@ async def get_career_intelligence_for_user(
             select(FeedbackReport, Track, InterviewSession)
             .join(Track, Track.id == FeedbackReport.track_id)
             .join(InterviewSession, InterviewSession.id == FeedbackReport.session_id)
-            .where(FeedbackReport.user_id == user_id)
+            .where(
+                FeedbackReport.user_id == user_id,
+                Track.user_id == user_id,
+                InterviewSession.user_id == user_id,
+            )
             .order_by(FeedbackReport.created_at.asc())
         )
     ).all()
@@ -1149,15 +1155,21 @@ async def get_career_intelligence_for_user(
     focus_track_id = str(tracks[0].id) if tracks else None
     planned: list[str] = []
     domain_profile = None
-    for track in tracks[:6]:
-        brief = (
+    briefs = (
+        (
             await db.execute(
                 select(InterviewBrief)
-                .where(InterviewBrief.track_id == track.id)
-                .order_by(InterviewBrief.version.desc())
-                .limit(1)
+                .where(InterviewBrief.track_id.in_([t.id for t in tracks[:6]]))
+                .distinct(InterviewBrief.track_id)
+                .order_by(InterviewBrief.track_id, InterviewBrief.version.desc())
             )
-        ).scalar_one_or_none()
+        )
+        .scalars()
+        .all()
+        if tracks
+        else []
+    )
+    for brief in briefs:
         if brief is None or not isinstance(brief.content, dict):
             continue
         content = brief.content
@@ -1212,7 +1224,7 @@ async def get_career_intelligence_for_user(
 
     seeds = list(claim_seeds or [])
 
-    return compose_career_intelligence(
+    result = compose_career_intelligence(
         concept_summary=concept_summary,
         assessment_rows=assessment_rows,
         planned_topics=_dedupe_preserve(planned, limit=40),
@@ -1225,3 +1237,13 @@ async def get_career_intelligence_for_user(
         adaptive_knowledge_samples=_adaptive_samples_from_reports(report_contents),
         candidate_intelligence=snapshot,
     )
+    from app.services import competency, conversation_store
+
+    target = {}
+    if mongo_db is not None:
+        doc = await mongo_db[conversation_store.CONVERSATIONS].find_one(
+            {"user_id": str(user_id)}, {"career_target": 1}
+        )
+        target = (doc or {}).get("career_target") or {}
+    result["assessment"] = competency.dashboard(turns, result, target)
+    return result

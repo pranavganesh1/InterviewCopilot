@@ -1,8 +1,15 @@
 """Phase D Feature 3: Career Readiness Intelligence (offline / mocked)."""
 
+import time
+import uuid
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
 
 from app.services import career_intelligence as ci
+from app.services import competency as model
 from app.services import weakness as weakness_service
 
 
@@ -542,3 +549,306 @@ def test_insufficient_evidence_readiness_with_snapshot_claims_only():
 def test_empty_helper():
     empty = ci.empty_career_intelligence()
     assert empty["career_readiness"]["level"] == "insufficient_evidence"
+
+
+NOW = datetime(2026, 12, 21, tzinfo=UTC)
+
+
+def _turn(i, level="advanced", result="excellent", assisted=False, age=0, name="SQL", focus=None):
+    return SimpleNamespace(
+        id=str(i),
+        session_id=f"s{i}",
+        question=f"Question {i}?",
+        answer="Response",
+        question_type="conceptual",
+        question_area=name,
+        concept_id=None,
+        move="opening",
+        assisted=assisted,
+        assistance_level=0,
+        assistance_events=[],
+        asked_at=NOW,
+        answered_at=NOW - timedelta(days=age),
+        evaluation_detail={"question_meta": {"difficulty": level, "assessment": focus}},
+        evaluation_coverage=result,
+        evaluation_gaps=[],
+        evaluation_strengths=[],
+    )
+
+
+def _dashboard(turns, requirements=("SQL",)):
+    return model.dashboard(
+        turns,
+        ci.empty_career_intelligence(),
+        {"role": "Analyst", "requirements": requirements},
+        NOW,
+    )
+
+
+def test_assessment_thresholds_and_deduplication():
+    assert _dashboard([])["coverage"] == 0
+    assert _dashboard([], [])["coverage"] is None
+
+    def sql(turns):
+        return next(c for c in _dashboard(turns)["competencies"] if c["name"] == "SQL")
+
+    assert sql([])["strength"] is None
+    assert sql([_turn(1)] * 5)["state"] == "Insufficient evidence"
+    for options in ({"age": 360}, {"assisted": True}, {"assisted": None}):
+        assert not sql([_turn(i, **options) for i in range(5)])["sufficient"]
+    for level in ("foundational", None):
+        assert sql([_turn(i, level) for i in range(5)])["state"] == "Developing"
+    strong = [_turn(i) for i in range(4)]
+    assert sql(strong)["state"] == "Demonstrated strength"
+    assert sql(strong + [_turn(5, result="none")])["confidence"] == "Moderate"
+    assert sql(strong + [_turn(5, result="none")])["state"] == "Demonstrated strength"
+    assert sql([_turn(i, result="partial") for i in range(4)])["state"] == "Needs improvement"
+    assert _dashboard(strong, ["SQL", "sql", "Python"])["coverage"] == 50
+    assert _dashboard(strong, ["Python"])["coverage"] == 0
+    assert model.key("C#") != model.key("C++")
+    assert set(model.suggestions("", "JS, SQL and PostgreSQL")) == {
+        "JavaScript",
+        "SQL",
+        "PostgreSQL",
+    }
+    assert model.suggestions("", "Docker") == ["Docker"]
+    assert model.suggestions("", "SQL query writing") == ["SQL query writing"]
+    assert model.suggestions("Backend Engineer", "") == model.TEMPLATES["backend"]
+    unknown = _turn(9, level=None)
+    unknown.move = unknown.assistance_events = None
+    assert sql([unknown])["evidence"][0]["assisted"] is None
+    single = [_turn(i) for i in range(5)]
+    for t in single:
+        t.session_id = "one"
+    assert not sql(single)["sufficient"]
+    mixed = sql([_turn(1), _turn(2, result="none", assisted=True)])
+    assert mixed["strength"] == 71.4
+
+
+def test_reviewed_requirements_and_comparable_decline():
+    draft = model.requirement_draft("Backend", "Required: SQL; Preferred: Docker, AWS")
+    assert draft["requirements"] == ["SQL"]
+    assert draft["preferred"] == ["Docker", "AWS"]
+    assert draft["categories"]["SQL"] == "Technical skill"
+    assert draft["categories"]["Docker"] == "Tools and technologies"
+    report = model.dashboard([], ci.empty_career_intelligence(), draft, NOW)
+    assert report["requirements"] == ["SQL"]
+    assert report["covered"] == 0
+    docker = next(c for c in report["competencies"] if c["name"] == "Docker")
+    assert docker["preferred"] and not docker["required"]
+    assert docker["category"] == "Tools and technologies"
+    turns = [_turn(1), _turn(2, result="none", focus={"domain": "technical", "previous": "1"})]
+    assert "Weaker independent" in _dashboard(turns)["history"][0]["explanation"]
+    turns[1].evaluation_detail = {"question_meta": ["malformed"]}
+    assert len(model.observations(turns)["technical", "sql"]) == 1
+
+
+def test_historical_limits_and_documentary_requirements():
+    old = _turn(0, age=300000)
+    unknown = _turn(1, level=None)
+    unknown.asked_at = unknown.answered_at = None
+    absent = model.observations([old, unknown])["technical", "sql"]
+    assert model.assess(absent[:1], NOW)["strength"] is None
+    assert model.assess(absent, NOW)["state"] == "Insufficient evidence"
+    recent = [_turn(i, age=180) for i in range(4)]
+    assert model.assess(model.observations(recent)["technical", "sql"], NOW)["sufficient"]
+    for turn in recent:
+        turn.answered_at -= timedelta(days=1)
+    assert not model.assess(model.observations(recent)["technical", "sql"], NOW)["sufficient"]
+    name = "Bachelor degree"
+    report = _dashboard([_turn(i, name=name) for i in range(4)], [name])
+    card = next(item for item in report["competencies"] if item["name"] == name)
+    assert not card["assessable"] and card["strength"] is None and report["covered"] == 0
+    assert next(a for a in report["actions"] if a["name"] == name)["domain"] == "profile"
+
+
+def test_documentation_and_role_changes_do_not_create_evidence():
+    legacy = ci.empty_career_intelligence()
+    legacy["project_intelligence"] = {
+        "projects": [
+            {"name": "Store", "architecture": "SQL", "contribution": "APIs", "outcomes": "Live"}
+        ],
+        "internships": [{"title": "Placement", "details": {"role": "QA"}}],
+    }
+    target = {"role": "Backend", "requirements": ["API design", "SQL"]}
+    first = model.dashboard([], legacy, target, NOW)
+    assert first["coverage"] == 0
+    assert legacy["project_intelligence"]["projects"][0]["documentation_status"] == "Complete"
+    assert legacy["project_intelligence"]["internships"][0]["documentation_gaps"] == [
+        "scope",
+        "outcome",
+    ]
+    assert all(c["strength"] is None for c in first["competencies"])
+    assert any(a["name"] == "Placement" for a in first["actions"])
+    turns = [_turn(i) for i in range(4)]
+    before = model.dashboard(turns, legacy, target, NOW)
+    after = model.dashboard(turns, legacy, {"role": "Other", "requirements": ["Java"]}, NOW)
+    assert before["coverage"] == 50 and after["coverage"] == 0
+    assert before["competencies"][0]["evidence"] == after["competencies"][0]["evidence"]
+
+
+def test_explicit_domains_reassessment_and_fallback():
+    turns = []
+    for domain, name in (("professional", "Teamwork"), ("practical", "API design")):
+        for i in range(3):
+            prior = model.observations(turns)[domain, model.key(name)]
+            focus = model.assessment_prompt(domain, name, prior)
+            turn = _turn(
+                len(turns), result="partial" if i < 2 else "excellent", name=name, focus=focus
+            )
+            turn.question = focus["question"]
+            turns.append(turn)
+    assert len({t.question for t in turns}) == 6
+    result = _dashboard(turns, ["Teamwork", "API design"])
+    assert result["coverage"] == 100
+    assert len(result["history"]) == 4
+    assert "Stronger" in result["history"][-1]["explanation"]
+    assert "No stronger" in result["history"][0]["explanation"]
+    code = _turn(12, name="Leadership")
+    code.question_type = "coding"
+    assert ("professional", "leadership") not in model.observations([code])
+    code.evaluation_gaps = ["Could not score this answer."]
+    assert not model.observations([code])
+
+
+@pytest.mark.asyncio
+async def test_role_and_turn_reads_are_scoped_to_the_signed_in_candidate():
+    from app.api.v1.feedback import CareerTarget, save_target
+    from app.services.conversation_store import CONVERSATIONS
+
+    store = AsyncMock()
+    request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(mongo_db={CONVERSATIONS: store}))
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    body = CareerTarget(
+        role="Engineer", requirements=["JS", "JavaScript", " C# "], description="Private draft"
+    )
+    await save_target(body, request, user)
+    query, change = store.update_one.await_args.args
+    assert query == {"user_id": str(user.id)}
+    assert change["$set"] == {
+        "career_target": {"role": "Engineer", "requirements": ["JavaScript", "C#"]}
+    }
+    db = AsyncMock()
+    db.execute.return_value = Mock()
+    db.execute.return_value.all.return_value = [
+        (_turn(1), "s1", "completed", "guided"),
+        (_turn(2), "s2", "in_progress", "strict"),
+    ]
+    turns, ids = await ci._user_practice_history(db, user.id)
+    statement = db.execute.await_args.args[0]
+    assert "interview_sessions.user_id =" in str(statement)
+    assert user.id in statement.compile().params.values()
+    assert model.observations(turns)["technical", "sql"][0]["support"] == "Guided"
+    assert ids == ["s1"]
+    assert len(model.observations(turns)["technical", "sql"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_focused_opening_and_assessment_rubric(monkeypatch):
+    from app.agents.interviewer import AnswerEvaluation
+    from app.interview.concept_graph import ConceptGraph, ConceptNode
+    from app.interview.turn_engine import ExplorativeDecision, decide_explorative, start_explorative
+    from app.models.interview import InterviewSession
+    from app.services import interview_service
+
+    user = SimpleNamespace(id=uuid.uuid4())
+    focus = model.assessment_prompt("professional", "Teamwork", [])
+    session = InterviewSession(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        track_id=uuid.uuid4(),
+        mode="strict",
+        duration_minutes=15,
+        created_at=datetime.now(UTC),
+        question_plan=[{"_assessment": focus}],
+    )
+    graph = ConceptGraph(nodes=[ConceptNode(id="sql", name="SQL", area="SQL", origin="flat")])
+    for attr, value in (("load_graph", graph), ("_revision_due", []), ("track_history", [])):
+        monkeypatch.setattr(
+            "app.interview.turn_engine._session." + attr, AsyncMock(return_value=value)
+        )
+    db = Mock(commit=AsyncMock(), refresh=AsyncMock(), execute=AsyncMock(return_value=Mock()))
+    db.execute.return_value.scalar_one.return_value = 0
+    decision = await start_explorative(db, session, {}, user=user)
+    turn = await interview_service._append_turn(db, session, decision)
+    assert turn.question_type == "behavioral"
+    assert turn.evaluation_detail["question_meta"]["assessment"] == focus
+    turn.answer = (
+        "I asked both owners for examples and agreed on a handoff, then checked with them."
+    )
+    db.execute.return_value.scalars.return_value.all.return_value = [turn]
+    completion = AsyncMock(
+        return_value=ExplorativeDecision(
+            evaluation=AnswerEvaluation(
+                coverage="good", strengths=["I asked both owners for examples"]
+            ),
+            decision="next_area",
+            next_question="Explain a SQL join.",
+            question_area="SQL",
+            target_concept="sql",
+            move="switch",
+        )
+    )
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", completion)
+    result = await decide_explorative(db, session, {}, last_answer=turn.answer, mongo_db=None)
+    assert completion.await_args.kwargs["user_payload"]["assessment"]["criteria"] == focus["rubric"]
+    assert result.evaluation.coverage == "good"
+
+
+def test_evidence_validation_reliability_and_role_buckets():
+    def sql(turns):
+        return next(c for c in _dashboard(turns)["competencies"] if c["name"] == "SQL")
+
+    guided = _turn(1)
+    guided.session_mode = "guided"
+    assert sql([guided])["evidence"][0]["support"] == "Guided"
+    assert sql([guided])["sufficient"] is False
+
+    broken = _turn(2)
+    broken.answered_at = "not-a-date"
+    broken.asked_at = "also-bad"
+    assert sql([broken])["evidence"][0]["date"] is None
+    assert sql([broken])["strength"] == 100
+
+    twin = _turn(3)
+    twin.question = "A different SQL question?"
+    twin.answer = "Response"
+    first = _turn(4)
+    first.session_id = twin.session_id
+    first.answer = "Response"
+    assert len(sql([first, twin])["evidence"]) == 1
+
+    foundational = sql([_turn(i, "foundational") for i in range(5)])
+    assert foundational["state"] == "Developing"
+    assert "advanced mastery" in foundational["reason"]
+    assert foundational["reliable"] is True
+
+    mixed = sql([_turn(i) for i in range(4)] + [_turn(9, result="none")])
+    assert mixed["reliable"] is False
+    assert mixed["confidence"] == "Moderate"
+
+    empty = _dashboard([])
+    assert empty["alignment"]["unassessed"] == ["SQL"]
+    assert empty["alignment"]["gaps"] == []
+    assert empty["actions"][0]["effect"].startswith("Completing this practice")
+
+    draft = model.requirement_draft(
+        "Analyst",
+        "- Own the weekly revenue narrative\n- Brief finance partners",
+    )
+    assert draft["requirements"] == [
+        "Own the weekly revenue narrative",
+        "Brief finance partners",
+    ]
+
+    started = time.perf_counter()
+    for _ in range(20):
+        model.dashboard(
+            [_turn(i) for i in range(40)],
+            ci.empty_career_intelligence(),
+            {"role": "Analyst", "requirements": ["SQL"]},
+            NOW,
+        )
+    assert time.perf_counter() - started < 2
