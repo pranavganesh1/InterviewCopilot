@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -61,6 +62,52 @@ async def list_my_assessments(
 ):
     """Profile dashboard: completed interview reports owned by the current user."""
     return await feedback_service.list_assessments_for_user(db, user.id)
+
+
+class CareerTarget(BaseModel):
+    role: str = Field(max_length=120)
+    requirements: list[str] = Field(default_factory=list, max_length=50)
+    preferred: list[str] = Field(default_factory=list, max_length=50)
+    description: str = Field(default="", max_length=20000)
+
+
+@router.post("/me/career-intelligence/suggest")
+async def suggest_requirements(body: CareerTarget, user: User = Depends(get_current_user)):
+    from app.services.competency import requirement_draft
+
+    return requirement_draft(body.role, body.description)
+
+
+@router.put("/me/career-intelligence/target")
+async def save_target(body: CareerTarget, request: Request, user: User = Depends(get_current_user)):
+    from app.services import conversation_store
+    from app.services.competency import key
+
+    mongo_db = getattr(request.app.state, "mongo_db", None)
+    if mongo_db is None:
+        raise HTTPException(503, "Preferences store is unavailable.")
+    role = " ".join(body.role.split())
+    if not role:
+        raise HTTPException(422, "Enter a target role.")
+    items = {}
+    preferred = {}
+    for raw in [*body.preferred, *body.requirements]:
+        name = " ".join(raw.split())
+        if len(name) > 120:
+            raise HTTPException(422, "Limit each requirement to 120 characters.")
+        if name:
+            bucket = items if raw in body.requirements else preferred
+            bucket[key(name)] = name
+    target = {"role": role, "requirements": list(items.values())}
+    if preferred:
+        target["preferred"] = [v for k, v in preferred.items() if k not in items]
+    # Role edits replace the active alignment only. Interview evidence stays on the turns.
+    await mongo_db[conversation_store.CONVERSATIONS].update_one(
+        {"user_id": str(user.id)},
+        {"$set": {"career_target": target}, "$setOnInsert": {"messages": []}},
+        upsert=True,
+    )
+    return target
 
 
 @router.get("/me/career-intelligence")

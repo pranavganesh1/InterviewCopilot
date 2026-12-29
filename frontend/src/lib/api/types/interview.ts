@@ -72,6 +72,8 @@ export interface KnowledgeGapsBucket {
 
 export interface ProjectIntelligence {
   projects?: {
+    documentation_gaps?: string[];
+    documentation_status?: string;
     name?: string;
     technologies?: string[] | string | null;
     contribution?: string | null;
@@ -81,7 +83,12 @@ export interface ProjectIntelligence {
     discussion_ready?: boolean;
     evidence_kind?: string;
   }[];
-  internships?: { title?: string; details?: Record<string, string> }[];
+  internships?: {
+    title?: string;
+    details?: Record<string, string>;
+    documentation_gaps?: string[];
+    documentation_status?: string;
+  }[];
   source?: string;
   note?: string;
 }

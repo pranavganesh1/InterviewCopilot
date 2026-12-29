@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   api,
+  type AssessmentFocus,
   type Progression,
   type TrackWeaknesses,
   type VaultItem,
@@ -24,6 +25,7 @@ import {
 } from "./helpers";
 
 interface Args {
+  assessment?: AssessmentFocus;
   track: StartTrack | null;
   onClose: () => void;
   initialFocusWeak: boolean;
@@ -39,6 +41,7 @@ export function useStartInterviewController({
   initialUseResume,
   initialDefenseMode,
   claimSeeds,
+  assessment,
 }: Args) {
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -133,7 +136,7 @@ export function useStartInterviewController({
   // Pre-select Guided once the backend says it is available for this track/user.
   if (track && progression.isSuccess && !progression.isFetching && modeInitKey !== track.id) {
     setModeInitKey(track.id);
-    setMode(progression.data?.guided_available ? "guided" : "strict");
+    setMode(!assessment && progression.data?.guided_available ? "guided" : "strict");
   }
 
   // Apply one-shot defaults once the vault/weakness data is available.
@@ -180,6 +183,7 @@ export function useStartInterviewController({
         method: "POST",
         body: JSON.stringify({
           mode,
+          assessment,
           duration_minutes: startMinutes,
           use_resume: useResume || defend,
           include_vault_topics: useResume || defend,

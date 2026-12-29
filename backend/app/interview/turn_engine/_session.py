@@ -140,6 +140,29 @@ async def start_explorative(
     node = next(
         (item for item in graph.nodes if item.id == agenda.opening_concept_id), graph.nodes[0]
     )
+    focus = (session.question_plan or [{}])[0].get("_assessment")
+    if focus:
+        target = ConceptNode(
+            id=f"focus_{session.id.hex}", name=focus["name"], area=focus["name"], origin="dynamic"
+        )
+        session.concept_state = {
+            "_dynamic_nodes": [target.model_dump()],
+            "_web_notes": {target.id: {}},
+        }
+        session.agenda = agenda.model_dump()
+        kind = "behavioral" if focus["domain"] == "professional" else "conceptual"
+        if focus["name"] in ("Programming", "SQL query writing") and focus["domain"] == "practical":
+            kind = "coding"
+        decision = TurnDecision(
+            evaluation=AnswerEvaluation(coverage="none"),
+            decision="next_area",
+            next_question=focus["question"],
+            question_area=target.name,
+            question_type=kind,
+        )
+        object.__setattr__(decision, "target_concept", target.id)
+        object.__setattr__(decision, "move", "opening")
+        return decision
     track = await db.get(Track, session.track_id)
     notes, urls = await concept_notes(
         track or SimpleNamespace(id=session.track_id, subject=""),
@@ -297,6 +320,9 @@ async def decide_explorative(db, session, brief_content, *, last_answer, mongo_d
         last_answer=last_answer or "",
         meta={
             "current_id": current,
+            "assessment": (session.question_plan or [{}])[0].get("_assessment")
+            if len(turns) == 1
+            else None,
             "time_left_ratio": ratio,
             "consecutive_same": consecutive,
             "remaining_turns": remaining_turns,

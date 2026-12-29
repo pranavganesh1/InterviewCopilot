@@ -184,6 +184,7 @@ export default function ProgressWorkspace() {
           </div>
           <p className="mt-1 text-[11px] text-ink-faint">
             Interview evidence only. Resume claims are separate — missing evidence is not a weakness.
+            Career Readiness uses competency strength and evidence confidence, which can differ from these coverage labels.
           </p>
           {d.career.isError ? (
             <p className="mt-3 text-sm text-ink-soft">

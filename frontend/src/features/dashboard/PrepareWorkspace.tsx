@@ -68,8 +68,8 @@ const FLOW = [
   {
     id: "reassess",
     label: "Reassessment",
-    href: "/tracks",
-    hint: "Another interview is how the evidence changes.",
+    href: "/readiness#assess",
+    hint: "Choose a skill for a fresh independent question."
   },
 ] as const;
 
@@ -104,7 +104,7 @@ function iconIndex(name: string) {
 export default function PrepareWorkspace() {
   const { user } = useAuth();
   const { a, d } = useDashboard();
-  const [tab, setTab] = useState<TabId>("roadmap");
+  const [tab, setTab] = useState<TabId>(() => TABS.find(item => "#" + item.id === window.location.hash)?.id ?? "roadmap");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
@@ -199,7 +199,8 @@ export default function PrepareWorkspace() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Prepare</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Roadmap, targeted practice, and project defence.
+            Roadmap, targeted practice, and project defence.{" "}
+            <Link to="/readiness#assess" className="font-semibold text-[#166534] underline">Reassess a competency</Link>
           </p>
           {review && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -340,6 +341,30 @@ export default function PrepareWorkspace() {
         hidden={tab !== "roadmap"}
         className="prepare-panel"
       >
+        {Boolean(d.career.data?.assessment?.actions.length) && (
+          <section className="mb-5 rounded-xl border border-green-200 bg-white p-4">
+            <h2 className="font-semibold text-[#166534]">Assessment priorities</h2>
+            <p className="mt-1 text-xs text-stone-600">
+              {d.career.data?.assessment?.lifecycle ||
+                "Preparation updates the roadmap. Competency strength changes only after new assessed answers."}
+            </p>
+            <ol className="mt-2 space-y-2 border-l-2 border-yellow-400 pl-4">
+              {d.career.data?.assessment?.actions.slice(0, 3).map(action => (
+                <li key={action.domain + action.name}>
+                  <details>
+                    <summary className="cursor-pointer py-1 font-medium">{action.name}</summary>
+                    {action.objective && <p className="text-sm">{action.objective}</p>}
+                    <p>{action.step}</p>
+                    <p className="text-sm">{action.reason}</p>
+                    {action.completion && <p className="text-sm">Practice criteria: {action.completion}</p>}
+                    {action.effect && <p className="text-sm">{action.effect}</p>}
+                    {action.domain === "profile" ? <button className="text-green-800 underline" onClick={() => setTab("profile")}>Review profile</button> : action.domain === "project" ? <button className="text-green-800 underline" onClick={() => setTab("defence")}>Prepare project defence</button> : <Link className="text-green-800 underline" to="/readiness#assess">Review evidence and practice</Link>}
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         <RoadmapPanel
           steps={d.roadmapSteps}
           busy={a.reviewBusy}
@@ -1278,7 +1303,7 @@ function PreparationFlow({ onPractice }: { onPractice: () => void }) {
             </button>
           ) : (
             <Link to={stage.href} className="text-xs font-semibold text-[#166534]">
-              {stage.id === "assessment" ? "View progress" : stage.id === "interview" || stage.id === "reassess" ? "Open tracks" : "Open Career Readiness"}
+              {stage.id === "assessment" ? "View progress" : stage.id === "reassess" ? "Choose competency" : stage.id === "interview" ? "Open tracks" : "Open Career Readiness"}
             </Link>
           )}
         </div>

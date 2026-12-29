@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import DashboardOverlays from "../features/dashboard/DashboardOverlays";
 import DashboardTracks from "../features/dashboard/DashboardTracks";
 import OpenSessionsPanel from "../features/dashboard/OpenSessionsPanel";
@@ -49,6 +50,7 @@ export default function TracksPage() {
   return (
     <DashboardProvider>
       <DashboardTracks />
+      <Link className="my-3 inline-block text-sm font-semibold text-[#166534] underline" to="/readiness#assess">Reassess a competency</Link>
       <div className="mt-4">
         <TrackProgress />
       </div>

@@ -341,6 +341,7 @@ async def start_session(
     claim_seeds: list | None = None,
     mongo_db: object = None,
     request_id: str | None = None,
+    assessment: dict | None = None,
 ) -> dict:
     from app.agents.persona import bias_plan_for_persona, normalize_persona_id
 
@@ -415,11 +416,26 @@ async def start_session(
         # Resume/finish must be explicit; do not open a second in-progress session.
         raise PermissionError("open_session_in_progress")
 
+    focus = None
+    if assessment:
+        from app.services import competency
+        from app.services.career_intelligence import _user_practice_history
+
+        domain, name = assessment["domain"], assessment["name"].strip()
+        if mode != "strict" or not name or defense_mode or focus_weak:
+            raise ValueError("invalid assessment")
+        past, _ = await _user_practice_history(db, user.id)
+        rows = competency.observations(past).get((domain, competency.key(name)), [])
+        if domain != "technical" and name not in competency.TASKS[domain] and not rows:
+            raise ValueError("unknown assessment")
+        focus = competency.assessment_prompt(domain, name, rows)
+
     if empty_opens:
         matching = [
             row
             for row in empty_opens
-            if _session_options_match(
+            if ((row.question_plan or [{}])[0].get("_assessment") == focus)
+            and _session_options_match(
                 row,
                 mode=mode,
                 duration_minutes=duration_minutes,
@@ -683,6 +699,13 @@ async def start_session(
         selected_projects=selected_projects,
         length_policy=length_policy,
     )
+<<<<<<< Updated upstream
+=======
+    if plan:
+        plan[0] = {**plan[0], "_brief_version": track_brief["brief"]["version"]}
+    if focus:
+        plan[0]["_assessment"] = focus
+>>>>>>> Stashed changes
     session = InterviewSession(
         id=session_id,
         track_id=track_id,
@@ -1396,6 +1419,12 @@ async def _decide(
 async def _append_turn(db: AsyncSession, session, decision: TurnDecision) -> SessionTurn:
     index = (await _count_turns(db, session.id)) + 1
     meta: dict = {}
+    if difficulty := getattr(decision, "difficulty_target", None):
+        meta["difficulty"] = difficulty
+    if competency_name := getattr(decision, "competency_name", None):
+        meta["competency"] = competency_name
+    if index == 1 and (getattr(session, "question_plan", None) or [{}])[0].get("_assessment"):
+        meta["assessment"] = session.question_plan[0]["_assessment"]
     if decision.objective:
         meta["objective"] = decision.objective
     if decision.question_type == "mcq" and decision.options:

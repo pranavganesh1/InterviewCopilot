@@ -4,13 +4,75 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ApiError,
   api,
+  type CareerAssessment,
   type CareerIntelligence,
+  type Competency,
   type ReadinessClaim,
   type ReadinessResult,
   type Track,
 } from "../lib/api";
-import CareerIntelligencePanel from "../components/CareerIntelligencePanel";
+import ReadinessDashboard from "../components/ReadinessDashboard";
 import StartInterviewModal from "../components/StartInterviewModal";
+
+function legacyCompetency(name: string, state: string, reason: string): Competency {
+  return {
+    domain: "technical",
+    name,
+    state,
+    required: false,
+    strength: null,
+    confidence: null,
+    reason,
+    next: "",
+    criteria: null,
+    evidence: [],
+  };
+}
+
+function assessmentView(career: CareerIntelligence): CareerAssessment {
+  if (career.assessment) return career.assessment;
+  const gaps = career.knowledge_gaps;
+  const competencies = [
+    ...(career.strengths ?? []).map((row) =>
+      legacyCompetency(row.concept, "Demonstrated strength", row.evidence_label || row.last_coverage || "Interview evidence"),
+    ),
+    ...(career.developing ?? []).map((row) =>
+      legacyCompetency(row.concept, "Developing", row.evidence_label || row.last_coverage || "Partially demonstrated"),
+    ),
+    ...(career.improvement_areas ?? []).map((row) =>
+      legacyCompetency(row.concept, "Needs improvement", row.evidence_label || row.last_coverage || "Interview evidence"),
+    ),
+    ...(gaps?.insufficient_evidence ?? []).map((row) =>
+      legacyCompetency(row.concept || "Skill", "Insufficient evidence", "Insufficient evidence"),
+    ),
+    ...(gaps?.not_assessed?.length ? gaps.not_assessed : career.not_yet_assessed ?? []).map((name) =>
+      legacyCompetency(name, "Not assessed", "Not assessed."),
+    ),
+  ];
+  const counts = {
+    "Demonstrated strength": competencies.filter((item) => item.state === "Demonstrated strength").length,
+    Developing: competencies.filter((item) => item.state === "Developing").length,
+    "Needs improvement": competencies.filter((item) => item.state === "Needs improvement").length,
+    "Insufficient evidence": competencies.filter((item) => item.state === "Insufficient evidence").length,
+    "Not assessed": competencies.filter((item) => item.state === "Not assessed").length,
+  };
+  return {
+    role: career.career_readiness?.target_role || "",
+    requirements: [],
+    coverage: null,
+    covered: 0,
+    counts,
+    competencies,
+    actions: (career.roadmap ?? []).map((step) => ({
+      name: step.topic || "Preparation",
+      domain: "technical" as const,
+      reason: step.reason || "",
+      step: step.activity || "",
+      objective: step.topic,
+    })),
+    history: [],
+  };
+}
 
 const STATUS_LABEL: Record<ReadinessClaim["status"], string> = {
   clear: "Clear",
@@ -20,8 +82,8 @@ const STATUS_LABEL: Record<ReadinessClaim["status"], string> = {
 
 const STATUS_CLASS: Record<ReadinessClaim["status"], string> = {
   clear: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  add_detail: "bg-amber-50 text-amber-900 ring-amber-200",
-  be_ready: "bg-accent-soft text-accent-ink ring-accent/30",
+  add_detail: "bg-[#FEF9C3] text-stone-900 ring-[#FACC15]",
+  be_ready: "bg-[#FEF9C3] text-stone-900 ring-[#FACC15]",
 };
 
 function ClaimRow({ claim }: { claim: ReadinessClaim }) {
@@ -56,11 +118,11 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
   }
 
   return (
-    <div className="rounded-md border border-line bg-surface p-3">
+    <div className="rounded-xl border border-stone-200 bg-white p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm font-medium text-ink">{claim.claim}</p>
         <span
-          className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ${STATUS_CLASS[claim.status]}`}
+          className={`shrink-0 rounded-full px-2 py-0.5 text-sm font-semibold ring-1 ${STATUS_CLASS[claim.status]}`}
         >
           {STATUS_LABEL[claim.status]}
         </span>
@@ -82,9 +144,9 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
             {open ? "Hide preparation tips" : "Questions you may face"}
           </button>
           {open && (
-            <div className="mt-2 space-y-3 rounded-md bg-page p-3">
+            <div className="mt-2 space-y-3 rounded-xl bg-[#FEF9C3]/40 p-3 motion-safe:transition-opacity">
               <div>
-                <h4 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <h4 className="text-sm font-semibold uppercase tracking-wide text-ink-soft">
                   Questions you may face
                 </h4>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-ink">
@@ -94,7 +156,7 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
                 </ul>
               </div>
               <div>
-                <h4 className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                <h4 className="text-sm font-semibold uppercase tracking-wide text-ink-soft">
                   How to strengthen
                 </h4>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-ink">
@@ -129,6 +191,7 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
 export default function ReadinessPage() {
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [defenseOpen, setDefenseOpen] = useState(false);
+  const [defenseTrack, setDefenseTrack] = useState<Track | null>(null);
   const [expandedEdit, setExpandedEdit] = useState<string | null>(null);
 
   const readiness = useMutation({
@@ -160,6 +223,15 @@ export default function ReadinessPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    root.style.scrollPaddingTop = "5.5rem";
+    return () => {
+      root.style.scrollPaddingTop = previous;
+    };
+  }, []);
+
   const data = readiness.data;
   const practiceTrack = useMemo(() => {
     const list = tracks.data ?? [];
@@ -178,48 +250,85 @@ export default function ReadinessPage() {
           : null;
 
   return (
-    <div className="space-y-5" data-testid="readiness-page">
+    <div className="w-full min-w-0 space-y-4 text-[15px] text-[#111827]" data-testid="readiness-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Career Readiness</h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-            Preparedness for your target role, from interview evidence.
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#F0FDF4] text-[#166534]" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 4v2M20 12h-2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Career Readiness</h1>
+            <p className="mt-1 text-[15px] text-stone-600">
+              Preparation for your target role from interview evidence.
+            </p>
+          </div>
         </div>
         <button
           type="button"
           disabled={readiness.isPending}
-          onClick={() => readiness.mutate(true)}
-          className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-page disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={() => { readiness.mutate(true); void career.refetch(); }}
+          className="inline-flex min-h-11 items-center rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm font-semibold text-[#166534] transition hover:bg-[#F0FDF4] disabled:opacity-50"
         >
           Refresh
         </button>
       </div>
 
-      <CareerIntelligencePanel
-        data={career.data}
-        loading={career.isLoading}
-        error={careerError}
-        onRetry={() => void career.refetch()}
-        onPracticeWeak={() => {
-          setDefenseOpen(false);
-          setPracticeOpen(true);
-        }}
-        onDefendProjects={() => {
-          setPracticeOpen(false);
-          setDefenseOpen(true);
-        }}
-      />
+      {tracks.isError && <p role="alert">Couldn’t load tracks. <button className="underline" onClick={()=> void tracks.refetch()}>Reload tracks</button></p>}
+      {career.isLoading && !career.data && (
+        <div className="space-y-3" aria-busy="true" aria-label="Loading career readiness">
+          <div className="h-24 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
+          <div className="h-32 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
+        </div>
+      )}
+      {careerError && !career.data && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-testid="career-intelligence-error">
+          <p className="font-semibold">Couldn’t load career readiness</p>
+          <p className="mt-1">{careerError}</p>
+          <button type="button" className="mt-2 font-semibold underline-offset-2 hover:underline" onClick={() => void career.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {career.data && (
+        <ReadinessDashboard
+          data={assessmentView(career.data)}
+          career={career.data}
+          projects={career.data.project_intelligence}
+          tracks={tracks.data ?? []}
+          defend={setDefenseTrack}
+          readiness={career.data.career_readiness}
+          claimed={
+            career.data.knowledge_gaps?.claimed_skills_without_interview ??
+            career.data.knowledge_gaps?.unverified_claims ??
+            []
+          }
+          onPracticeWeak={() => {
+            setDefenseOpen(false);
+            setPracticeOpen(true);
+          }}
+        />
+      )}
 
-      <div className="pt-1">
-        <h2 className="text-base font-semibold text-ink">Resume claim readiness</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Which resume claims interviewers often ask about — and how to explain them clearly.
-        </p>
-      </div>
+      <section className="w-full min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_8px_24px_rgba(17,24,39,0.04)] sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-[#111827]">Resume claim readiness</h2>
+            <p className="mt-1 text-[15px] text-stone-600">
+              Which resume claims interviewers often ask about, and how to explain them clearly.
+            </p>
+          </div>
+          <p className="rounded-full bg-[#F0FDF4] px-3 py-1 text-sm text-[#166534]">
+            Resume claims are not independently verified evidence.
+          </p>
+        </div>
+      </section>
 
       <p
-        className="rounded-md border border-accent/20 bg-accent-soft/60 px-3 py-2 text-xs text-accent-ink"
+        className="rounded-xl border border-[#FACC15] bg-[#FEF9C3] px-3 py-2 text-sm text-[#111827]"
         data-testid="readiness-disclaimer"
       >
         {data?.disclaimer ||
@@ -228,9 +337,9 @@ export default function ReadinessPage() {
 
       {readiness.isPending && !data && (
         <div className="space-y-3" aria-busy="true" aria-label="Loading readiness">
-          <div className="h-16 animate-pulse rounded-lg bg-page" />
-          <div className="h-28 animate-pulse rounded-lg bg-page" />
-          <div className="h-28 animate-pulse rounded-lg bg-page" />
+          <div className="h-16 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
+          <div className="h-28 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
+          <div className="h-28 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
         </div>
       )}
 
@@ -253,14 +362,14 @@ export default function ReadinessPage() {
 
       {data?.empty && (
         <div
-          className="rounded-lg border border-dashed border-line bg-surface p-6 text-center"
+          className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center"
           data-testid="readiness-empty"
         >
-          <h2 className="text-sm font-semibold text-ink">No projects yet</h2>
-          <p className="mt-1 text-sm text-ink-soft">{data.empty_hint}</p>
+          <h2 className="text-base font-semibold text-[#111827]">No projects added yet</h2>
+          <p className="mt-1 text-[15px] text-stone-600">{data.empty_hint}</p>
           <Link
             to="/onboarding"
-            className="mt-3 inline-flex rounded-md bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d]"
           >
             Add projects in onboarding
           </Link>
@@ -282,9 +391,9 @@ export default function ReadinessPage() {
             ).map(([key, label, count]) => (
               <div
                 key={key}
-                className="rounded-lg border border-line bg-surface p-3 text-center shadow-card"
+                className="rounded-2xl border border-stone-200 bg-white p-3 text-center shadow-[0_6px_16px_rgba(17,17,17,0.04)]"
               >
-                <p className="text-[11px] font-medium uppercase tracking-wide text-ink-soft">
+                <p className="text-sm font-medium uppercase tracking-wide text-ink-soft">
                   {label}
                 </p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{count}</p>
@@ -297,7 +406,7 @@ export default function ReadinessPage() {
               type="button"
               disabled={!practiceTrack || (data.claim_seeds?.length ?? 0) === 0}
               onClick={() => setPracticeOpen(true)}
-              className="rounded-md bg-accent px-3 py-2 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-11 items-center rounded-xl bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-50"
             >
               Practice these claims
             </button>
@@ -311,20 +420,20 @@ export default function ReadinessPage() {
                 )
               }
               onClick={() => setDefenseOpen(true)}
-              className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-page disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-green-50 disabled:opacity-50"
             >
               Defend my projects
             </button>
             <Link
               to="/onboarding"
-              className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-page"
+              className="inline-flex min-h-11 items-center rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-green-50"
             >
               Edit profile
             </Link>
           </div>
 
           {(data.consistency_hints?.length ?? 0) > 0 && (
-            <section className="rounded-lg border border-line bg-surface p-4">
+            <section className="rounded-2xl border border-[#FACC15] bg-[#FEF9C3]/60 p-4">
               <h2 className="text-sm font-semibold text-ink">Connections to prepare</h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-soft">
                 {data.consistency_hints.map((hint) => (
@@ -338,14 +447,14 @@ export default function ReadinessPage() {
             {data.items.map((item) => (
               <section
                 key={item.vault_item_id}
-                className="rounded-lg border border-line bg-surface p-4 shadow-card"
+                className="rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_6px_16px_rgba(17,17,17,0.04)]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                    <p className="text-sm font-semibold uppercase tracking-wide text-ink-soft">
                       {item.category}
                     </p>
-                    <h2 className="truncate text-base font-semibold text-ink" title={item.title}>
+                    <h2 className="text-base font-semibold text-ink" title={item.title}>
                       {item.title}
                     </h2>
                   </div>
@@ -382,8 +491,8 @@ export default function ReadinessPage() {
         claimSeeds={data?.claim_seeds ?? []}
       />
       <StartInterviewModal
-        track={defenseOpen ? practiceTrack : null}
-        onClose={() => setDefenseOpen(false)}
+        track={defenseTrack ? {id:defenseTrack.id, subject:defenseTrack.subject} : defenseOpen ? practiceTrack : null}
+        onClose={() => { setDefenseOpen(false); setDefenseTrack(null); }}
         initialUseResume
         initialDefenseMode
         claimSeeds={data?.claim_seeds ?? []}
