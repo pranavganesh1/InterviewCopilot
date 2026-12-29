@@ -134,7 +134,7 @@ export function useOnboardingMutations(deps: Args) {
       qc.invalidateQueries({ queryKey: ["onboarding-state"] });
       requestAnimationFrame(() => textareaRef.current?.focus());
     },
-    onError: (err, vars) => {
+    onError: async (err, vars) => {
       setTakingMoment(false);
       const failedText = vars.message;
       if (isTurnRetryable(err)) {
@@ -154,15 +154,17 @@ export function useOnboardingMutations(deps: Args) {
           `${copy.text} ${err instanceof Error ? err.message : ""}`,
         );
       if (looksTimedOut) {
-        void qc
+        await qc
           .fetchQuery({
             queryKey: ["onboarding-state"],
             queryFn: () => api<OnboardingState>("/onboarding/state"),
           })
           .then((data) => {
             const msgs = data?.messages ?? [];
-            const last = msgs[msgs.length - 1];
-            if (last?.role === "assistant" && (last.content || "").trim()) {
+            const delivered = msgs.some(m => m.role === "assistant" && m.message_id === vars.messageId && m.content.trim());
+            if (delivered) {
+              chat.reset();
+              setInput("");
               setFailedMessage(null);
               setPendingUser(null);
               setStillThinking(false);
@@ -268,7 +270,7 @@ export function useOnboardingMutations(deps: Args) {
     mutationFn: (file: File) => {
       const form = new FormData();
       form.append("file", file);
-      return api<ResumeSyncResult>("/vault/resume", { method: "POST", body: form });
+      return api<ResumeSyncResult>("/vault/resume", { method: "POST", headers: { "X-Resume-Consent": "process" }, body: form });
     },
     onSuccess: (data) => {
       setShowStartersOverride(true);

@@ -105,6 +105,43 @@ test.beforeEach(async ({ page }) => {
   await mockCommon(page);
 });
 
+test("retry after timeout keeps the turn ID when only an older reply exists", async ({ page }) => {
+  const ids: string[] = [];
+  await page.route("**/api/v1/onboarding/state", route => route.fulfill({ json: BASE_STATE }));
+  await page.route("**/api/v1/onboarding/chat", route => {
+    ids.push(route.request().postDataJSON().message_id);
+    return route.fulfill({ status: 503, json: { detail: { cause: "timeout", message: "timeout" } } });
+  });
+  await page.goto("/onboarding");
+  await page.getByTestId("onboarding-chat-input").fill("Discuss my search project.");
+  await page.getByTestId("onboarding-chat-send").click();
+  await page.getByTestId("onboarding-chat-retry").click();
+  await expect.poll(() => ids.length).toBe(2);
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
+});
+
+test("timeout recovers the reply saved for this turn", async ({ page }) => {
+  let id: string | undefined;
+  await page.route("**/api/v1/onboarding/state", route => route.fulfill({ json: {
+    ...BASE_STATE,
+    messages: id ? [...BASE_STATE.messages,
+      { role: "user", content: "My question", message_id: id },
+      { role: "assistant", content: "Your saved reply", message_id: id },
+    ] : BASE_STATE.messages,
+  } }));
+  await page.route("**/api/v1/onboarding/chat", route => {
+    id = route.request().postDataJSON().message_id;
+    return route.fulfill({ status: 503, json: { detail: { cause: "timeout", message: "timeout" } } });
+  });
+  await page.goto("/onboarding");
+  await page.getByTestId("onboarding-chat-input").fill("My question");
+  await page.getByTestId("onboarding-chat-send").click();
+  await expect(page.getByTestId("onboarding-messages")).toContainText("Your saved reply");
+  await expect(page.getByTestId("onboarding-chat-input")).toHaveValue("");
+  await expect(page.getByTestId("onboarding-chat-error")).toHaveCount(0);
+});
+
 test("chat panel keeps a fixed scroll region and friendly coach chrome", async ({
   page,
 }) => {
@@ -619,6 +656,7 @@ test("resume drop zone shows error and success; Go to Tracks navigates", async (
   await page.goto("/onboarding");
   await expect(page.getByTestId("resume-upload-dropzone")).toBeVisible();
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "empty.pdf",
     mimeType: "application/pdf",
@@ -628,6 +666,7 @@ test("resume drop zone shows error and success; Go to Tracks navigates", async (
     "Empty PDF rejected",
   );
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "resume.pdf",
     mimeType: "application/pdf",

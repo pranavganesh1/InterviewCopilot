@@ -109,7 +109,7 @@ test("expired access token refreshes once and retries original request", async (
     });
   });
 
-  await page.goto("/");
+  await page.goto("/tracks");
   await expect(page.getByRole("button", { name: "After Refresh" })).toBeVisible();
   expect(refreshCalls).toBe(1);
   expect(trackCalls).toBe(2);

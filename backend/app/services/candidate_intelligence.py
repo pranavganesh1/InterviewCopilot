@@ -475,7 +475,11 @@ def _compose_knowledge_evidence(
             }
         )
 
-    if not turn_rows and not claims["skills"] and not claims["topics"]:
+    if (
+        not any(row.get("answer") for row in turn_rows)
+        and not claims["skills"]
+        and not claims["topics"]
+    ):
         notes.append("No claim or interview evidence yet — knowledge sections empty.")
 
     all_planned = []
@@ -812,6 +816,10 @@ def _turn_ns(row: dict) -> Any:
 
     return SimpleNamespace(
         question_area=row.get("question_area"),
+        question=row.get("question"),
+        concept_id=row.get("concept_id"),
+        assisted=row.get("assisted"),
+        assistance_level=row.get("assistance_level"),
         answer=row.get("answer"),
         evaluation_coverage=row.get("evaluation_coverage"),
         evaluation_gaps=row.get("evaluation_gaps") or [],
@@ -957,15 +965,15 @@ async def _load_turn_rows(db: AsyncSession, user_id) -> list[dict]:
             .join(InterviewSession, SessionTurn.session_id == InterviewSession.id)
             .where(
                 InterviewSession.user_id == user_id,
-                SessionTurn.answer.is_not(None),
             )
-            .order_by(InterviewSession.created_at.asc(), SessionTurn.turn_index.asc())
+            .order_by(SessionTurn.asked_at.asc(), SessionTurn.turn_index.asc())
         )
     ).all()
     out: list[dict] = []
     for turn, session in rows:
         answer = str(getattr(turn, "answer", "") or "").strip()
-        if not answer:
+        if not answer or session.status != "completed":
+            out.append({"question": turn.question, "track_id": str(session.track_id)})
             continue
         out.append(
             {
@@ -973,6 +981,10 @@ async def _load_turn_rows(db: AsyncSession, user_id) -> list[dict]:
                 "track_id": str(session.track_id),
                 "turn_index": int(turn.turn_index or 0),
                 "question_area": turn.question_area,
+                "question": turn.question,
+                "concept_id": turn.concept_id,
+                "assisted": turn.assisted,
+                "assistance_level": turn.assistance_level,
                 "answer": answer,
                 "evaluation_coverage": turn.evaluation_coverage,
                 "evaluation_gaps": list(turn.evaluation_gaps or []),

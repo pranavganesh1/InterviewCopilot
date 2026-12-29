@@ -139,3 +139,32 @@ async def get_brief(
     if result is None or result["brief"] is None:
         raise HTTPException(status_code=404, detail="Brief not found")
     return _redact_track_payload(result)["brief"]
+
+
+class BriefRevision(BaseModel):
+    version: int = Field(ge=1)
+    summary: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    candidate_angle_notes: str = Field(max_length=500)
+
+
+@router.patch("/{track_id}/brief")
+async def edit_brief(
+    track_id: uuid.UUID,
+    body: BriefRevision,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        result = await track_service.revise_brief(
+            db,
+            user,
+            track_id,
+            body.version,
+            body.summary.strip(),
+            body.candidate_angle_notes.strip(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="Track not found")
+    return _redact_track_payload({"brief": result})["brief"]

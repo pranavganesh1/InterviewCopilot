@@ -175,7 +175,6 @@ export default function QuestionContent({
           isGuided={isGuided}
           submitPending={submitPending}
           needsSubmitRetry={needsSubmitRetry}
-          onSubmit={onSubmit}
           onPasteText={onPasteText}
           onEditText={onEditText}
         />

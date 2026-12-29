@@ -1,45 +1,14 @@
+from collections import Counter
 from typing import Literal, TypedDict
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from app.agents.user_identity import coerce_user_id
 from app.gateway.structured import structured_completion
 from app.llm.prompts import section_text
-
-EVIDENCE_PROMPT = """You are InterviewCopilot's evidence extractor. For each question-answer
-pair in a completed interview, extract evidence.
-
-Rules:
-- coverage: how completely the answer addresses the question (none/partial/good/excellent).
-- observation: one factual sentence about what the answer demonstrated or missed.
-- evidence_excerpt: a SHORT verbatim quote from the answer supporting the observation
-  (empty string if the answer gave nothing quotable).
-- Ground everything in the actual transcript. Never invent answers or claims.
-- The transcript contains ONLY submitted answers. Never invent answers for skipped
-  questions, and never treat unanswered questions as incorrect.
-"""
-
-ASSESS_PROMPT = """You are InterviewCopilot's assessment writer. Using the extracted
-evidence and the interview brief's competencies, produce the feedback report.
-
-Rules:
-- competency_assessments: one entry per brief competency. Only mark ASSESSED when real
-  evidence exists; topics never probed are NOT_ASSESSED, and questions outside the brief's
-  competencies go to unassessed_topics. Scores must reflect evidence, not potential.
-- level: weak / developing / solid / strong (null when not ASSESSED).
-- strengths and improvement_areas: concrete, grounded in the transcript.
-- recommendations: 3-5 specific practice actions for the student.
-- summary_overview: 2-3 sentences a student would find fair and useful.
-- Early exits are normal: evaluate only the submitted answers provided. Do not
-  penalize unanswered remaining questions as wrong — list never-probed topics under
-  unassessed_topics instead.
-- STRICT interview: treat every answer as unassisted evidence.
-- GUIDED interview: when a transcript turn has assisted=true, do NOT treat that
-  answer as independent mastery — note it as coached evidence in observations
-  and do not inflate competency levels from assisted turns alone.
-"""
+from app.llm.safety import wrap_untrusted
 
 EVIDENCE_PROMPT = section_text("feedback", "default")
 ASSESS_PROMPT = section_text("feedback", "assess")
@@ -50,6 +19,12 @@ class QuestionEvidence(BaseModel):
     coverage: Literal["none", "partial", "good", "excellent"]
     observation: str
     evidence_excerpt: str = ""
+    turn_id: str | None = None
+    excerpt_start: int | None = None
+    excerpt_end: int | None = None
+    assessed: bool = True
+    assisted: bool = False
+    assistance_level: int = 0
     # Optional enrichment from persisted turns (filled by report builder / service).
     question: str = ""
     answer: str = ""
@@ -93,47 +68,123 @@ class EvidenceState(TypedDict, total=False):
     report: dict
 
 
+class _EvidenceItem(BaseModel):
+    turn_index: StrictInt
+    evidence_excerpt: str
+
+
+class _EvidenceList(BaseModel):
+    items: list[_EvidenceItem] = Field(default_factory=list)
+
+
+class _PracticeAction(BaseModel):
+    turn_index: StrictInt
+    strategy: Literal["example", "tradeoff", "edge_case", "explain", "independent"]
+
+
+class _PracticePlan(BaseModel):
+    actions: list[_PracticeAction] = Field(default_factory=list)
+
+
+_STRATEGIES = {
+    "example": "Work through a concrete example and explain each step.",
+    "tradeoff": "Compare your approach with an alternative and state the tradeoff.",
+    "edge_case": "Identify a boundary case and explain how your approach handles it.",
+    "explain": "Give your conclusion first, then justify it with one specific detail.",
+    "independent": "Try a similar question without hints and explain your reasoning.",
+}
+
+
 async def run_feedback_agent(
     *, payload: dict, meta: dict | None = None, user_id: UUID | None = None
 ) -> FeedbackReportContent:
-    # Background worker — shared client; still two steps (evidence → assess).
-    from app.llm.safety import wrap_untrusted
+    """Select citations and practice exercises. Only saved evaluations can grade answers."""
+    report = FeedbackReportContent.model_validate(payload["saved_report"])
+    if not report.question_assessments:
+        return report
 
     meta = {**(meta or {}), "agent": "feedback"}
-    caller_user_id = user_id or coerce_user_id((meta or {}).get("user_id"))
-    safe_payload = dict(payload)
-    for key in ("answer", "transcript", "resume_text"):
-        if isinstance(safe_payload.get(key), str) and safe_payload[key]:
-            safe_payload[key] = wrap_untrusted(key, safe_payload[key])
+    caller_user_id = user_id or coerce_user_id(meta.get("user_id"))
+    # Only pass the fields needed for citation selection. Avoid sending the entire
+    # brief, provider metadata, reference notes or candidate history to either call.
+    # A legacy turn can have an answer but no saved grade. It can still inform
+    # a practice exercise. Its coverage is unknown, never a failing grade.
+    turns = [row for row in report.question_assessments if row.answer.strip()]
+    if not turns:
+        return report
+    transcript = [
+        {
+            "turn_index": row.turn_index,
+            "question": wrap_untrusted("question", row.question),
+            "answer": wrap_untrusted("answer", row.answer),
+            "assisted": row.assisted,
+        }
+        for row in turns
+    ]
     evidence = await structured_completion(
         system=EVIDENCE_PROMPT,
-        user_payload=safe_payload,
+        user_payload={"transcript": transcript},
         schema=_EvidenceList,
         meta=meta,
         max_tokens=900,
         timeout_s=45.0,
         user_id=caller_user_id,
     )
-    return await structured_completion(
+    counts = Counter(item.turn_index for item in evidence.items)
+    source_counts = Counter(row.turn_index for row in turns)
+    by_index = {row.turn_index: row for row in turns if source_counts[row.turn_index] == 1}
+    accepted = {}
+    for item in evidence.items:
+        row = by_index.get(item.turn_index)
+        quote = item.evidence_excerpt
+        if (
+            row is None
+            or counts[item.turn_index] != 1
+            or not quote.strip()
+            or len(quote) > 240
+            or quote not in row.answer
+        ):
+            continue
+        row.evidence_excerpt = quote
+        row.excerpt_start = row.answer.index(quote)
+        row.excerpt_end = row.excerpt_start + len(quote)
+        accepted[item.turn_index] = row
+    if not accepted:
+        return report
+
+    # A second call ranks practice options. Free-form model judgments never
+    # overwrite the report, even when the model also returns a genuine quote.
+    context = [
+        {
+            "turn_index": row.turn_index,
+            "question": wrap_untrusted("question", row.question),
+            "evidence_excerpt": wrap_untrusted("answer", row.evidence_excerpt),
+            "coverage": row.coverage if row.assessed else None,
+            "assisted": row.assisted,
+            "gaps": [wrap_untrusted("gap", gap) for gap in row.gaps[:2]],
+        }
+        for row in accepted.values()
+    ]
+    plan = await structured_completion(
         system=ASSESS_PROMPT,
-        user_payload={**safe_payload, "extracted_evidence": evidence.model_dump()["items"]},
-        schema=FeedbackReportContent,
+        user_payload={"extracted_evidence": context},
+        schema=_PracticePlan,
         meta=meta,
-        max_tokens=1200,
+        max_tokens=300,
         timeout_s=45.0,
         user_id=caller_user_id,
     )
-
-
-class _EvidenceItem(BaseModel):
-    turn_index: int = 0
-    coverage: Literal["none", "partial", "good", "excellent"] = "none"
-    observation: str = ""
-    evidence_excerpt: str = ""
-
-
-class _EvidenceList(BaseModel):
-    items: list[_EvidenceItem] = Field(default_factory=list)
+    recommendations = []
+    for action in plan.actions:
+        row = accepted.pop(action.turn_index, None)
+        if row is None:
+            continue
+        strategy = "independent" if row.assisted else action.strategy
+        recommendations.append(f"Q{row.turn_index}: {_STRATEGIES[strategy]}")
+        if len(recommendations) == 3:
+            break
+    report.recommendations = list(dict.fromkeys(recommendations + report.recommendations))[:5]
+    return report
 
 
 def build_feedback_graph(turn_runner=run_feedback_agent):

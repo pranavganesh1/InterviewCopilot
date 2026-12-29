@@ -3,8 +3,8 @@
 > **Know your story. Face your interview. Close your gaps.**
 > An agentic, AI-powered interview preparation, simulation, and coaching platform built for students and engineering candidates.
 
-[![Backend Tests](https://img.shields.io/badge/backend%20tests-830%20passed-emerald)](backend/tests)
-[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-133%20passed-emerald)](frontend/e2e)
+[![Backend Tests](https://img.shields.io/badge/backend%20tests-pytest-emerald)](backend/tests)
+[![Frontend Tests](https://img.shields.io/badge/playwright%20e2e-browser%20contracts-emerald)](frontend/e2e)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-8.3-646CFF.svg?logo=vite&logoColor=white)](https://vitejs.dev)
@@ -98,7 +98,7 @@ InterviewCopilot transforms interview prep from generic flashcards into **deep, 
 | **Databases** | PostgreSQL 16 (Relational state & tracks), MongoDB 7 (Chat sessions, logs & context) |
 | **Storage & Messaging**| SeaweedFS (S3-compatible resume storage), NATS 2 JetStream (Async queue) |
 | **LLM Gateway** | LiteLLM Proxy (wildcard routes). The app walks each caller's model order, using keys saved in the app |
-| **Testing** | Pytest (830 passed, 1 skipped), Playwright (133 end-to-end browser tests). `make counts` reprints the live totals |
+| **Testing** | Pytest, Vitest and Playwright. `make counts` reprints the live totals |
 
 ---
 
@@ -248,11 +248,28 @@ as a production-like single-node profile, not a complete production platform.
 
 The project is protected by comprehensive test suites ensuring zero regression across LLM gateway routing, track lifecycles, and user interactions.
 
+### Isolated verification on Windows and Linux
+
+With Docker Desktop or Docker Engine with Compose, Python 3.14, uv and Node 24, run from the repository root in PowerShell or Bash.
+
+```sh
+cd backend
+uv run --locked python scripts/verify.py
+cd ../frontend
+npm ci
+npm run build
+npm run test:unit
+npx playwright install chromium
+npx playwright test --workers=1
+```
+
+The backend runner creates a unique Compose project with loopback ports for PostgreSQL, MongoDB, NATS and SeaweedFS. It migrates a fresh test database and removes its own containers and volumes on exit. Append a pytest path for a focused run. Live provider and Qdrant tests are excluded. Browser contracts use simulated API responses. CI also regenerates OpenAPI and client types and fails on drift.
+
 ### One-command local verification
 ```bash
 make doctor      # optional: check Docker, services, env keys, migration head, ports, disk
 make docs-check  # optional: verify README paths, unique .env keys, no stale counts
-make test        # starts postgres/mongo/nats if needed, migrates interviewcopilot_test, runs pytest
+make test        # starts postgres/mongo/nats/SeaweedFS if needed, migrates interviewcopilot_test, runs pytest
 ```
 `make test` starts **only** the required compose services, waits for them with a timeout,
 creates and migrates the dedicated test database, then runs pytest. By default it stops only

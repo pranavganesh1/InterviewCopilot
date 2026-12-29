@@ -886,5 +886,8 @@ async def test_chat_message_id_is_idempotent(monkeypatch, clean_users_table):
     assert a.json()["reply"] == b.json()["reply"]
     assert calls["n"] == 1
     msgs = await conversation_store.get_messages(mongo, user_id, limit=20)
-    assert sum(1 for m in msgs if m.get("role") == "user") == 1
+    assert [(m["role"], m.get("message_id")) for m in msgs] == [
+        ("user", "same-id-1"),
+        ("assistant", "same-id-1"),
+    ]
     await mongo.onboarding_conversations.delete_many({"user_id": user_id})

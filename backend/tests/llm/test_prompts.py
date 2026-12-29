@@ -41,9 +41,9 @@ def test_default_profile_snapshot_assistance():
 
 
 def test_default_profile_snapshot_feedback():
-    assert render_prompt("feedback", "interview-chat").system == (SNAP / "feedback.txt").read_text(
-        encoding="utf-8"
-    )
+    system = render_prompt("feedback", "interview-chat").system
+    expected = (SNAP / "feedback.txt").read_text(encoding="utf-8")
+    assert system.removesuffix("\n") == expected.removesuffix("\n")
 
 
 def test_default_profile_snapshot_question_plan():

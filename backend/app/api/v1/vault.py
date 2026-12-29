@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -159,7 +159,7 @@ async def remove_item(
 def _resume_http_error(exc: Exception, *, request_id: str, user_id: str):
     if isinstance(exc, AppError):
         raise exc  # carries its own envelope (e.g. 409 llm_not_configured)
-    if isinstance(exc, (ResumeUploadError, UploadError)):
+    if isinstance(exc, ResumeUploadError | UploadError):
         raise HTTPException(
             status_code=exc.status,
             detail={"message": exc.message, "code": exc.code},
@@ -201,7 +201,14 @@ def _resume_http_error(exc: Exception, *, request_id: str, user_id: str):
     ) from None
 
 
-@router.post("/resume")
+def require_resume_consent(x_resume_consent: str | None = Header(None)):
+    if x_resume_consent != "process":
+        raise HTTPException(
+            status_code=422, detail="Confirm resume storage and AI processing first."
+        )
+
+
+@router.post("/resume", dependencies=[Depends(require_resume_consent)])
 async def upload_resume(
     request: Request,
     file: UploadFile,
@@ -242,7 +249,7 @@ async def upload_resume(
         _resume_http_error(exc, request_id=request_id, user_id=str(user.id))
 
 
-@router.post("/resume/reprocess")
+@router.post("/resume/reprocess", dependencies=[Depends(require_resume_consent)])
 async def reprocess_resume(
     request: Request,
     user: User = Depends(get_current_user),

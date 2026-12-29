@@ -113,7 +113,7 @@ async def test_profile_confirm_enables_goals_intro(clean_users_table):
         confirmed = await client.post(
             "/api/v1/onboarding/profile/confirm",
             cookies={"ic_access": token},
-            json={"confirmed": True},
+            json={"confirmed": True, "revision": before.json()["profile_revision"]},
         )
         assert confirmed.status_code == 200
         body = confirmed.json()
@@ -134,5 +134,19 @@ async def test_profile_confirm_enables_goals_intro(clean_users_table):
         ]
         assert goals_msgs
         assert "QCGNN" not in goals_msgs[0]
+        edited = await client.patch(
+            "/api/v1/vault/items/" + body["vault_items"][0]["id"],
+            cookies={"ic_access": token},
+            json={"title": "Corrected project"},
+        )
+        assert edited.status_code == 200
+        changed = await client.get("/api/v1/onboarding/state", cookies={"ic_access": token})
+        assert changed.json()["profile_verified"] is False
+        stale = await client.post(
+            "/api/v1/onboarding/profile/confirm",
+            cookies={"ic_access": token},
+            json={"confirmed": True, "revision": body["profile_revision"]},
+        )
+        assert stale.status_code == 409
 
     await mongo.onboarding_conversations.delete_many({"user_id": user_id})

@@ -655,6 +655,12 @@ async def _llm_enrich(
         return None
 
 
+def evict_user_cache(user_id: str) -> None:
+    for key in list(_memory_cache):
+        if key[0] == user_id:
+            _memory_cache.pop(key, None)
+
+
 async def _cache_get(mongo_db: object | None, user_id: str, content_hash: str) -> dict | None:
     mem = _memory_cache.get((user_id, content_hash))
     if isinstance(mem, dict):

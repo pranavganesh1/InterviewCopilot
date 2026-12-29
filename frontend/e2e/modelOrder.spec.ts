@@ -298,13 +298,38 @@ test("needs_key track shows Add a key instead of Retry", async ({ page }) => {
     },
   ]);
   await mockOrder(page, UNPAID);
-  await page.goto("/");
+  await page.goto("/tracks");
 
   await expect(page.getByTestId("track-needs-key")).toHaveCount(1);
   await expect(page.getByTestId("track-add-key")).toHaveText("Add a key in Profile");
   await expect(page.getByRole("button", { name: "Retry Brief" })).toHaveCount(1); // the failed one only
   await page.getByTestId("track-add-key").click();
   await expect(page).toHaveURL(/\/profile#ai-providers$/);
+});
+
+test("a ready brief with a blocked graph uses the server's recovery action", async ({ page }) => {
+  await mockShell(page, [{
+    id: "t-graph",
+    track_type: "role",
+    subject: "Backend Intern",
+    company: null,
+    status: "active",
+    brief_status: "ready",
+    graph_status: "needs_key",
+    recovery: "add_key",
+    created_at: "2026-11-03T00:00:00Z",
+  }]);
+  await page.goto("/");
+  const recent = page.getByRole("region", { name: "Recent tracks" });
+  await expect(recent.getByRole("link", { name: "Add a key" })).toHaveAttribute(
+    "href", "/profile#ai-providers",
+  );
+  await expect(page.getByRole("button", { name: "Start Interview" })).toHaveCount(0);
+  await recent.getByRole("link", { name: "View All" }).click();
+  const card = page.getByRole("article").filter({ hasText: "Backend Intern" });
+  await expect(card.getByTestId("track-add-key")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Backend Intern" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Start Interview" })).toHaveCount(0);
 });
 
 test("a needs_key report explains it and links to Profile", async ({ page }) => {
@@ -347,11 +372,26 @@ test("model order is readable in dark mode", async ({ page }) => {
   await mockOrder(page, UNPAID);
   await page.goto("/profile");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-  const colors = await page.getByTestId("order-row").first().evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { background: style.backgroundColor, text: getComputedStyle(el.querySelector("input")!).color };
+  const row = page.getByTestId("order-row").first();
+  const colors = await row.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "background:var(--color-surface);color:var(--color-ink)";
+    el.append(probe);
+    const { backgroundColor: surface, color: ink } = getComputedStyle(probe);
+    probe.remove();
+    return { surface, ink };
   });
-  // The surface token flips to the night surface (#1b1a28), never white.
-  expect(colors.background).toBe("rgb(27, 26, 40)");
-  expect(colors.text).toBe("rgb(236, 235, 245)"); // the light ink token, readable on it
+  const input = page.getByTestId("order-model-0");
+  await expect(row).toHaveCSS("background-color", colors.surface);
+  await expect(input).toHaveCSS("background-color", colors.surface);
+  await expect(input).toHaveCSS("color", colors.ink);
+  // Assert readability even when the design system changes palette.
+  function luminance(rgb: string) {
+    const [r, g, b] = rgb.match(/\d+/g)!.map((n) => {
+      const c = Number(n) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  expect((luminance(colors.ink) + 0.05) / (luminance(colors.surface) + 0.05)).toBeGreaterThanOrEqual(4.5);
 });

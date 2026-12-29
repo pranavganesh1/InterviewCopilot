@@ -77,6 +77,14 @@ test("coding question shows workspace; text question keeps textarea", async ({
     }),
   );
 
+  await page.route("**/tracks/t1/interview/code1", async route => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": "script-src 'self'; worker-src 'self' blob:" },
+    });
+  });
+
   await page.goto("/tracks/t1/interview/code1");
   const workspace = page.getByTestId("coding-workspace");
   await expect(workspace).toBeVisible();
@@ -91,6 +99,17 @@ test("coding question shows workspace; text question keeps textarea", async ({
     /AI-reviewed, not executed/i,
   );
   await expect(page.getByRole("heading", { name: "Need Help?" })).toBeVisible();
+
+  const editor = workspace.locator(".monaco-editor");
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+  await editor.locator(".view-line").first().click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("print(42)");
+  const submitted = page.waitForRequest(req =>
+    req.method() === "POST" && req.url().endsWith("/sessions/code1/turns"));
+  await page.route("**/sessions/code1/turns", route => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+  await workspace.getByRole("button", { name: "Submit Answer" }).click();
+  expect((await submitted).postDataJSON().answer).toContain("print(42)");
 
   // Text / conceptual path still uses the classic answer box.
   await page.route("**/api/v1/sessions/text1", (route) =>

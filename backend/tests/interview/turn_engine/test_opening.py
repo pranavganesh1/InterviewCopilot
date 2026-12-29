@@ -83,7 +83,7 @@ async def test_opening_question_comes_from_model(monkeypatch, clean_users_table)
         db.add(
             InterviewBrief(
                 track_id=track.id,
-                version=1,
+                version=2,
                 content={
                     "summary": "DSA",
                     "question_areas": [{"topic": "Hash maps"}],
@@ -122,7 +122,7 @@ async def test_opening_falls_back_to_seed_on_timeout(monkeypatch, clean_users_ta
         db.add(
             InterviewBrief(
                 track_id=track.id,
-                version=1,
+                version=2,
                 content={
                     "summary": "DSA",
                     "question_areas": [{"topic": "Hash maps"}],
@@ -133,7 +133,11 @@ async def test_opening_falls_back_to_seed_on_timeout(monkeypatch, clean_users_ta
         await db.commit()
 
         session = InterviewSession(
-            track_id=track.id, user_id=user.id, mode="strict", duration_minutes=60
+            track_id=track.id,
+            user_id=user.id,
+            mode="strict",
+            duration_minutes=60,
+            question_plan=[{"_brief_version": 2}],
         )
         db.add(session)
         await db.commit()
@@ -148,10 +152,13 @@ async def test_opening_falls_back_to_seed_on_timeout(monkeypatch, clean_users_ta
     assert called["count"] >= 1
     assert decision.next_question
     assert getattr(decision, "move", None) == "opening"
+    assert session.question_plan[0]["_brief_version"] == 2
     opening_id = session.agenda["opening_concept_id"]
-    expected_seed = next(n.seed_questions[0] for n in _nodes() if n.id == opening_id) if any(
-        n.id == opening_id and n.seed_questions for n in _nodes()
-    ) else None
+    expected_seed = (
+        next(n.seed_questions[0] for n in _nodes() if n.id == opening_id)
+        if any(n.id == opening_id and n.seed_questions for n in _nodes())
+        else None
+    )
     if expected_seed:
         assert called["count"] >= 1
     assert decision.next_question == expected_seed

@@ -79,14 +79,22 @@ async def ensure_active_conversation_id(mongo_db: AsyncIOMotorDatabase, user_id:
 
 
 async def append_message(
-    mongo_db: AsyncIOMotorDatabase, user_id: str, role: str, content: str
+    mongo_db: AsyncIOMotorDatabase,
+    user_id: str,
+    role: str,
+    content: str,
+    *,
+    message_id: str | None = None,
 ) -> None:
     now = _now_iso()
+    record = {"role": role, "content": content, "created_at": now}
+    if message_id:
+        record["message_id"] = message_id
     await ensure_active_conversation_id(mongo_db, user_id)
     await mongo_db[CONVERSATIONS].update_one(
         {"user_id": user_id},
         {
-            "$push": {"messages": {"role": role, "content": content, "created_at": now}},
+            "$push": {"messages": record},
             "$set": {"updated_at": now},
             "$setOnInsert": {"created_at": now},
         },
@@ -198,6 +206,7 @@ EMPTY_COACH_CONTEXT: dict = {
     "proceed_to_goals": False,
     # Candidate explicitly verified vault/resume extraction before personalization.
     "profile_verified": False,
+    "verified_revision": None,
 }
 
 
@@ -258,6 +267,7 @@ def normalize_coach_context(raw: dict | None) -> dict:
             "answers_received": _str_list("answers_received", 40),
             "proceed_to_goals": bool(raw.get("proceed_to_goals")),
             "profile_verified": bool(raw.get("profile_verified")),
+            "verified_revision": raw.get("verified_revision"),
         }
     )
     return base

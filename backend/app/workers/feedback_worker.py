@@ -9,12 +9,13 @@ import json
 import os
 import signal
 import sys
+import time
 import uuid
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
 from nats.js.api import ConsumerConfig, DeliverPolicy, StreamConfig
-from sqlalchemy import select, text
+from sqlalchemy import Float, and_, or_, select, text
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -124,13 +125,14 @@ async def process_event(data: bytes, *, num_delivered: int = 1) -> dict:
             "feedback_processed",
             session_id=str(session_id),
             job_id=job_id,
-            result=str(result)[:120],
+            outcome=result.get("skipped", "processed") if isinstance(result, dict) else "processed",
         )
         from app.notifications import Notification, notify
 
         sess = await db.get(InterviewSession, uuid.UUID(str(session_id)))
         needs_key = isinstance(result, dict) and result.get("needs_key")
-        if sess is not None and not needs_key:
+        duplicate = isinstance(result, dict) and (result.get("replayed") or result.get("skipped"))
+        if sess is not None and not needs_key and not duplicate:
             await notify(
                 Notification(
                     user_id=str(sess.user_id),
@@ -206,7 +208,19 @@ async def catch_up_once(min_age_seconds: int = 0, limit: int = 20) -> int:
                         .where(InterviewSession.completed_at.is_not(None))
                         .where(InterviewSession.completed_at <= cutoff)
                         .outerjoin(FeedbackReport, FeedbackReport.session_id == InterviewSession.id)
-                        .where(FeedbackReport.id.is_(None))
+                        .where(
+                            or_(
+                                FeedbackReport.id.is_(None),
+                                and_(
+                                    FeedbackReport.status == "pending",
+                                    or_(
+                                        FeedbackReport.content["_lease_until"].astext.is_(None),
+                                        FeedbackReport.content["_lease_until"].astext.cast(Float)
+                                        <= time.time(),
+                                    ),
+                                ),
+                            )
+                        )
                         .order_by(InterviewSession.completed_at.asc())
                     )
                 )
@@ -494,6 +508,13 @@ def _install_stop(stop: asyncio.Event) -> None:
 
 
 async def run_worker() -> None:
+    from app.llm.budget import bind_usage_db
+
+    with bind_usage_db():
+        await _run_worker()
+
+
+async def _run_worker() -> None:
     from app.workers.loops import (
         drain_tasks,
         run_analytics_consumer,

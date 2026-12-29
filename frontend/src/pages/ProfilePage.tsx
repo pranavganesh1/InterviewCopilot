@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
@@ -28,10 +28,33 @@ export default function ProfilePage() {
     queryFn: () => api<AssessmentsDashboard>("/me/assessments"),
   });
 
+  const exportRequest = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => exportRequest.current?.abort(), [user?.id]);
+  const download = useMutation({
+    mutationFn: async () => {
+      if (!user) return;
+      const request = new AbortController();
+      exportRequest.current = request;
+      const data = await api<unknown>("/auth/me/export", {
+        signal: request.signal,
+        headers: { "X-Expected-Account": user.id },
+      });
+      const current = await api<User>("/auth/me", { signal: request.signal, cache: "no-store" });
+      if (request.signal.aborted || current.id !== user.id) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "practice.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
+
   const save = useMutation({
     mutationFn: (body: ProfileUpdate) =>
       api<User>("/auth/me", {
         method: "PATCH",
+        headers: { "X-Expected-Account": user?.id ?? "" },
         body: JSON.stringify(body),
       }),
     onSuccess: async () => {
@@ -72,11 +95,11 @@ export default function ProfilePage() {
                 className="h-20 w-20 rounded-full border-2 border-white/80 object-cover shadow"
               />
             ) : (
-              <div className="grid h-20 w-20 place-items-center rounded-full border-2 border-white/80 bg-white/20 text-xl font-semibold text-white">
+              <div className="grid h-20 w-20 place-items-center rounded-full border-2 border-line bg-accent-soft text-xl font-semibold text-accent-ink">
                 {initials(user.name, user.email)}
               </div>
             )}
-            <div className="min-w-0 text-white">
+            <div className="min-w-0 max-w-full break-words text-ink">
               <h1 className="truncate text-2xl font-semibold tracking-tight">
                 {user.name || "Your profile"}
               </h1>
@@ -214,7 +237,7 @@ export default function ProfilePage() {
                   {user.introduction}
                 </p>
               ) : (
-                <p className="text-sm text-stone-400">
+                <p className="text-sm text-ink-soft">
                   No introduction yet — edit your profile to add one.
                 </p>
               )}
@@ -224,7 +247,7 @@ export default function ProfilePage() {
                 </h2>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {(user.skills ?? []).length === 0 && (
-                    <span className="text-sm text-stone-400">No skills listed</span>
+                    <span className="text-sm text-ink-soft">No skills listed</span>
                   )}
                   {(user.skills ?? []).map((s) => (
                     <span
@@ -247,6 +270,15 @@ export default function ProfilePage() {
             </>
           )}
         </div>
+      </section>
+
+      <section className="space-y-2 rounded-xl border border-stone-200 bg-surface p-5">
+        <h2 className="font-semibold text-ink">Your practice data</h2>
+        <p className="text-sm text-ink-soft">Save your profile, vault entries, tracks and interview transcripts as JSON. This file contains private details. Uploaded files, coach chats and reports are excluded.</p>
+        <button type="button" className="text-sm font-semibold underline" disabled={download.isPending} onClick={() => download.mutate()}>
+          {download.isPending ? "Preparing download…" : "Download practice data"}
+        </button>
+        {download.isError && <p role="alert">Download failed. Please try again.</p>}
       </section>
 
       <ByokSection />
@@ -312,7 +344,7 @@ export default function ProfilePage() {
                 </h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-700">
                   {dash.strongest_skills.length === 0 && (
-                    <li className="list-none pl-0 text-stone-400">
+                    <li className="list-none pl-0 text-ink-soft">
                       Not enough data yet
                     </li>
                   )}
@@ -327,7 +359,7 @@ export default function ProfilePage() {
                 </h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-700">
                   {dash.skills_needing_improvement.length === 0 && (
-                    <li className="list-none pl-0 text-stone-400">
+                    <li className="list-none pl-0 text-ink-soft">
                       Not enough data yet
                     </li>
                   )}

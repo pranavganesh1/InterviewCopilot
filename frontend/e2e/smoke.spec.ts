@@ -10,6 +10,16 @@ const USER = {
   picture_url: null,
 };
 
+test("Google sign-in starts through the frontend origin", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/v1/auth/refresh", route => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/v1/auth/google/url", route => route.fulfill({ body: "OAuth entry" }));
+  await page.goto("/");
+  const origin = new URL(page.url()).origin;
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(origin + "/api/v1/auth/google/url");
+});
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({ json: USER }),
@@ -50,7 +60,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("dashboard lists tracks from the API", async ({ page }) => {
+test("dashboard previews API tracks and links to the full track list", async ({ page }) => {
   await page.route("**/api/v1/tracks", (route) =>
     route.fulfill({
       json: [
@@ -67,6 +77,10 @@ test("dashboard lists tracks from the API", async ({ page }) => {
     }),
   );
   await page.goto("/");
+  const recent = page.getByRole("region", { name: "Recent tracks" });
+  await expect(recent.getByText("Backend Engineer Intern")).toBeVisible();
+  await recent.getByRole("link", { name: "View All" }).click();
+  await expect(page).toHaveURL(/\/tracks$/);
   const card = page.locator("article").filter({ hasText: "Backend Engineer Intern" });
   await expect(
     card.getByRole("button", { name: "Backend Engineer Intern" }),

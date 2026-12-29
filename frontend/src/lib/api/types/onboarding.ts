@@ -102,7 +102,7 @@ export interface ConversationStarter {
 }
 
 export interface OnboardingState {
-  messages: { role: string; content: string; created_at?: string }[];
+  messages: { role: string; content: string; created_at?: string; message_id?: string }[];
   conversation_id?: string | null;
   conversation_title?: string | null;
   conversations?: ConversationSummary[];

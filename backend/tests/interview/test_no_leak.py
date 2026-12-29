@@ -12,7 +12,7 @@ from app.core.security import create_access_token
 from app.db.sqlalchemy import SessionFactory
 from app.interview.concept_graph import ConceptGraph, ConceptNode
 from app.models.feedback import FeedbackReport
-from app.models.interview import InterviewSession
+from app.models.interview import InterviewSession, SessionTurn
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
 from app.services import interview_service as svc
@@ -125,7 +125,19 @@ async def test_candidate_endpoints_never_expose_admin_fields(clean_users_table):
         assert turn.status_code == 200, turn.text
         async with SessionFactory() as db:
             await svc.complete_session(db, user, uuid.UUID(session_id))
+            from sqlalchemy import select
+
             row = await db.get(InterviewSession, uuid.UUID(session_id))
+            # The candidate grade belongs to the submitted SQL turn. The report
+            # below deliberately disagrees and includes an invented turn.
+            submitted = (
+                await db.scalars(
+                    select(SessionTurn).where(
+                        SessionTurn.session_id == row.id, SessionTurn.answer.is_not(None)
+                    )
+                )
+            ).one()
+            submitted.evaluation_coverage = "good"
             row.hire_signal = {
                 "verdict": "strong_hire",
                 "score": 0.9,
@@ -151,7 +163,14 @@ async def test_candidate_endpoints_never_expose_admin_fields(clean_users_table):
                         "hire_signal": {"verdict": "no_hire"},
                         "summary_overview": "ok",
                         "question_assessments": [
-                            {"turn_index": 0, "coverage": "good", "score": 75, "verdict": "lean_no"}
+                            {"turn_index": 0, "coverage": "excellent", "score": 100},
+                            {
+                                "turn_index": submitted.turn_index,
+                                "coverage": "none",
+                                "score": 0,
+                                "verdict": "lean_no",
+                                "evidence_excerpt": "invented",
+                            },
                         ],
                     },
                 )
@@ -177,6 +196,9 @@ async def test_candidate_endpoints_never_expose_admin_fields(clean_users_table):
                 leaked.append(f"{label} {hit}")
     assert leaked == []
     report = next(body for label, body in bodies if label.endswith("/report"))
+    assert len(report["content"]["question_assessments"]) == 1
+    assert report["content"]["question_assessments"][0]["turn_index"] == submitted.turn_index
+    assert report["content"]["question_assessments"][0]["evidence_excerpt"] != "invented"
     assert report["content"]["question_assessments"][0]["coverage_pct"] == 75
     assert set(SessionOut.model_fields).isdisjoint(FORBIDDEN_KEYS)
     assert set(TurnOut.model_fields).isdisjoint(FORBIDDEN_KEYS)

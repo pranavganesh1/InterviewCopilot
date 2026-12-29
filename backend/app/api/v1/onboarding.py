@@ -355,7 +355,8 @@ async def delete_conversation(
 
 
 class ProfileConfirmRequest(BaseModel):
-    confirmed: bool = True
+    confirmed: bool
+    revision: str | None = None
 
 
 @router.post("/profile/confirm")
@@ -368,10 +369,18 @@ async def confirm_profile(
     """Candidate confirms vault/resume extraction before personalization (additive)."""
     uid = str(user.id)
     if body.confirmed:
+        from app.services.vault_service import vault_summary
+
+        revision = onboarding_service.profile_revision(await vault_summary(db, user.id))
+        if body.revision != revision:
+            raise HTTPException(
+                status_code=409,
+                detail="Profile changed. Review the latest details before confirming.",
+            )
         await conversation_store.merge_coach_context(
             mongo,
             uid,
-            {"profile_verified": True, "proceed_to_goals": True},
+            {"profile_verified": True, "proceed_to_goals": True, "verified_revision": revision},
         )
     else:
         await conversation_store.merge_coach_context(

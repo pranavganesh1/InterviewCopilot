@@ -84,8 +84,14 @@ for (const width of [375, 768, 1440] as const) {
       return !moved && fits;
     });
     expect(noPageHScroll).toBeTruthy();
-    await page.fill("textarea", "Contiguous memory.");
-    await page.getByTestId("submit-answer").click();
+    const composer = page.getByRole("textbox", { name: /your answer/i });
+    const submit = page.getByRole("button", { name: "Submit Answer", exact: true });
+    await expect(submit).toHaveCount(1);
+    await composer.fill("Contiguous memory.");
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
     await expect(page.getByTestId("evaluation-feedback")).toBeVisible();
     await expect(page.getByTestId("next-question")).toBeVisible();
     await page.getByTestId("next-question").click();

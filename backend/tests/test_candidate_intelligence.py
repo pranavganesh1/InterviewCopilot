@@ -42,12 +42,14 @@ def _turn(
     session_id: str = "s1",
     turn_index: int = 1,
     gaps: list[str] | None = None,
+    question: str = "",
 ) -> dict:
     return {
         "session_id": session_id,
         "track_id": track_id,
         "turn_index": turn_index,
         "question_area": area,
+        "question": question,
         "answer": f"answer about {area}",
         "evaluation_coverage": coverage,
         "evaluation_gaps": gaps or [],
@@ -176,20 +178,22 @@ def test_track_specific_evidence_remains_scoped():
                 session_id="s-sql",
                 gaps=["outer joins"],
             ),
-            # Two strong labels → mastered (single excellent alone is only "improving").
+            # Independent evidence from different prompts across sessions.
             _turn(
                 area="Processes",
                 coverage="excellent",
                 track_id="t-os",
                 session_id="s-os",
+                question="Explain process isolation",
                 turn_index=1,
             ),
             _turn(
                 area="Processes",
                 coverage="good",
                 track_id="t-os",
-                session_id="s-os",
-                turn_index=2,
+                session_id="s-os-retest",
+                question="What happens during a context switch?",
+                turn_index=1,
             ),
         ],
         report_rows=[],

@@ -240,3 +240,14 @@ async def update_me(
         if str(exc) == "skills_must_be_list":
             raise HTTPException(status_code=422, detail="skills must be a list") from None
         raise
+
+
+@router.get("/me/export")
+async def export_practice(
+    response: Response, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+):
+    from app.services.practice_export import practice_export
+
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Content-Disposition"] = 'attachment; filename="practice.json"'
+    return await practice_export(db, user)

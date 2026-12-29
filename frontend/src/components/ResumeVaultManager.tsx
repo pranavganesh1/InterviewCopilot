@@ -41,7 +41,7 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
   });
 
   const reprocess = useMutation({
-    mutationFn: () => api<ResumeSyncResult>("/vault/resume/reprocess", { method: "POST" }),
+    mutationFn: () => api<ResumeSyncResult>("/vault/resume/reprocess", { method: "POST", headers: { "X-Resume-Consent": "process" } }),
     onSuccess: (data) => {
       setError(null);
       setMessage(`Reprocess complete: ${syncSummary(data)}`);
@@ -67,7 +67,10 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
     mutationFn: () =>
       api("/onboarding/profile/confirm", {
         method: "POST",
-        body: JSON.stringify({ confirmed: true }),
+        body: JSON.stringify({
+          confirmed: true,
+          revision: qc.getQueryData<{ profile_revision: string }>(["onboarding-state"])?.profile_revision,
+        }),
       }),
     onSuccess: (data) => {
       setError(null);
@@ -169,7 +172,9 @@ export default function ResumeVaultManager({ onRequestUpload }: Props) {
           type="button"
           data-testid="resume-reprocess"
           disabled={reprocess.isPending}
-          onClick={() => reprocess.mutate()}
+          onClick={() => {
+            if (window.confirm("Let the configured AI provider process your stored resume again and update your profile?")) reprocess.mutate();
+          }}
           className="rounded-xl border border-line bg-page px-3 py-2 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
         >
           {reprocess.isPending ? "Reprocessing…" : "Reprocess Resume"}

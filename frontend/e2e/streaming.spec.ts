@@ -93,6 +93,7 @@ test("question types out then final state", async ({ page }) => {
 });
 
 test("falls back to POST on stream failure", async ({ page }) => {
+  const attempts: number[] = [];
   const turns = [
     {
       turn_index: 1,
@@ -106,10 +107,12 @@ test("falls back to POST on stream failure", async ({ page }) => {
   await page.route("**/api/v1/config/public", (route) =>
     route.fulfill({ json: { streaming: true } }),
   );
-  await page.route("**/api/v1/sessions/s1/turns/stream", (route) =>
-    route.fulfill({ status: 500, body: "" }),
-  );
+  await page.route("**/api/v1/sessions/s1/turns/stream", (route) => {
+    attempts.push(route.request().postDataJSON().expected_turn_index);
+    return route.fulfill({ status: 500, body: "" });
+  });
   await page.route("**/api/v1/sessions/s1/turns", (route) => {
+    attempts.push(route.request().postDataJSON().expected_turn_index);
     turns[0].answer = "Buckets store multiple entries...";
     turns[0].evaluation = FINAL.evaluation;
     return route.fulfill({ json: FINAL });
@@ -119,4 +122,5 @@ test("falls back to POST on stream failure", async ({ page }) => {
   await page.getByTestId("submit-answer").click();
   await expect(page.getByTestId("evaluation-feedback")).toBeVisible();
   await expect(page.getByTestId("streaming-text")).toHaveCount(0);
+  expect(attempts).toEqual([1, 1]);
 });

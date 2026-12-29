@@ -1,6 +1,7 @@
 import os
 import socket
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 # Tests run against a dedicated database so fixture cleanup never touches
 # real data. Must be set before any app module imports config (lru_cache).
@@ -50,9 +51,17 @@ get_settings.cache_clear()
 
 # Preflight: a clean checkout must never hang on a closed database port.
 PREFLIGHT_TIMEOUT_SECONDS = 3.0
+
+
+def _endpoint(label, url, default_port):
+    parsed = urlsplit(url)
+    port = parsed.port or default_port
+    return (f"{label} (:{port})", parsed.hostname or "127.0.0.1", port)
+
+
 _INFRA_ENDPOINTS = (
-    ("Postgres (:5433)", "127.0.0.1", 5433),
-    ("Mongo (:27018)", "127.0.0.1", 27018),
+    _endpoint("Postgres", os.environ["DATABASE_URL"], 5433),
+    _endpoint("Mongo", os.getenv("MONGO_URL", "mongodb://127.0.0.1:27018"), 27018),
 )
 
 
@@ -70,7 +79,7 @@ def infra_preflight_message(unreachable: Sequence[str]) -> str:
     return (
         f"required test infrastructure unreachable: {', '.join(unreachable)}; "
         "run `make test` from the repository root to start only the required "
-        "services (postgres, mongo, nats) and execute the backend suite "
+        "services (postgres, mongo, nats, seaweedfs) and execute the backend suite "
         "(or `make dev-up` for the full stack)"
     )
 

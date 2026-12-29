@@ -66,7 +66,7 @@ async function createTrackFromUi(page: Page): Promise<Headers[]> {
     }
     await route.fulfill({ json: [] });
   });
-  await page.goto("/");
+  await page.goto("/tracks");
   await page.getByRole("button", { name: "New track" }).click();
   await page.getByRole("button", { name: "DBMS" }).click();
   await page.getByRole("button", { name: "Create track" }).click();
@@ -87,9 +87,9 @@ test("mutations_include_csrf_header", async ({ page }) => {
   expect(bootstrapCount).toBe(1);
 });
 
-test("existing csrf cookie is reused without a bootstrap request", async ({ page }) => {
+test("existing csrf cookie is reused without a bootstrap request", async ({ page, baseURL }) => {
   await page.context().addCookies([
-    { name: "ic_csrf", value: CSRF, url: "http://localhost:4173" },
+    { name: "ic_csrf", value: CSRF, url: baseURL! },
   ]);
   let bootstrapCount = 0;
   await mockShell(page, () => {

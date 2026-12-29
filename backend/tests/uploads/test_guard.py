@@ -127,6 +127,7 @@ async def test_api_ten_megabyte_pdf_succeeds(monkeypatch):
     async with client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("big.pdf", data, "application/pdf")},
         )
     assert resp.status_code == 200
@@ -142,6 +143,7 @@ async def test_api_max_plus_one_returns_json_413(monkeypatch):
     async with client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("big.pdf", data, "application/pdf")},
         )
     assert resp.status_code == 413
@@ -157,6 +159,7 @@ async def test_api_non_pdf_magic_returns_415(monkeypatch):
     async with client:
         resp = await client.post(
             "/api/v1/vault/resume",
+            headers={"X-Resume-Consent": "process"},
             files={"file": ("fake.pdf", b"plain text in a pdf costume", "application/pdf")},
         )
     assert resp.status_code == 415

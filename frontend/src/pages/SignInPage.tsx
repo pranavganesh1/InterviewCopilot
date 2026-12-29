@@ -171,8 +171,6 @@ export default function SignInPage() {
     new URLSearchParams(window.location.search).get("auth_error") === "state";
 
   const start = () => {
-    // Navigate to the API host directly (not via the Vite proxy) so the OAuth
-    // state session cookie is set on the same host as the Google callback.
     window.location.href = `${AUTH_ORIGIN}/api/v1/auth/google/url`;
   };
 

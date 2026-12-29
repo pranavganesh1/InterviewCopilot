@@ -64,6 +64,7 @@ test("resume error codes show friendly message and Try again", async ({ page }) 
   const zone = page.getByTestId("resume-upload-dropzone");
   await expect(zone).toBeVisible();
 
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "scan.pdf",
     mimeType: "application/pdf",
@@ -98,6 +99,7 @@ test("resume success shows item count", async ({ page }) => {
   );
 
   await page.goto("/onboarding");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "resume.pdf",
     mimeType: "application/pdf",
@@ -123,6 +125,7 @@ test("storage 503 shows retry message", async ({ page }) => {
   );
 
   await page.goto("/onboarding");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
     name: "resume.pdf",
     mimeType: "application/pdf",
@@ -132,4 +135,25 @@ test("storage 503 shows retry message", async ({ page }) => {
     /storage is temporarily unavailable/i,
   );
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("declining processing keeps the PDF local", async ({ page }) => {
+  await mockShell(page);
+  let requests = 0;
+  await page.route("**/api/v1/vault/resume", (route) => {
+    requests++;
+    return route.abort();
+  });
+  await page.goto("/onboarding");
+  let disclosure = "";
+  page.once("dialog", async (dialog) => {
+    disclosure = dialog.message();
+    await dialog.dismiss();
+  });
+  await page.setInputFiles('input[type="file"][accept="application/pdf"]', {
+    name: "private.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic"),
+  });
+  await expect(page.getByTestId("resume-upload-dropzone")).toBeVisible();
+  expect(disclosure).toContain("AI provider");
+  expect(requests).toBe(0);
 });

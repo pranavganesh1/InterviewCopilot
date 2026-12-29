@@ -4,7 +4,9 @@ Owns deletion of a person or a vault item across every store.
 
 ## Public API
 
-`delete_user_everywhere`, `delete_vault_item_everywhere`, `heal_pending_deletions`.
+`delete_user_everywhere`, `delete_vault_item_everywhere`, `heal_pending_deletions`, `erase_resume_objects`.
+
+Account deletion requires Mongo for recovery. The healer opens a storage client on retry, deletes each page under the candidate UUID prefix and verifies that the prefix is empty. A failed verification leaves the request pending. Vector storage must respond when retrieval is enabled.
 
 ## Inputs
 

@@ -3,6 +3,7 @@
 from app.llm.budget._budget import (
     BudgetExhausted,
     apply_budget,
+    bind_usage_db,
     budget_state,
     open_budget_incident,
     record_usage,
@@ -11,6 +12,7 @@ from app.llm.budget._budget import (
 __all__ = [
     "BudgetExhausted",
     "apply_budget",
+    "bind_usage_db",
     "budget_state",
     "open_budget_incident",
     "record_usage",

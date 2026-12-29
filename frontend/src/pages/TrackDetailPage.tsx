@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import StartInterviewModal from "../components/StartInterviewModal";
 import {
@@ -15,6 +15,40 @@ const IMPORTANCE_STYLE: Record<string, string> = {
   important: "bg-sky-100 text-sky-700",
   nice_to_have: "bg-stone-100 text-stone-600",
 };
+
+function BriefEditor({ trackId, version, content }: { trackId: string; version: number; content: BriefContent }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const save = useMutation({
+    mutationFn: (form: FormData) => api(`/tracks/${trackId}/brief`, {
+      method: "PATCH",
+      body: JSON.stringify({ version, summary: form.get("summary"), candidate_angle_notes: form.get("focus") }),
+    }),
+    onSuccess: async () => {
+      setEditing(false);
+      await qc.invalidateQueries({ queryKey: ["track", trackId] });
+      await qc.invalidateQueries({ queryKey: ["tracks"] });
+    },
+  });
+  if (!editing) return <button type="button" className="mt-3 text-sm font-medium underline" onClick={() => setEditing(true)}>Edit brief</button>;
+  return (
+    <form className="mt-4 space-y-3 text-sm" onSubmit={(event) => {
+      event.preventDefault();
+      save.mutate(new FormData(event.currentTarget));
+    }}>
+      <p>Changes apply to future interviews. Existing sessions keep their original brief.</p>
+      <label className="block">Summary
+        <textarea autoFocus name="summary" required maxLength={2000} rows={4} className="mt-1 block w-full rounded border p-2" defaultValue={content.summary} />
+      </label>
+      <label className="block">Practice focus
+        <textarea name="focus" maxLength={500} rows={2} className="mt-1 block w-full rounded border p-2" defaultValue={content.candidate_angle_notes ?? ""} />
+      </label>
+      {save.isError && <p role="alert">Could not save. Copy your edits and refresh to check the latest version.</p>}
+      <button disabled={save.isPending} className="rounded bg-ink px-3 py-2 text-white">{save.isPending ? "Saving…" : "Save brief"}</button>
+      <button className="ml-4" type="button" disabled={save.isPending} onClick={() => { save.reset(); setEditing(false); }}>Cancel</button>
+    </form>
+  );
+}
 
 export default function TrackDetailPage() {
   const { trackId } = useParams();
@@ -144,6 +178,7 @@ export default function TrackDetailPage() {
                 {content.candidate_angle_notes}
               </p>
             )}
+            {!track.archived && <BriefEditor key={brief!.version} trackId={track.id} version={brief!.version} content={content} />}
           </section>
 
           <div className="grid gap-5 md:grid-cols-2">

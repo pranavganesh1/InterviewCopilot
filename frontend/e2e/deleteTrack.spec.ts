@@ -114,7 +114,7 @@ test("menu opens and closes, delete updates counts, and undo restores", async ({
   await expect(page.getByRole("menuitem", { name: "Delete track" })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Latest report" })).toBeFocused();
-  await page.getByRole("heading", { name: "Preparation tracks" }).click();
+  await page.getByRole("heading", { name: "Tracks", exact: true }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Track options" }).click();
@@ -185,13 +185,32 @@ test("deleting a track with an unfinished interview succeeds and aborts it", asy
     });
   });
 
-  await page.goto("/");
+  await page.route("**/api/v1/me/open-sessions", (route) =>
+    route.fulfill({
+      json: deleted ? [] : [{
+        track_id: "t1",
+        session_id: "s1",
+        track_subject: "Graphs",
+        question_index: 2,
+        max_turns: 15,
+        answered_count: 1,
+        mode: "strict",
+      }],
+    }),
+  );
+  await page.goto("/tracks");
+  const resume = page.locator('a[href="/tracks/t1/interview/s1"]');
+  await expect(resume).toBeVisible();
+  const subject = page.getByRole("button", { name: "Graphs" });
+  await expect(subject).toBeVisible();
   await page.getByRole("button", { name: "Track options" }).click();
   await page.getByRole("menuitem", { name: "Delete track" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete track" }).click();
 
   // Track disappears (aborted server-side, nothing blocks the delete).
-  await expect(page.getByRole("link", { name: "Graphs" })).toHaveCount(0);
+  await expect(subject).toHaveCount(0);
+  await expect(resume).toHaveCount(0);
+  expect(deleted).toBe(true);
 });
 
 test("delete failure stays in the dialog and focus returns to the menu button", async ({
@@ -231,7 +250,7 @@ test("delete failure stays in the dialog and focus returns to the menu button", 
     });
   });
 
-  await page.goto("/");
+  await page.goto("/tracks");
   const menuButton = page.getByRole("button", { name: "Track options" });
   await menuButton.click();
   await page.getByRole("menuitem", { name: "Delete track" }).click();
@@ -269,7 +288,7 @@ test("track list does not overflow at 375px", async ({ page }) => {
         {
           id: "t1",
           track_type: "company_jd",
-          subject: "Backend Engineer Intern with a long title",
+          subject: "Backend Engineer Intern " + "verylongspecialization".repeat(4),
           company: "Very Long Company Name",
           status: "active",
           created_at: "2026-11-01T00:00:00Z",
@@ -277,12 +296,17 @@ test("track list does not overflow at 375px", async ({ page }) => {
       ],
     }),
   );
-  await page.goto("/");
+  await page.goto("/tracks");
+  const card = page.getByRole("article");
+  await expect(card).toBeVisible();
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.getByRole("button", { name: "Track options" }).click();
   await page.getByRole("menuitem", { name: "Delete track" }).click();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
   );
   expect(overflow).toBe(true);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
