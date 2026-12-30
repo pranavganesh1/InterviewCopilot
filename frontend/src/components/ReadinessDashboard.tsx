@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../context/AuthContext";
 import {
   api,
   type CareerAssessment,
@@ -68,7 +69,14 @@ function Icon({ children, yellow = true }: { children: ReactNode; yellow?: boole
   );
 }
 
+function formatDate(value: string | null | undefined) {
+  if (!value) return "Date unknown";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "Date unknown" : parsed.toLocaleDateString();
+}
+
 function TargetEditor({ data }: { data: CareerAssessment }) {
+  const { user } = useAuth();
   const cache = useQueryClient();
   const editor = useRef<HTMLDetailsElement>(null);
   const [role, setRole] = useState(data.role);
@@ -90,6 +98,7 @@ function TargetEditor({ data }: { data: CareerAssessment }) {
     mutationFn: () =>
       api("/me/career-intelligence/target", {
         method: "PUT",
+        headers: user?.id ? { "X-Expected-Account": user.id } : undefined,
         body: JSON.stringify({
           role,
           preferred: preferred.split("\n").filter(Boolean),
@@ -241,7 +250,7 @@ function Evidence({ item, launch }: { item: Competency; launch: (item: Assessmen
             .map((row) => (
               <div key={row.turn_id} className="rounded-lg border border-stone-200 bg-white p-3">
                 <p className="text-xs text-stone-600">
-                  {row.date ? new Date(row.date).toLocaleDateString() : "Date unknown"} · {row.source} ·{" "}
+                  {formatDate(row.date)} · {row.source} ·{" "}
                   {row.difficulty ?? "Difficulty unknown"} ·{" "}
                   {row.support ?? (row.assisted == null ? "Help unknown" : row.assisted ? "Assisted" : "Independent")}
                 </p>
@@ -270,19 +279,23 @@ function PriorityRow({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <details
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="rounded-xl border border-[#E5E7EB] bg-white"
-    >
-      <summary className="flex cursor-pointer items-center gap-3 px-3 py-3">
-        <Icon>
-          <Glyph path="M12 9v4m0 4h.01M10.3 4.7 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z" />
-        </Icon>
-        <span className="min-w-0 flex-1">
-          <span className="block break-words text-[15px] font-semibold text-[#111827]">{item.name}</span>
-          <span className="mt-0.5 block truncate text-sm text-stone-600">{item.reason}</span>
-        </span>
-        <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-sm sm:inline ${tone(item.state)}`}>{item.state}</span>
+    <div className="rounded-xl border border-[#E5E7EB] bg-white">
+      <div className="flex items-center gap-3 px-3 py-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <Icon>
+            <Glyph path="M12 9v4m0 4h.01M10.3 4.7 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z" />
+          </Icon>
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-[15px] font-semibold text-[#111827]">{item.name}</span>
+            <span className="mt-0.5 block truncate text-sm text-stone-600">{item.reason}</span>
+          </span>
+          <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-sm sm:inline ${tone(item.state)}`}>{item.state}</span>
+        </button>
         {item.assessable === false ? (
           <Link className="shrink-0 rounded-lg border border-[#166534] px-2.5 py-1.5 text-sm font-semibold text-[#166534]" to="/prepare#profile">
             Review
@@ -291,15 +304,12 @@ function PriorityRow({
           <button
             type="button"
             className="shrink-0 rounded-lg border border-[#166534] px-2.5 py-1.5 text-sm font-semibold text-[#166534]"
-            onClick={(event) => {
-              event.preventDefault();
-              launch(item);
-            }}
+            onClick={() => launch(item)}
           >
             Assess
           </button>
         )}
-      </summary>
+      </div>
       {open && (
         <div className="space-y-2 border-t border-[#E5E7EB] px-3 py-3 text-[15px]">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-sm sm:hidden ${tone(item.state)}`}>{item.state}</span>
@@ -311,7 +321,7 @@ function PriorityRow({
           </button>
         </div>
       )}
-    </details>
+    </div>
   );
 }
 
@@ -391,7 +401,9 @@ export default function ReadinessDashboard({
   const [allHistory, setAllHistory] = useState(false);
   const assess = useRef<HTMLElement>(null);
   const plan = useRef<HTMLElement>(null);
-  const active = tracks.filter((t) => !t.archived);
+  const active = tracks.filter(
+    (t) => !t.archived && !t.recovery && (!t.brief_status || t.brief_status === "ready"),
+  );
   const track = active.find((t) => t.id === trackId) ?? active[0];
   const visible = data.competencies.filter((c) =>
     filter ? (filter === "role" ? c.required || c.preferred : c.state === filter) : c.domain === domain,
@@ -569,13 +581,21 @@ export default function ReadinessDashboard({
         </button>
         <button
           type="button"
+          disabled={!track}
           onClick={() => track && defend(track)}
-          className={nav}
+          className={nav + " disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[#E5E7EB]"}
         >
           <Icon>
             <Glyph path="M4 7h16v12H4zM8 7V5h8v2" />
           </Icon>
-          <span className="min-w-0 break-words">Defend My Projects</span>
+          <span className="min-w-0 break-words">
+            Defend My Projects
+            {!track && (
+              <span className="block text-xs font-normal text-stone-500">
+                Create a ready track first
+              </span>
+            )}
+          </span>
         </button>
         <button
           type="button"
@@ -792,7 +812,7 @@ export default function ReadinessDashboard({
           <h2 className="text-lg font-semibold">Role alignment</h2>
           <p className="mt-1 text-sm text-stone-600">Your evidence against the target requirements.</p>
           <div className="mt-3">
-            <TargetEditor key={JSON.stringify([data.role, data.requirements])} data={data} />
+            <TargetEditor key={JSON.stringify([data.role, data.requirements, data.preferred ?? []])} data={data} />
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-stone-200 pt-4">
             <ProgressRing value={data.coverage} label="Role coverage" />
@@ -807,24 +827,13 @@ export default function ReadinessDashboard({
               </button>
             </div>
           </div>
-          {!!data.requirements.length && (
+          {!!data.requirement_statuses?.length && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {data.requirements.map((name) => {
-                const state = data.alignment?.demonstrated.includes(name)
-                  ? "Demonstrated strength"
-                  : data.alignment?.developing.includes(name)
-                    ? "Developing"
-                    : data.alignment?.gaps.includes(name)
-                      ? "Needs improvement"
-                      : data.alignment?.insufficient.includes(name)
-                        ? "Insufficient evidence"
-                        : "Not assessed";
-                return (
-                  <span key={name} className={`rounded-md px-2 py-1 text-sm font-medium ${tone(state)}`}>
-                    {name}
-                  </span>
-                );
-              })}
+              {data.requirement_statuses.map(({ name, state }) => (
+                <span key={name} className={`rounded-md px-2 py-1 text-sm font-medium ${tone(state)}`}>
+                  {name}
+                </span>
+              ))}
             </div>
           )}
           {data.alignment && (
@@ -1044,7 +1053,7 @@ export default function ReadinessDashboard({
           {historyRows.map((row) => (
             <details key={row.turn_id} className="mt-2 rounded-xl border border-stone-200 px-3 py-2">
               <summary className="cursor-pointer">
-                {row.name} · {new Date(row.date).toLocaleDateString()}
+                {row.name} · {formatDate(row.date)}
               </summary>
               <p className="mt-2 flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-1 text-sm ${tone(row.before)}`}>{row.before}</span>

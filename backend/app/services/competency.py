@@ -193,9 +193,7 @@ def requirement_draft(role, description):
     return {
         "requirements": requirements,
         "preferred": extras,
-        "categories": {
-            name: requirement_category(name) for name in [*requirements, *extras]
-        },
+        "categories": {name: requirement_category(name) for name in [*requirements, *extras]},
     }
 
 
@@ -226,13 +224,40 @@ def _stamp(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def _question_fingerprint(question):
+    if not isinstance(question, str):
+        return ""
+    return " ".join(question.casefold().split()).rstrip("?.! ")
+
+
+def _sort_rows(rows):
+    # Keep dated rows strictly oldest -> newest; undated rows retain order after them.
+    return sorted(
+        rows,
+        key=lambda row: (
+            (stamp := _stamp(row.get("date"))) is None,
+            stamp or datetime.max.replace(tzinfo=UTC),
+        ),
+    )
+
+
 def observations(turns):
     groups = defaultdict(list)
     seen = set()
     for t in turns:
-        answer = getattr(t, "answer", None)
-        if not isinstance(answer, str) or not answer.strip() or t.evaluation_coverage not in POINTS:
+        fingerprint = _question_fingerprint(getattr(t, "question", None))
+        if fingerprint and ("question", fingerprint) in seen:
             continue
+        answer = getattr(t, "answer", None)
+        raw_coverage = getattr(t, "evaluation_coverage", None)
+        coverage = raw_coverage.strip().lower() if isinstance(raw_coverage, str) else None
+        if not isinstance(answer, str) or not answer.strip() or coverage not in POINTS:
+            if fingerprint:
+                seen.add(("question", fingerprint))
+            continue
+        # Record prompt exposure before any further filtering, matching weakness.py.
+        if fingerprint:
+            seen.add(("question", fingerprint))
         detail = t.evaluation_detail or {}
         if not isinstance(detail, dict):
             continue
@@ -260,10 +285,9 @@ def observations(turns):
         name = name.strip()
         if not t.question.strip() or not t.id or not t.session_id:
             continue
-        fingerprint = " ".join(t.question.casefold().split()).rstrip("?.! ")
-        if not fingerprint or ("question", fingerprint) in seen or ("turn", t.id) in seen:
+        if not fingerprint or ("turn", t.id) in seen:
             continue
-        seen.update({("question", fingerprint), ("turn", t.id)})
+        seen.add(("turn", t.id))
         level = focus.get("difficulty") or meta.get("difficulty") or detail.get("difficulty")
         guided = getattr(t, "session_mode", None) == "guided" or t.move == "coach"
         assisted = (
@@ -273,19 +297,14 @@ def observations(turns):
             if t.move or t.assistance_events is not None or meta.get("assessment")
             else None
         )
-        stamp = _stamp(getattr(t, "answered_at", None) or getattr(t, "asked_at", None))
-        answer_key = " ".join(answer.casefold().split())
-        duplicate_answer = ("answer", domain, key(name), str(t.session_id), answer_key)
-        if duplicate_answer in seen:
-            continue
-        seen.add(duplicate_answer)
+        stamp = _stamp(getattr(t, "answered_at", None)) or _stamp(getattr(t, "asked_at", None))
         groups[domain, key(name)].append(
             dict(
                 name=name,
                 session_id=str(t.session_id),
                 turn_id=str(t.id),
                 question=t.question,
-                result=t.evaluation_coverage,
+                result=coverage,
                 assisted=assisted,
                 support="Guided"
                 if guided
@@ -320,7 +339,7 @@ def observations(turns):
                 rubric=focus.get("rubric"),
             )
         )
-    return groups
+    return defaultdict(list, {k: _sort_rows(items) for k, items in groups.items()})
 
 
 def _assess(rows, now, *, compare=False):
@@ -421,6 +440,7 @@ def _classification(count, mass, score, sessions, independent, successes, failur
 
 
 def assessment_prompt(domain, name, rows):
+    rows = _sort_rows(rows)
     previous = rows[-1] if rows else None
     level = next((r["difficulty"] for r in reversed(rows) if r["difficulty"]), "intermediate")
     if (
@@ -453,7 +473,7 @@ def assessment_prompt(domain, name, rows):
             f"at work, {c}. Describe your response and how you would check the outcome"
             for c in contexts
         ]
-    prior = {r["question"] for r in rows}
+    prior = {_question_fingerprint(r["question"]) for r in rows}
     for variation in (
         "",
         "State what changes under a tight deadline.",
@@ -462,7 +482,7 @@ def assessment_prompt(domain, name, rows):
     ):
         for context in contexts:
             question = f"{rubric}: {context.rstrip('.?')}. {depth}. {variation}".strip()
-            if question not in prior:
+            if _question_fingerprint(question) not in prior:
                 return dict(
                     name=name,
                     domain=domain,
@@ -475,6 +495,7 @@ def assessment_prompt(domain, name, rows):
 
 
 def _comparisons(name, rows):
+    rows = _sort_rows(rows)
     by_id = {}
     for i, row in enumerate(rows):
         if i:
@@ -563,11 +584,11 @@ def _project_actions(projects, legacy, actions):
             )
     for rec in legacy.get("recommendations", []):
         basis = rec.get("evidence_basis")
+        kind = basis.get("kind", "") if isinstance(basis, dict) else ""
         if (
             isinstance(basis, dict)
             and (
-                basis.get("kind", "").startswith("project_defense")
-                or basis.get("kind") == "vault_claim"
+                kind.startswith("project_defense") or kind in ("vault_claim", "vault_project_claim")
             )
             and not any(a["name"] == rec["topic"] for a in actions)
         ):
@@ -580,7 +601,7 @@ def _project_actions(projects, legacy, actions):
                     evidence=rec.get("evidence"),
                     completion=rec.get("expected_outcome"),
                     effect="A reviewed claim is not a demonstrated competency.",
-                    domain="profile" if basis.get("kind") == "vault_claim" else "project",
+                    domain="profile" if kind == "vault_claim" else "project",
                     priority=1,
                 )
             )
@@ -604,7 +625,7 @@ def dashboard(turns, legacy, target, now=None):
         for name in items:
             slug = key(name)
             identity = (domain_by_skill.get(slug, "technical"), slug)
-            if identity not in required:
+            if identity not in required and identity not in bucket:
                 bucket[identity] = name
                 names.setdefault(identity, name)
     known = {k[1] for k in names}
@@ -618,11 +639,12 @@ def dashboard(turns, legacy, target, now=None):
         key(x.get("title") or "") for x in profile.get("skills", []) if isinstance(x, dict)
     )
     cards, history, actions = [], [], []
+    card_by_key = {}
     covered = 0
     planned_domains = {k[0] for k in required} | {k[0] for k, items in groups.items() if items}
     for k, name in names.items():
         domain, slug = k
-        rows = groups[k]
+        rows = groups.get(k, [])
         category = requirement_category(name) if k in required or k in preferred else None
         documentary = category == "Education" or bool(
             category == "Practical experience" and re.search(r"\b(years?|months?)\b", slug)
@@ -633,20 +655,20 @@ def dashboard(turns, legacy, target, now=None):
             current["next"] = "Review the supporting education or experience in your profile."
         if k in required:
             covered += current["sufficient"]
-        cards.append(
-            dict(
-                **current,
-                name=name,
-                domain=domain,
-                required=k in required,
-                preferred=k in preferred,
-                category=category,
-                assessable=not documentary,
-                verification="Not independently verified",
-                evidence=rows,
-                criteria=TASKS.get(domain, {}).get(name, (None,))[0],
-            )
+        card = dict(
+            **current,
+            name=name,
+            domain=domain,
+            required=k in required,
+            preferred=k in preferred,
+            category=category,
+            assessable=not documentary,
+            verification="Not independently verified",
+            evidence=rows,
+            criteria=TASKS.get(domain, {}).get(name, (None,))[0],
         )
+        cards.append(card)
+        card_by_key[k] = card
         if not documentary:
             history.extend(_comparisons(name, rows))
         # Suggest one entry point for a domain with no role-specific target or results.
@@ -664,9 +686,7 @@ def dashboard(turns, legacy, target, now=None):
             if k in required and slug not in skills and not documentary:
                 reason += ". No matching profile skill label. Validate your profile if applicable."
             step = (
-                current["next"]
-                if rows
-                else TASKS.get(domain, {}).get(name, (current["next"],))[0]
+                current["next"] if rows else TASKS.get(domain, {}).get(name, (current["next"],))[0]
             )
             actions.append(
                 dict(
@@ -706,9 +726,14 @@ def dashboard(turns, legacy, target, now=None):
         "unassessed": [c["name"] for c in role_cards if c["state"] == "Not assessed"],
         "insufficient": [c["name"] for c in role_cards if c["state"] == "Insufficient evidence"],
     }
+    requirement_statuses = [
+        {"name": name, "state": card_by_key[identity]["state"]}
+        for identity, name in required.items()
+    ]
     return dict(
         role=role,
         requirements=list(required.values()),
+        requirement_statuses=requirement_statuses,
         preferred=list(preferred.values()),
         goal_skills=(profile.get("career_goals") or {}).get("technical_areas", []),
         alignment=alignment,
@@ -716,7 +741,11 @@ def dashboard(turns, legacy, target, now=None):
         counts=counts,
         coverage=round(100 * covered / len(required)) if required else None,
         competencies=cards,
-        history=sorted(history, key=lambda h: h["date"], reverse=True),
+        history=sorted(
+            history,
+            key=lambda h: _stamp(h["date"]) or datetime.min.replace(tzinfo=UTC),
+            reverse=True,
+        ),
         actions=sorted(
             {(a["domain"], key(a["name"]), a["step"]): a for a in actions}.values(),
             key=lambda a: a["priority"],

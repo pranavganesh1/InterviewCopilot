@@ -48,6 +48,7 @@ export interface Competency extends AssessmentFocus {
 export interface CareerAssessment {
   role: string;
   requirements: string[];
+  requirement_statuses?: { name: string; state: string }[];
   preferred?: string[];
   goal_skills?: string[];
   alignment?: {

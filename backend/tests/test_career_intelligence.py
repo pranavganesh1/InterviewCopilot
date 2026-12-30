@@ -818,7 +818,13 @@ def test_evidence_validation_reliability_and_role_buckets():
     first = _turn(4)
     first.session_id = twin.session_id
     first.answer = "Response"
-    assert len(sql([first, twin])["evidence"]) == 1
+    # Distinct questions in the same session remain separate evidence even with identical answers.
+    assert len(sql([first, twin])["evidence"]) == 2
+    repeat = _turn(5)
+    repeat.session_id = twin.session_id
+    repeat.question = "  a different sql question  "
+    repeat.answer = "Another response"
+    assert len(sql([first, twin, repeat])["evidence"]) == 2
 
     foundational = sql([_turn(i, "foundational") for i in range(5)])
     assert foundational["state"] == "Developing"
@@ -852,3 +858,114 @@ def test_evidence_validation_reliability_and_role_buckets():
             NOW,
         )
     assert time.perf_counter() - started < 2
+
+
+def test_prompt_only_exposures_and_normalized_fingerprints():
+    exposure = SimpleNamespace(question="  What is an INDEX?  ", answer=None)
+    answered = _turn(1, name="SQL")
+    answered.question = "what is an index"
+    assert not model.observations([exposure, answered])
+
+    # Ensure assessment_prompt skips prompts that match only after fingerprint normalization.
+    first_prompt = model.assessment_prompt("technical", "SQL", [])
+    normalized_variant = first_prompt["question"].upper().rstrip(".") + "?! "
+    next_prompt = model.assessment_prompt(
+        "technical", "SQL", [{"question": normalized_variant, "turn_id": "t1", "difficulty": None}]
+    )
+    assert next_prompt["question"] != first_prompt["question"]
+
+
+def test_duplicate_short_answers_distinct_questions_kept():
+    q1 = _turn(1, result="none")
+    q1.session_id = "same-session"
+    q1.question = "Explain B-trees?"
+    q1.answer = "I don't know"
+    q2 = _turn(2, result="none")
+    q2.session_id = "same-session"
+    q2.question = "Explain MVCC?"
+    q2.answer = "  i don't know  "
+    q2_dup = _turn(3, result="excellent")
+    q2_dup.session_id = "same-session"
+    q2_dup.question = "explain mvcc"
+    q2_dup.answer = "Now I know"
+    rows = model.observations([q1, q2, q2_dup])["technical", "sql"]
+    assert [r["turn_id"] for r in rows] == ["1", "2"]
+
+
+def test_requirement_statuses_match_aliases_and_casing():
+    js_turns = [_turn(i, name="JavaScript") for i in range(4)]
+    api_turns = [
+        _turn(
+            10 + i,
+            name="API design",
+            focus={"domain": "practical", "name": "API design", "difficulty": "advanced"},
+        )
+        for i in range(4)
+    ]
+    report = model.dashboard(
+        [*js_turns, *api_turns],
+        ci.empty_career_intelligence(),
+        {"role": "Engineer", "requirements": ["JS", "rest api design", "Python"]},
+        NOW,
+    )
+    assert report["requirements"] == ["JS", "rest api design", "Python"]
+    assert report["requirement_statuses"] == [
+        {"name": "JS", "state": "Demonstrated strength"},
+        {"name": "rest api design", "state": "Demonstrated strength"},
+        {"name": "Python", "state": "Not assessed"},
+    ]
+    assert "JavaScript" in report["alignment"]["demonstrated"]
+    assert "API design" in report["alignment"]["demonstrated"]
+    assert report["alignment"]["unassessed"] == ["Python"]
+
+
+def test_chronological_ordering_before_comparisons_and_latest_selection():
+    older = _turn(1, result="partial", age=20, name="sql")
+    newer = _turn(
+        2,
+        result="excellent",
+        age=5,
+        name="SQL",
+        focus={"domain": "technical", "name": "SQL", "difficulty": "advanced", "previous": "1"},
+    )
+    report = _dashboard([newer, older])
+    sql_card = next(c for c in report["competencies"] if c["name"] == "SQL")
+    assert [row["turn_id"] for row in sql_card["evidence"]] == ["1", "2"]
+    assert len(report["history"]) == 1
+    assert "Stronger independent" in report["history"][0]["explanation"]
+    assert report["history"][0]["previous"] == "1"
+    assert report["history"][0]["turn_id"] == "2"
+
+    focus = model.assessment_prompt("technical", "SQL", list(reversed(sql_card["evidence"])))
+    assert focus["previous"] == "2"
+
+
+def test_coverage_case_normalization_and_vault_project_claim_action():
+    turn = _turn(1, result="EXCELLENT")
+    rows = model.observations([turn])["technical", "sql"]
+    assert len(rows) == 1
+    assert rows[0]["result"] == "excellent"
+
+    legacy = ci.empty_career_intelligence()
+    legacy["recommendations"] = [
+        {
+            "topic": "Clarify: Billing Service",
+            "why": "Missing architecture details.",
+            "practice": "Add architecture and outcomes.",
+            "evidence": "candidate_intelligence.projects.needs_clarification",
+            "expected_outcome": "Ready for defense.",
+            "evidence_basis": {"kind": "vault_project_claim", "project": "Billing Service"},
+        },
+        {
+            "topic": "Latency claim",
+            "why": "Resume claim needs preparation.",
+            "practice": "Explain measurement.",
+            "evidence": "Cut latency by 40%",
+            "expected_outcome": "Clear explanation.",
+            "evidence_basis": {"kind": "vault_claim", "source": "readiness_claim_seeds"},
+        },
+    ]
+    report = model.dashboard([], legacy, {"role": "Backend", "requirements": []}, NOW)
+    by_name = {a["name"]: a for a in report["actions"]}
+    assert by_name["Clarify: Billing Service"]["domain"] == "project"
+    assert by_name["Latency claim"]["domain"] == "profile"

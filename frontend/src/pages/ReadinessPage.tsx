@@ -89,6 +89,7 @@ const STATUS_CLASS: Record<ReadinessClaim["status"], string> = {
 function ClaimRow({ claim }: { claim: ReadinessClaim }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const expandable = claim.status !== "clear";
 
@@ -102,18 +103,22 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
 
   async function copyPhrasing() {
     if (!claim.stronger_phrasing) return;
-    try {
-      await navigator.clipboard.writeText(claim.stronger_phrasing);
-    } catch {
-      /* Clipboard may be unavailable in some browsers; still acknowledge the action. */
-    }
-    setCopied(true);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    try {
+      await navigator.clipboard.writeText(claim.stronger_phrasing);
+      setCopyError(false);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError(true);
     }
     copyTimerRef.current = window.setTimeout(() => {
       copyTimerRef.current = null;
       setCopied(false);
+      setCopyError(false);
     }, 1500);
   }
 
@@ -176,7 +181,7 @@ function ClaimRow({ claim }: { claim: ReadinessClaim }) {
                     onClick={copyPhrasing}
                     className="shrink-0 rounded-md border border-line px-2 py-1 text-xs font-semibold text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? "Copied" : copyError ? "Copy failed" : "Copy"}
                   </button>
                 </div>
               )}
@@ -235,7 +240,9 @@ export default function ReadinessPage() {
   const data = readiness.data;
   const practiceTrack = useMemo(() => {
     const list = tracks.data ?? [];
-    const active = list.find((t) => !t.archived) ?? list[0];
+    const active = list.find(
+      (t) => !t.archived && !t.recovery && (!t.brief_status || t.brief_status === "ready"),
+    );
     return active ? { id: active.id, subject: active.subject } : null;
   }, [tracks.data]);
 
@@ -269,8 +276,15 @@ export default function ReadinessPage() {
         </div>
         <button
           type="button"
-          disabled={readiness.isPending}
-          onClick={() => { readiness.mutate(true); void career.refetch(); }}
+          disabled={readiness.isPending || career.isFetching}
+          onClick={async () => {
+            try {
+              await readiness.mutateAsync(true);
+            } catch {
+              /* readiness.isError displays the mutation error banner. */
+            }
+            await career.refetch();
+          }}
           className="inline-flex min-h-11 items-center rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm font-semibold text-[#166534] transition hover:bg-[#F0FDF4] disabled:opacity-50"
         >
           Refresh
@@ -284,9 +298,13 @@ export default function ReadinessPage() {
           <div className="h-32 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
         </div>
       )}
-      {careerError && !career.data && (
+      {careerError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-testid="career-intelligence-error">
-          <p className="font-semibold">Couldn’t load career readiness</p>
+          <p className="font-semibold">
+            {career.data
+              ? "Couldn’t refresh career readiness — showing previous data"
+              : "Couldn’t load career readiness"}
+          </p>
           <p className="mt-1">{careerError}</p>
           <button type="button" className="mt-2 font-semibold underline-offset-2 hover:underline" onClick={() => void career.refetch()}>
             Retry
@@ -306,10 +324,14 @@ export default function ReadinessPage() {
             career.data.knowledge_gaps?.unverified_claims ??
             []
           }
-          onPracticeWeak={() => {
-            setDefenseOpen(false);
-            setPracticeOpen(true);
-          }}
+          onPracticeWeak={
+            practiceTrack
+              ? () => {
+                  setDefenseOpen(false);
+                  setPracticeOpen(true);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -431,6 +453,15 @@ export default function ReadinessPage() {
               Edit profile
             </Link>
           </div>
+          {!practiceTrack && !tracks.isLoading && !tracks.isError && (
+            <p className="text-sm text-stone-600">
+              Create a ready interview track on{" "}
+              <Link to="/tracks" className="font-semibold text-[#166534] underline underline-offset-4">
+                Tracks
+              </Link>{" "}
+              to practice claims or defend projects.
+            </p>
+          )}
 
           {(data.consistency_hints?.length ?? 0) > 0 && (
             <section className="rounded-2xl border border-[#FACC15] bg-[#FEF9C3]/60 p-4">
@@ -470,8 +501,8 @@ export default function ReadinessPage() {
                   {item.claims.length === 0 ? (
                     <p className="text-sm text-ink-faint">No probe-worthy claims spotted here.</p>
                   ) : (
-                    item.claims.map((claim) => (
-                      <ClaimRow key={`${item.vault_item_id}-${claim.excerpt}`} claim={claim} />
+                    item.claims.map((claim, index) => (
+                      <ClaimRow key={`${item.vault_item_id}-${index}-${claim.excerpt}`} claim={claim} />
                     ))
                   )}
                 </div>
