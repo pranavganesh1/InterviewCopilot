@@ -212,9 +212,7 @@ def test_strict_never_coaches():
 
 @pytest.mark.asyncio
 async def test_coach_reply_never_contains_expected_answer(monkeypatch):
-    leaked_sentence = (
-        "Separate chaining stores colliding entries in a linked list at each bucket."
-    )
+    leaked_sentence = "Separate chaining stores colliding entries in a linked list at each bucket."
 
     async def fake(**kwargs):
         return _decision(
@@ -359,9 +357,7 @@ async def test_coach_turn_marked_assisted(monkeypatch, clean_users_table):
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_llm)
 
     async with SessionFactory() as db:
-        res = await svc.submit_answer(
-            db, user, sid, "A hash map hashes keys into an array index."
-        )
+        res = await svc.submit_answer(db, user, sid, "A hash map hashes keys into an array index.")
         assert res["completed"] is False
         turns = (
             (
@@ -395,4 +391,3 @@ def test_explorative_prompt_sections():
     assert "Ask one question at a time" in guided
     assert "When move is coach:" in guided
     assert "Do not praise or give the answer." not in guided
-

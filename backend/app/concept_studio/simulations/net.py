@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 DEFAULT_PATH = [
     {"id": "browser", "label": "Browser", "kind": "host"},
     {"id": "nic", "label": "NIC", "kind": "host"},

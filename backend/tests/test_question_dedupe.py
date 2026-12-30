@@ -272,9 +272,7 @@ async def test_run_explorative_turn_falls_back_instead_of_raising(monkeypatch):
     )
     assert result.decision.decision != "complete"
     assert result.decision.next_question != "Same question about arrays"
-    assert not is_duplicate_question(
-        result.decision.next_question, ["Same question about arrays"]
-    )
+    assert not is_duplicate_question(result.decision.next_question, ["Same question about arrays"])
 
 
 @pytest.mark.asyncio

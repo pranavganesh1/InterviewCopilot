@@ -161,7 +161,12 @@ def independent_counts(turns, scheduled: list[str]) -> dict[str, int]:
 
 
 def non_coach_answers(turns) -> int:
-    return sum(1 for turn in turns if getattr(turn, "move", None) != "coach" and str(getattr(turn, "answer", None) or "").strip())
+    return sum(
+        1
+        for turn in turns
+        if getattr(turn, "move", None) != "coach"
+        and str(getattr(turn, "answer", None) or "").strip()
+    )
 
 
 def evidence_met(policy: dict, turns) -> bool:

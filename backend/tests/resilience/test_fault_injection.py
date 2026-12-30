@@ -303,9 +303,7 @@ async def test_interview_turn_without_a_model_is_a_409_not_a_fallback(
     async def none_configured(*_args, **_kwargs):
         raise LlmNotConfigured()
 
-    monkeypatch.setattr(
-        "app.interview.turn_engine._engine.structured_completion", none_configured
-    )
+    monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", none_configured)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:

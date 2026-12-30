@@ -97,7 +97,10 @@ def test_evidence_and_pool_are_different_reasons():
     turns = [_turn("Arrays"), _turn("Arrays"), _turn("Graphs"), _turn("Graphs")]
     # n_min for 60 minutes capped at 15 is 6, so four answers are not enough.
     assert evidence_met(policy, turns) is False
-    assert choose_stop(minutes_left=30, policy=policy, turns=turns, pool_empty=True) == "pool_exhausted"
+    assert (
+        choose_stop(minutes_left=30, policy=policy, turns=turns, pool_empty=True)
+        == "pool_exhausted"
+    )
     enough = turns + [_turn("Arrays"), _turn("Graphs")]
     assert evidence_met(policy, enough) is True
     assert choose_stop(minutes_left=30, policy=policy, turns=enough, pool_empty=True) == "evidence"
@@ -105,7 +108,14 @@ def test_evidence_and_pool_are_different_reasons():
 
 def test_time_stop_can_still_be_complete():
     policy = _policy()
-    turns = [_turn("Arrays"), _turn("Arrays"), _turn("Graphs"), _turn("Graphs"), _turn("Arrays"), _turn("Graphs")]
+    turns = [
+        _turn("Arrays"),
+        _turn("Arrays"),
+        _turn("Graphs"),
+        _turn("Graphs"),
+        _turn("Arrays"),
+        _turn("Graphs"),
+    ]
     assert choose_stop(minutes_left=2, policy=policy, turns=turns, pool_empty=False) == "time"
     assert coverage_status(policy, turns) == "COMPLETE"
 

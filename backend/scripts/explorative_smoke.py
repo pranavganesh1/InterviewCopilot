@@ -89,9 +89,7 @@ async def main() -> None:
         done = await client.post(f"/api/v1/sessions/{session_id}/complete", cookies=cookies)
         if done.status_code != 200:
             raise SystemExit(f"complete failed {done.status_code} {done.text}")
-        insight = await client.get(
-            f"/api/v1/admin/insights/sessions/{session_id}", cookies=cookies
-        )
+        insight = await client.get(f"/api/v1/admin/insights/sessions/{session_id}", cookies=cookies)
         if insight.status_code != 200:
             raise SystemExit(f"insight failed {insight.status_code} {insight.text}")
         body = insight.json()

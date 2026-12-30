@@ -9,7 +9,9 @@ from __future__ import annotations
 TABLE_FRAMES = (0, 1)
 
 
-def translate(virtual_address: int, offset_bits: int, page_table: dict[int, tuple[int, bool]]) -> dict:
+def translate(
+    virtual_address: int, offset_bits: int, page_table: dict[int, tuple[int, bool]]
+) -> dict:
     bits = max(4, min(12, int(offset_bits)))
     page_size = 1 << bits
     va = max(0, min(0xFFFF, int(virtual_address)))
@@ -40,7 +42,9 @@ def translate(virtual_address: int, offset_bits: int, page_table: dict[int, tupl
     }
 
 
-def run_lab(virtual_address: int, page_size: int, frame: int, resident: bool, allowed: bool) -> dict:
+def run_lab(
+    virtual_address: int, page_size: int, frame: int, resident: bool, allowed: bool
+) -> dict:
     """Selectable page size, frame, residency, and permission for the paging laboratory."""
     size = page_size if page_size in (256, 1024, 4096) else 256
     va = max(0, min(0xFFFF, int(virtual_address)))
@@ -50,15 +54,25 @@ def run_lab(virtual_address: int, page_size: int, frame: int, resident: bool, al
     if not allowed:
         kind = "forbidden"
         physical = None
-        reason = "The access is not allowed. The processor raises a fault, and the operating system does not load a page for it."
+        reason = (
+            "The access is not allowed. The processor raises a fault, "
+            "and the operating system does not load a page for it."
+        )
     elif not resident:
         kind = "not-resident"
         physical = None
-        reason = "The page is allowed, but it is not in RAM. The processor faults. The operating system may bring the page in and retry. That is not automatically a disk read."
+        reason = (
+            "The page is allowed, but it is not in RAM. The processor faults. "
+            "The operating system may bring the page in and retry. "
+            "That is not automatically a disk read."
+        )
     else:
         kind = "hit"
         physical = chosen * size + offset
-        reason = f"The page is allowed and resident. Physical address = {chosen} × {size} + {offset} = {physical}."
+        reason = (
+            "The page is allowed and resident. "
+            f"Physical address = {chosen} × {size} + {offset} = {physical}."
+        )
     return {
         "page_size": size,
         "page": page,

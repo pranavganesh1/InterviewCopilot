@@ -1,6 +1,12 @@
 import pytest
 
-from app.concept_studio.simulations.schedule import active_process, deadlock, mutex, schedule, thread_share
+from app.concept_studio.simulations.schedule import (
+    active_process,
+    deadlock,
+    mutex,
+    schedule,
+    thread_share,
+)
 from app.concept_studio.simulations.trust import isolation
 
 pytestmark = pytest.mark.pure

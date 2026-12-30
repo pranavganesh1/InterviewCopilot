@@ -96,7 +96,11 @@ def _round_robin(jobs: list[dict], quantum: int) -> dict:
 
     def enqueue(upto: int) -> None:
         arriving = sorted(
-            [job for job in state if job["id"] not in seen and job["arrival"] <= upto and job["remaining"] > 0],
+            [
+                job
+                for job in state
+                if job["id"] not in seen and job["arrival"] <= upto and job["remaining"] > 0
+            ],
             key=_by_arrival,
         )
         for job in arriving:

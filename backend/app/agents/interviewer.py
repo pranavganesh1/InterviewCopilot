@@ -764,7 +764,11 @@ def apply_local_policy(decision: TurnDecision, payload: dict) -> TurnDecision:
     # v1 stops from evidence in the service; an unused slot must not force more
     # questions once the scheduled set is no longer open.
     v1_closed = payload.get("length_policy_version") == "v1" and not payload.get("scheduled_open")
-    if decision.decision == "complete" and _plan_still_open(payload, remaining_slots) and not v1_closed:
+    if (
+        decision.decision == "complete"
+        and _plan_still_open(payload, remaining_slots)
+        and not v1_closed
+    ):
         decision = decision.model_copy(
             update={
                 "decision": "next_area",

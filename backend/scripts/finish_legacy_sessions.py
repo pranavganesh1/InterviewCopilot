@@ -38,11 +38,7 @@ async def finish_legacy_sessions(db: AsyncSession) -> tuple[int, int]:
     now = datetime.now(UTC)
     for session in sessions:
         turns = (
-            (
-                await db.execute(
-                    select(SessionTurn).where(SessionTurn.session_id == session.id)
-                )
-            )
+            (await db.execute(select(SessionTurn).where(SessionTurn.session_id == session.id)))
             .scalars()
             .all()
         )

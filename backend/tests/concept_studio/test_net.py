@@ -1,6 +1,11 @@
 import pytest
 
-from app.concept_studio.simulations.net import ethernet_frame, ipv4_subnet, tcp_handshake, tcp_window
+from app.concept_studio.simulations.net import (
+    ethernet_frame,
+    ipv4_subnet,
+    tcp_handshake,
+    tcp_window,
+)
 
 pytestmark = pytest.mark.pure
 

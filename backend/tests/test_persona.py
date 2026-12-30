@@ -238,6 +238,7 @@ async def test_scoring_identical_across_personas(clean_users_table, monkeypatch)
 
     scores = []
     for persona in ("balanced", "architect", "academic"):
+
         async def fake_open(*_a, **_k):
             return ExplorativeDecision(
                 evaluation=AnswerEvaluation(coverage="none", strengths=[], gaps=[]),
@@ -250,9 +251,7 @@ async def test_scoring_identical_across_personas(clean_users_table, monkeypatch)
 
         async def fake_decide(*_a, **_k):
             return TurnDecision(
-                evaluation=AnswerEvaluation(
-                    coverage="partial", strengths=["ok"], gaps=["depth"]
-                ),
+                evaluation=AnswerEvaluation(coverage="partial", strengths=["ok"], gaps=["depth"]),
                 decision="complete",
                 next_question="",
                 question_area="Ohm",

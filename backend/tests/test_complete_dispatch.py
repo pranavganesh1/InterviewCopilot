@@ -61,6 +61,7 @@ async def _seed_session(monkeypatch, *, complete_on_first_answer: bool = False):
 
     monkeypatch.setattr("app.interview.turn_engine._engine.structured_completion", fake_structured)
     if complete_on_first_answer:
+
         async def fake_decide(*args, **kwargs):
             return TurnDecision(
                 evaluation=AnswerEvaluation(coverage="good", strengths=["clear"], gaps=[]),
