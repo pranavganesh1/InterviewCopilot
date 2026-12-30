@@ -57,6 +57,13 @@ POLICIES: dict[PolicyName, RateLimitPolicy] = {
         scope=LimitScope.IP,
         message="Too many refresh attempts. Please wait a moment.",
     ),
+    PolicyName.PRACTICE_EXPORT: RateLimitPolicy(
+        name=PolicyName.PRACTICE_EXPORT,
+        limit=10,
+        window_seconds=3600,
+        scope=LimitScope.USER,
+        message="Too many practice exports. Please wait a moment before trying again.",
+    ),
 }
 
 

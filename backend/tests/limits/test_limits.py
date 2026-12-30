@@ -148,6 +148,7 @@ def test_policy_registry_defaults(monkeypatch):
         PolicyName.READINESS: (5, 3600, LimitScope.USER),
         PolicyName.TURN_SUBMIT: (60, 3600, LimitScope.USER),
         PolicyName.AUTH_REFRESH: (30, 60, LimitScope.IP),
+        PolicyName.PRACTICE_EXPORT: (10, 3600, LimitScope.USER),
     }
     for name, (limit, window, scope) in expected.items():
         policy = get_policy(name)

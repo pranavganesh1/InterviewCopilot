@@ -242,7 +242,10 @@ async def update_me(
         raise
 
 
-@router.get("/me/export")
+@router.get(
+    "/me/export",
+    dependencies=[Depends(rate_limit(PolicyName.PRACTICE_EXPORT))],
+)
 async def export_practice(
     response: Response, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ):

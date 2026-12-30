@@ -41,9 +41,10 @@ async def practice_export(db: AsyncSession, user: User) -> dict:
                 Track.company,
                 Track.jd_text,
                 Track.status,
+                Track.archived_at,
             )
             .where(Track.user_id == user.id)
-            .order_by(Track.created_at)
+            .order_by(Track.created_at, Track.id)
         ),
         "sessions": await rows(
             select(
@@ -59,7 +60,17 @@ async def practice_export(db: AsyncSession, user: User) -> dict:
             .order_by(Session.created_at)
         ),
         "turns": await rows(
-            select(Turn.session_id, Turn.turn_index, Turn.question, Turn.answer, Turn.assisted)
+            select(
+                Turn.session_id,
+                Turn.turn_index,
+                Turn.question_area,
+                Turn.question_type,
+                Turn.question,
+                Turn.answer,
+                Turn.assisted,
+                Turn.asked_at,
+                Turn.answered_at,
+            )
             .join(Session, Session.id == Turn.session_id)
             .join(Track, Track.id == Session.track_id)
             .where(*owned)

@@ -18,6 +18,7 @@ class PolicyName(StrEnum):
     READINESS = "readiness"
     TURN_SUBMIT = "turn_submit"
     AUTH_REFRESH = "auth_refresh"
+    PRACTICE_EXPORT = "practice_export"
 
 
 class LimitScope(StrEnum):
