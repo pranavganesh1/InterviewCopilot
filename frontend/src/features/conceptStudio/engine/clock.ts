@@ -20,19 +20,19 @@ export function useLessonClock(stepCount: number, startPlaying = true) {
   const playingRef = useRef(playing);
   const stepRef = useRef(step);
   const speedRef = useRef(1);
-  playingRef.current = playing;
-  stepRef.current = step;
-  speedRef.current = speed;
+
+  useEffect(() => {
+    playingRef.current = playing;
+    stepRef.current = step;
+    speedRef.current = speed;
+  }, [playing, step, speed]);
 
   const reduced =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
-    if (reduced) {
-      setProgress(1);
-      return;
-    }
+    if (reduced) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {

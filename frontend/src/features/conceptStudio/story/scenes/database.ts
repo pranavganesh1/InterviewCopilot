@@ -132,10 +132,9 @@ export function scene_db_isolation(ctx: Ctx): SceneGraph {
 }
 
 export function scene_db_locks(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Row locks",
     camera: frameAround([[0,-1.5],[8,1.5]], 140),
@@ -153,10 +152,9 @@ export function scene_db_locks(ctx: Ctx): SceneGraph {
 }
 
 export function scene_db_replica(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Primary and replica",
     camera: frameAround([[0,0],[7,2.5]], 140),

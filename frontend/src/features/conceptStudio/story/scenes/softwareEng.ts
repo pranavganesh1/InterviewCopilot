@@ -88,10 +88,9 @@ export function scene_se_tests(ctx: Ctx): SceneGraph {
 }
 
 export function scene_se_deploy(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Deploy and rollback",
     camera: frameAround([[0,0],[8,0]], 150),
@@ -108,10 +107,9 @@ export function scene_se_deploy(ctx: Ctx): SceneGraph {
 }
 
 export function scene_se_flag(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Feature flag",
     camera: frameAround([[0,-1.2],[5,1.5]], 150),
@@ -128,10 +126,9 @@ export function scene_se_flag(ctx: Ctx): SceneGraph {
 }
 
 export function scene_se_log(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "One request's log",
     camera: frameAround([[0,0],[7.5,0]], 150),
@@ -148,10 +145,9 @@ export function scene_se_log(ctx: Ctx): SceneGraph {
 }
 
 export function scene_se_contract(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "API contract",
     camera: frameAround([[0,0],[7.5,0]], 150),
@@ -168,10 +164,9 @@ export function scene_se_contract(ctx: Ctx): SceneGraph {
 }
 
 export function scene_se_seam(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Seam",
     camera: frameAround([[0,0],[7.5,0]], 150),

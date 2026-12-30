@@ -27,10 +27,9 @@ export function scene_cloud_balance(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_replicas(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Stateless replicas",
     camera: frameAround([[0,-1.8],[8,2]], 130),
@@ -49,10 +48,9 @@ export function scene_cloud_replicas(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_queue(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Queue",
     camera: frameAround([[0,0],[8.5,0]], 150),
@@ -69,10 +67,9 @@ export function scene_cloud_queue(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_objects(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Object storage",
     camera: frameAround([[0,-1.2],[8,0.5]], 150),
@@ -89,10 +86,9 @@ export function scene_cloud_objects(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_leader(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Leader",
     camera: frameAround([[0,-1.5],[7,1.5]], 140),
@@ -109,10 +105,9 @@ export function scene_cloud_leader(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_lag(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Replication lag",
     camera: frameAround([[0,0],[6.5,2]], 150),
@@ -129,10 +124,9 @@ export function scene_cloud_lag(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_cache(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Cache aside",
     camera: frameAround([[0,0],[7.5,0]], 150),
@@ -149,10 +143,9 @@ export function scene_cloud_cache(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_shard(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Shard",
     camera: frameAround([[0,-1.5],[5,1.5]], 150),
@@ -169,10 +162,9 @@ export function scene_cloud_shard(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_failover(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Failover",
     camera: frameAround([[0.5,-2.2],[6,0.5]], 140),
@@ -189,10 +181,9 @@ export function scene_cloud_failover(ctx: Ctx): SceneGraph {
 }
 
 export function scene_cloud_region(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Region",
     camera: frameAround([[0,-1.2],[7.5,1.6]], 140),

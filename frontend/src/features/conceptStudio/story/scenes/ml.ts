@@ -26,10 +26,9 @@ export function scene_ml_step(ctx: Ctx): SceneGraph {
 }
 
 export function scene_ml_holdout(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Held-out set",
     camera: frameAround([[0,-1.5],[5,1.5]], 150),
@@ -86,10 +85,9 @@ export function scene_ml_features(ctx: Ctx): SceneGraph {
 }
 
 export function scene_ml_threshold(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Threshold",
     camera: frameAround([[0,-1.2],[8,1.2]], 150),
@@ -170,10 +168,9 @@ export function scene_ml_neighbors(ctx: Ctx): SceneGraph {
 }
 
 export function scene_ml_serve(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Train and serve",
     camera: frameAround([[0,0],[7.5,0]], 150),
@@ -190,10 +187,9 @@ export function scene_ml_serve(ctx: Ctx): SceneGraph {
 }
 
 export function scene_ml_batch(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Batch and single",
     camera: frameAround([[0,-1.5],[5.5,1.5]], 150),

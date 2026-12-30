@@ -26,10 +26,9 @@ export function scene_sd_short(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sd_feed(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Feed",
     camera: frameAround([[0,0],[7,0]], 150),
@@ -46,10 +45,9 @@ export function scene_sd_feed(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sd_rate(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Rate limit",
     camera: frameAround([[0,-1.2],[7.5,1.4]], 140),
@@ -147,10 +145,9 @@ export function scene_sd_idempotent(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sd_ring(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Hash ring",
     camera: frameAround([[0,-2],[7,2]], 140),
@@ -168,10 +165,9 @@ export function scene_sd_ring(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sd_pressure(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Backpressure",
     camera: frameAround([[0,0],[7.5,0]], 150),
@@ -188,10 +184,9 @@ export function scene_sd_pressure(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sd_reads(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Read your writes",
     camera: frameAround([[0,-1.5],[7.5,1.8]], 140),

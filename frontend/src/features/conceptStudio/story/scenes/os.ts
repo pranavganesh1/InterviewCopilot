@@ -46,7 +46,7 @@ export function osPageFaultScene(ctx: Ctx): SceneGraph {
 }
 
 export function osTlbScene(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "TLB",
@@ -102,7 +102,7 @@ export function osThreadsScene(ctx: Ctx): SceneGraph {
 }
 
 export function osSchedulingScene(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "CPU scheduling",
@@ -121,7 +121,7 @@ export function osSchedulingScene(ctx: Ctx): SceneGraph {
 }
 
 export function osDeadlockScene(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Deadlock",
@@ -140,7 +140,7 @@ export function osDeadlockScene(ctx: Ctx): SceneGraph {
 }
 
 export function osMutexScene(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Mutex",

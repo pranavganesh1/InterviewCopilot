@@ -46,10 +46,9 @@ export function scene_dsa_list(ctx: Ctx): SceneGraph {
 }
 
 export function scene_dsa_stack(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Call stack",
     camera: frameAround([[1,-2.5],[6,2.5]], 140),
@@ -68,10 +67,9 @@ export function scene_dsa_stack(ctx: Ctx): SceneGraph {
 }
 
 export function scene_dsa_queue(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Queue",
     camera: frameAround([[0,0],[8,0]], 130),
@@ -109,10 +107,9 @@ export function scene_dsa_hash(ctx: Ctx): SceneGraph {
 }
 
 export function scene_dsa_search(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Binary search",
     camera: frameAround([[0,0],[6,2]], 150),

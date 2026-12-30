@@ -10,11 +10,14 @@ export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
   const record = lessonById(spec.id);
   const [picked, setPicked] = useState<number | null>(null);
 
-  const objectives = [
+  const objectives = useMemo(
+    () => [
       `How ${record?.title ?? "this concept"} works inside a real system`,
       "What changes when you adjust the control",
       "One failure mode to watch for",
-    ];
+    ],
+    [record?.title],
+  );
   const steps: JourneyStep[] = useMemo(
     () =>
       spec.steps.map((step, index) => ({
@@ -27,7 +30,7 @@ export default function CutawayPlayer({ spec }: { spec: CutawaySpec }) {
         formula: null,
         objectives: index === 0 ? objectives : undefined,
       })),
-    [spec.steps, record?.module, record?.title],
+    [spec.steps, record?.module, objectives],
   );
 
   const buildScene = useCallback(

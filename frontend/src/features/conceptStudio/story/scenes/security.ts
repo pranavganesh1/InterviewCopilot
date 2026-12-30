@@ -126,10 +126,9 @@ export function scene_sec_cert(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sec_firewall(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Firewall",
     camera: frameAround([[0,0],[7.5,2.2]], 140),
@@ -147,10 +146,9 @@ export function scene_sec_firewall(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sec_privilege(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Least privilege",
     camera: frameAround([[0,-1.5],[5.5,1.5]], 150),
@@ -187,10 +185,9 @@ export function scene_sec_identity(ctx: Ctx): SceneGraph {
 }
 
 export function scene_sec_isolation(ctx: Ctx): SceneGraph {
-  const { step, progress, choice } = ctx;
+  const { progress, choice } = ctx;
   void choice;
   const p = Math.min(1, Math.max(0, progress));
-  const s = step;
   return scene({
     title: "Process isolation",
     camera: frameAround([[0,0],[4.5,2.2]], 150),

@@ -64,7 +64,7 @@ export default function LearningWorkspace({
   const prevCamera = useRef(buildScene({ step: 0, progress: 1, playing: false, speed: 1, current: steps[0], choice }).camera);
   const stageId = `${testPrefix}-stage`;
 
-  const courseTree = useMemo(() => {
+  const courseStructure = useMemo(() => {
     return domains().map((domain) => {
       const domainLessons = LESSONS.filter((l) => l.domain === domain && l.status === "published");
       const modules = new Map<string, LessonRecord[]>();
@@ -73,10 +73,9 @@ export default function LearningWorkspace({
         list.push(lesson);
         modules.set(lesson.module, list);
       }
-      const studied = domainLessons.filter((l) => isStudied(l.id)).length;
-      return { domain, modules: [...modules.entries()], total: domainLessons.length, studied };
+      return { domain, lessons: domainLessons, modules: [...modules.entries()], total: domainLessons.length };
     });
-  }, [user?.id, clock.step]);
+  }, []);
 
   const ctx: WorkspaceContext = {
     step: clock.step,
@@ -95,7 +94,7 @@ export default function LearningWorkspace({
 
   useEffect(() => {
     prevCamera.current = graph.camera;
-  }, [clock.step]);
+  }, [clock.step, graph.camera]);
 
   useEffect(() => {
     setStudyUser(user?.id ?? null);
@@ -131,7 +130,12 @@ export default function LearningWorkspace({
     objectivesProp ??
     steps.find((s) => s.objectives?.length)?.objectives ??
     [objective].filter(Boolean);
-  const studiedCount = studiedIds().length;
+  const studiedSet = new Set(studiedIds());
+  const studiedCount = studiedSet.size;
+  const courseTree = courseStructure.map((entry) => ({
+    ...entry,
+    studied: entry.lessons.filter((l) => studiedSet.has(l.id)).length,
+  }));
 
   return (
     <div

@@ -23,7 +23,7 @@ export function scene_arch_cycle(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_alu(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Registers and ALU",
@@ -41,7 +41,7 @@ export function scene_arch_alu(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_cache(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Cache hit and miss",
@@ -80,7 +80,7 @@ export function scene_arch_pipeline(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_branch(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Branch prediction",
@@ -98,7 +98,7 @@ export function scene_arch_branch(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_cores(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "Two cores",
@@ -134,7 +134,7 @@ export function scene_arch_interrupt(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_dma(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "DMA",
@@ -173,7 +173,7 @@ export function scene_arch_hierarchy(ctx: Ctx): SceneGraph {
 }
 
 export function scene_arch_ssd(ctx: Ctx): SceneGraph {
-  const { step, progress, choice: _choice } = ctx;
+  const { progress, choice: _choice } = ctx;
   void _choice;
   return scene({
     title: "SSD versus RAM",
