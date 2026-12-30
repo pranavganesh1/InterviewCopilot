@@ -9,6 +9,7 @@ from app.agents.question_quality import subject_problem
 from app.agents.track_creator import build_track_creator_graph
 from app.core.logging import get_logger
 from app.llm_access import LlmNotConfigured
+from app.models.concept import ConceptNodeRow
 from app.models.interview import InterviewSession
 from app.models.track import InterviewBrief, Track
 from app.models.user import User
@@ -256,7 +257,9 @@ async def _owned_track(db: AsyncSession, user: User, track_id: uuid.UUID) -> Tra
 
 async def archive_track(db: AsyncSession, user: User, track_id: uuid.UUID) -> dict | None:
     """Hide a track from the owner's lists. Rows are left in place."""
-    track = await _owned_track(db, user, track_id)
+    track = await db.scalar(
+        select(Track).where(Track.id == track_id, Track.user_id == user.id).with_for_update()
+    )
     if track is None:
         return None
     if track.archived_at is None:
@@ -306,6 +309,25 @@ async def revise_brief(
     db.add(row)
     track.updated_at = datetime.now(UTC)
     await db.flush()
+    prev_nodes = (
+        (await db.execute(select(ConceptNodeRow).where(ConceptNodeRow.brief_id == current.id)))
+        .scalars()
+        .all()
+    )
+    for node in prev_nodes:
+        db.add(
+            ConceptNodeRow(
+                track_id=track.id,
+                brief_id=row.id,
+                node_id=node.node_id,
+                key=node.key,
+                name=node.name,
+                area=node.area,
+                bar_depth=node.bar_depth,
+                weight=node.weight,
+                origin=node.origin,
+            )
+        )
     result = _brief_dict(row)
     await db.commit()
     return result
@@ -314,7 +336,9 @@ async def revise_brief(
 def session_brief_version(session: InterviewSession) -> int:
     plan = getattr(session, "question_plan", None)
     if isinstance(plan, list) and plan and isinstance(plan[0], dict):
-        return plan[0].get("_brief_version", 1)
+        version = plan[0].get("_brief_version")
+        if isinstance(version, int) and not isinstance(version, bool) and version >= 1:
+            return version
     # Before revisions were introduced every track was authored as version one.
     return 1
 

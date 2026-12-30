@@ -43,7 +43,7 @@ async def _session_reference_notes(
         return {}
     from app.interview.concept_graph import load_graph
 
-    graph = await load_graph(db, session.track_id)
+    graph = await load_graph(db, session.track_id, brief_version=session_brief_version(session))
     names = {node.id: node.name for node in graph.nodes}
     for dyn in state.get("_dynamic_nodes") or []:
         if isinstance(dyn, dict) and dyn.get("id") and dyn.get("name"):

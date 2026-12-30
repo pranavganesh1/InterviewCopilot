@@ -13,6 +13,7 @@ from app.interview.hire_signal import compute
 from app.models.interview import SessionTurn
 from app.models.metrics import SessionMetrics, UserConceptMastery
 from app.resilience.incidents import record as record_incident
+from app.services.track_service import session_brief_version
 
 
 async def on_session_completed(db, session, *, mongo_db) -> None:
@@ -52,7 +53,7 @@ async def on_session_completed(db, session, *, mongo_db) -> None:
 
 
 async def _graph(db, session) -> ConceptGraph:
-    graph = await load_graph(db, session.track_id)
+    graph = await load_graph(db, session.track_id, brief_version=session_brief_version(session))
     extra = (session.concept_state or {}).get("_dynamic_nodes") or []
     if not extra:
         return graph

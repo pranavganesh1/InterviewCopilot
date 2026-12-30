@@ -82,7 +82,9 @@ async def _track_history(db, user_id, track_id, exclude_session_id=None) -> list
 _background_tasks: set[asyncio.Task] = set()
 
 
-def _maybe_topup(brief: dict, history: list[dict], track_id) -> None:
+def _maybe_topup(
+    brief: dict, history: list[dict], track_id, *, brief_version: int | None = None
+) -> None:
     if not isinstance(brief, dict) or not brief.get("pool"):
         return
     unseen = _unseen_bank_count(
@@ -91,38 +93,63 @@ def _maybe_topup(brief: dict, history: list[dict], track_id) -> None:
     if not needs_pool_topup(unseen, get_settings().interview_max_turns):
         return
     try:
-        task = asyncio.get_running_loop().create_task(_run_pool_topup(track_id))
+        task = asyncio.get_running_loop().create_task(
+            _run_pool_topup(track_id, brief_version=brief_version)
+        )
         _background_tasks.add(task)
         task.add_done_callback(_background_tasks.discard)
     except RuntimeError:
         return
 
 
-async def _run_pool_topup(track_id) -> None:
+async def _run_pool_topup(track_id, brief_version: int | None = None) -> None:
     try:
         async with SessionFactory() as db:
             track = await db.get(Track, track_id)
             if track is None:
                 return
-            result = await db.execute(
-                select(InterviewBrief)
-                .where(InterviewBrief.track_id == track_id)
-                .order_by(InterviewBrief.version.desc())
-                .limit(1)
-            )
+            stmt = select(InterviewBrief).where(InterviewBrief.track_id == track_id)
+            if brief_version is not None:
+                stmt = stmt.where(InterviewBrief.version == brief_version)
+            else:
+                stmt = stmt.order_by(InterviewBrief.version.desc())
+            result = await db.execute(stmt.limit(1))
             brief = result.scalar_one_or_none()
-            content = brief.content if brief is not None else None
-            if not isinstance(content, dict) or not content.get("pool"):
+            if brief is None:
                 return
+            content = dict(brief.content) if isinstance(brief.content, dict) else None
+            if content is None or not content.get("pool"):
+                return
+            target_version = brief_version if brief_version is not None else brief.version
+            objective = {"subject": track.subject, "track_type": track.track_type}
+            user_id = coerce_user_id(getattr(track, "user_id", None))
+            await db.commit()
             rows = await extend_question_pool(
                 brief=content,
-                objective={"subject": track.subject, "track_type": track.track_type},
-                user_id=coerce_user_id(getattr(track, "user_id", None)),
+                objective=objective,
+                user_id=user_id,
             )
             if not rows:
                 return
-            updated = dict(content)
-            updated["question_bank"] = list(content.get("question_bank") or []) + rows
+            locked = await db.execute(
+                select(InterviewBrief)
+                .where(
+                    InterviewBrief.track_id == track_id,
+                    InterviewBrief.version == target_version,
+                )
+                .limit(1)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            brief = locked.scalar_one_or_none()
+            if (
+                brief is None
+                or not isinstance(brief.content, dict)
+                or not brief.content.get("pool")
+            ):
+                return
+            updated = dict(brief.content)
+            updated["question_bank"] = list(brief.content.get("question_bank") or []) + rows
             brief.content = updated
             flag_modified(brief, "content")
             await db.commit()
@@ -442,6 +469,7 @@ async def start_session(
             row
             for row in empty_opens
             if ((row.question_plan or [{}])[0].get("_assessment") == focus)
+            and session_brief_version(row) == track_brief["brief"]["version"]
             and _session_options_match(
                 row,
                 mode=mode,
@@ -706,10 +734,10 @@ async def start_session(
         selected_projects=selected_projects,
         length_policy=length_policy,
     )
-    if plan:
-        plan[0] = {**plan[0], "_brief_version": track_brief["brief"]["version"]}
-        if focus:
-            plan[0]["_assessment"] = focus
+    meta_slot = {"_brief_version": track_brief["brief"]["version"]}
+    if focus:
+        meta_slot["_assessment"] = focus
+    plan = [{**plan[0], **meta_slot}, *plan[1:]] if plan else [meta_slot]
     session = InterviewSession(
         id=session_id,
         track_id=track_id,
@@ -771,7 +799,12 @@ async def start_session(
         raise
     for done in expired_for_feedback:
         await _dispatch_feedback(done)
-    _maybe_topup(brief_content, history, track_id)
+    _maybe_topup(
+        brief_content,
+        history,
+        track_id,
+        brief_version=track_brief["brief"]["version"],
+    )
     log.info(
         "interview_start_timing",
         stage="total",
@@ -949,11 +982,15 @@ async def submit_answer(
     track_brief = await get_track_with_brief(
         db, user, session.track_id, version=session_brief_version(session)
     )
+    if not track_brief or not isinstance(track_brief.get("brief"), dict):
+        await db.rollback()
+        raise LookupError("brief_not_found")
+    brief_content = track_brief["brief"].get("content")
+    if not isinstance(brief_content, dict):
+        brief_content = {}
 
     async def _attempt(_ctx):
-        return await _decide(
-            db, session, track_brief["brief"]["content"], last_answer=answer, mongo_db=mongo_db
-        )
+        return await _decide(db, session, brief_content, last_answer=answer, mongo_db=mongo_db)
 
     try:
         decision = (

@@ -32,13 +32,15 @@ async def save_graph(
         )
 
 
-async def load_graph(db: AsyncSession, track_id: uuid.UUID) -> ConceptGraph:
-    result = await db.execute(
-        select(InterviewBrief)
-        .where(InterviewBrief.track_id == track_id)
-        .order_by(InterviewBrief.version.desc())
-        .limit(1)
-    )
+async def load_graph(
+    db: AsyncSession, track_id: uuid.UUID, brief_version: int | None = None
+) -> ConceptGraph:
+    stmt = select(InterviewBrief).where(InterviewBrief.track_id == track_id)
+    if brief_version is not None:
+        stmt = stmt.where(InterviewBrief.version == brief_version)
+    else:
+        stmt = stmt.order_by(InterviewBrief.version.desc())
+    result = await db.execute(stmt.limit(1))
     brief = result.scalar_one_or_none()
     content = dict(brief.content) if brief is not None and isinstance(brief.content, dict) else {}
     raw = content.get("concept_graph")

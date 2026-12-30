@@ -20,6 +20,7 @@ from app.interview.turn_engine._engine import run_explorative_turn
 from app.interview.turn_engine._stall import seed_question
 from app.models.metrics import UserConceptMastery
 from app.models.track import Track
+from app.services.track_service import session_brief_version
 from app.websearch import concept_notes
 
 
@@ -98,7 +99,7 @@ async def start_explorative(
     persona_id: str | None = None,
     defense_mode: bool = False,
 ) -> TurnDecision:
-    graph = await load_graph(db, session.track_id)
+    graph = await load_graph(db, session.track_id, brief_version=session_brief_version(session))
     if not graph.nodes:
         graph = ConceptGraph(
             nodes=[
@@ -232,7 +233,10 @@ async def start_explorative(
 
 async def decide_explorative(db, session, brief_content, *, last_answer, mongo_db) -> TurnDecision:
     raw_state = session.concept_state if isinstance(session.concept_state, dict) else {}
-    graph = _with_dynamic(await load_graph(db, session.track_id), raw_state)
+    graph = _with_dynamic(
+        await load_graph(db, session.track_id, brief_version=session_brief_version(session)),
+        raw_state,
+    )
     states = _states(raw_state)
     coach_counts = {
         str(k): int(v)
