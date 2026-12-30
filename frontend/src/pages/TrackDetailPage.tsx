@@ -81,6 +81,11 @@ export default function TrackDetailPage() {
     retry: false,
   });
 
+  const reauthor = useMutation({
+    mutationFn: () => api(`/tracks/${trackId}/reauthor-brief`, { method: "POST" }),
+    onSuccess: () => data.refetch(),
+  });
+
   if (data.isLoading) return <p className="text-stone-500">Loading…</p>;
   if (data.error instanceof Error)
     return <p className="text-red-600">{data.error.message}</p>;
@@ -269,16 +274,20 @@ export default function TrackDetailPage() {
           <p className="mt-1 text-sm text-rose-600">
             The LLM provider may be rate-limited. You can retry.
           </p>
+          {reauthor.isError && (
+            <p role="alert" className="mt-2 text-sm text-rose-700">
+              {reauthor.error instanceof Error
+                ? reauthor.error.message
+                : "Could not retry brief generation. Please try again."}
+            </p>
+          )}
           <button
             type="button"
-            onClick={() =>
-              api(`/tracks/${trackId}/reauthor-brief`, { method: "POST" }).then(() =>
-                data.refetch(),
-              )
-            }
-            className="palette-fixed mt-3 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+            disabled={reauthor.isPending}
+            onClick={() => reauthor.mutate()}
+            className="palette-fixed mt-3 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Retry brief generation
+            {reauthor.isPending ? "Retrying…" : "Retry brief generation"}
           </button>
         </div>
       ) : (

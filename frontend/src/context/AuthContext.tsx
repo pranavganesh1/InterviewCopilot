@@ -3,12 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useState,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { clearStudySession } from "../features/conceptStudio/catalog/progress";
-import { api, type User } from "../lib/api";
+import { api, ApiError, type User } from "../lib/api";
 import { setAuthFailureHandler } from "../lib/authRefresh";
 
 interface AuthState {
@@ -25,58 +25,113 @@ const AuthContext = createContext<AuthState>({
   signOut: async () => {},
 });
 
+const ACCOUNT_CHANNEL = "ic-account";
+
+function isAuthFailure(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   const generation = useRef(0);
+  const userIdRef = useRef<string | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
+  const broadcastAccount = useCallback((accountId: string | null) => {
+    channelRef.current?.postMessage(accountId);
+  }, []);
+
+  const clearAccount = useCallback(
+    (forceBroadcast: boolean) => {
+      const hadUser = userIdRef.current !== null;
+      generation.current++;
+      clearStudySession();
+      userIdRef.current = null;
+      setLoading(false);
+      setUser(null);
+      if (forceBroadcast || hadUser) broadcastAccount(null);
+    },
+    [broadcastAccount],
+  );
+
   const refresh = useCallback(async () => {
     const revision = ++generation.current;
     try {
       const identity = await api<User>("/auth/me", { cache: "no-store" });
-      if (revision === generation.current) setUser(identity);
-    } catch {
-      if (revision === generation.current) setUser(null);
+      if (revision !== generation.current) return;
+      const prevUserId = userIdRef.current;
+      if (prevUserId && prevUserId !== identity.id) {
+        clearStudySession();
+      }
+      userIdRef.current = identity.id;
+      setUser(identity);
+      if (prevUserId !== identity.id) {
+        broadcastAccount(identity.id);
+      }
+    } catch (err) {
+      if (revision !== generation.current) return;
+      if (isAuthFailure(err)) {
+        clearAccount(false);
+      }
     } finally {
       if (revision === generation.current) setLoading(false);
     }
-  }, []);
+  }, [broadcastAccount, clearAccount]);
 
   const signOut = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {
-      generation.current++;
-      clearStudySession();
-      setLoading(false);
-      setUser(null);
+      clearAccount(true);
     }
-  }, []);
+  }, [clearAccount]);
 
   useEffect(() => {
     setAuthFailureHandler(() => {
-      generation.current++;
-      clearStudySession();
-      setLoading(false);
-      setUser(null);
+      clearAccount(false);
     });
     return () => setAuthFailureHandler(null);
-  }, []);
+  }, [clearAccount]);
+
+  useEffect(() => {
+    const channel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel(ACCOUNT_CHANNEL)
+        : null;
+    channelRef.current = channel;
+    if (channel) {
+      channel.onmessage = (event) => {
+        if (
+          (typeof event.data === "string" || event.data === null) &&
+          event.data !== userIdRef.current
+        ) {
+          void refresh();
+        }
+      };
+    }
+    return () => {
+      channel?.close();
+      if (channelRef.current === channel) channelRef.current = null;
+    };
+  }, [refresh]);
 
   useEffect(() => {
     if (loading) return;
-    const check = () => { if (!document.hidden) void refresh(); };
-    window.addEventListener("focus", check);
-    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("ic-account") : null;
-    channel?.postMessage(user?.id ?? null);
-    if (channel) channel.onmessage = (event) => {
-      if (event.data !== (user?.id ?? null)) void refresh();
+    const onFocus = () => {
+      if (!document.hidden) void refresh();
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      channel?.close();
-      window.removeEventListener("focus", check);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [loading, refresh, user?.id]);
+  }, [loading, refresh]);
 
   useEffect(() => {
     // Defer the initial fetch by a microtask: the request is asynchronous, and
